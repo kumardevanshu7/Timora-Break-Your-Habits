@@ -2,7 +2,7 @@ param(
   [string]$VersionName = "",
   [string]$Notes = "Bug fixes and improvements.",
   [string[]]$Points = @(),
-  [string]$GithubRepo = "kumardevanshu7/Timora",
+  [string]$GithubRepo = "kumardevanshu7/Timora-Break-Your-Habits",
   [string]$LiveSiteUrl = "",
   [string]$ApkFilename = "Timora.apk",
   [string]$BuildType = "release"

@@ -5,7 +5,7 @@
 export const OTA_CONFIG = {
   appName: 'Timora',
   packageName: 'com.arigatolabs.timora',
-  githubRepo: 'kumardevanshu7/Timora',
+  githubRepo: 'kumardevanshu7/Timora-Break-Your-Habits',
   liveSiteBaseUrl: '',
   apkFilename: 'Timora.apk',
   currentVersionCode: 1,

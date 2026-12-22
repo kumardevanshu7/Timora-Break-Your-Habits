@@ -12,7 +12,20 @@
           "package_name": "com.arigatolabs.timora"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "328249264006-pqhdbhape7gt50u5oggfmvkfu0o7c91d.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.arigatolabs.timora",
+            "certificate_hash": "7a797b04a59899b4b929df5a7fbaddf86b6c3e77"
+          }
+        },
+        {
+          "client_id": "328249264006-63m502a20hmgt7feq1v06lbj7qbf3u26.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDdbQClyKx8uQPPDG7hRBqnNlggp_Uyj-k"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "328249264006-63m502a20hmgt7feq1v06lbj7qbf3u26.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
