@@ -314,6 +314,7 @@ public class OtaUpdateManager {
     }
 
     public void checkForUpdate(String githubRepo, String liveSiteBaseUrl, ResultCallback callback) {
+        cancelRequested = false;
         executor.execute(() -> {
             long installedCode = getInstalledVersionCode();
             String installedName = getInstalledVersionName();
