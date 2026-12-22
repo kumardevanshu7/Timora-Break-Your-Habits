@@ -1,0 +1,72 @@
+# ==============================================================================
+# Timora - Git Ignore (Ready for GitHub)
+# ==============================================================================
+
+# 1. Dependencies & Package Managers
+node_modules/
+.pnp
+.pnp.js
+
+# 2. Build Outputs & Bundles
+dist/
+dist-ssr/
+dev-dist/
+.tmp-tests/
+*.tsbuildinfo
+
+# 3. Environment & Secret Variables (NEVER commit these!)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+!.env.example
+
+# 4. Android Build Artifacts & Local SDK Configs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+android/.idea/
+android/*.iml
+android/app/*.iml
+android/capacitor-cordova-android-plugins/build/
+
+# Signing Keys & Secrets (NEVER commit!)
+*.jks
+*.keystore
+keystore.properties
+android/keystore.properties
+*.p12
+*.pem
+
+# Local root APK & temporary outputs (keep public/apk/Timora.apk & apk/Timora.apk tracked for OTA!)
+/Timora.apk
+*.aab
+*.zip
+*.dex
+*.class
+
+# Uncomment below if you prefer NOT to commit Firebase client config in a public repo
+# android/app/google-services.json
+
+# 5. IDE, Editor & OS Temporary Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+ehthumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# 6. Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*

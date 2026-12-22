@@ -1,0 +1,103 @@
+export type MascotVariant =
+  | 'happy'
+  | 'sleepy'
+  | 'proud'
+  | 'hanging'
+  | 'cheer'
+  | 'comfort'
+  | 'zen'
+  | 'focused'
+  | 'saiyan'
+  | 'ssj2'
+  | 'ssj3'
+  | 'ssjBlue'
+  | 'ssjRose'
+  | 'empty'
+  | 'archiveEmpty'
+  | 'delete'
+  | 'allDone'
+  | 'reminder'
+  | 'rateUs';
+
+export type SaiyanForm = 'none' | 'ssj1' | 'ssj2' | 'ssj3' | 'blue' | 'rose';
+
+export type HabitIconId =
+  | 'smartphone-off'
+  | 'flame'
+  | 'candy-off'
+  | 'coffee'
+  | 'moon'
+  | 'alarm-clock'
+  | 'cigarette-off'
+  | 'tv'
+  | 'gamepad-2'
+  | 'shopping-bag'
+  | 'pizza'
+  | 'wine-off'
+  | 'ban'
+  | 'brain'
+  | 'heart'
+  | 'leaf'
+  | 'droplets'
+  | 'sparkles'
+  | 'shield'
+  | 'sun'
+  | 'book-open'
+  | 'headphones'
+  | 'zap'
+  | 'clock';
+
+export interface Habit {
+  id: string;
+  title: string;
+  note: string;
+  icon: HabitIconId;
+  colorId: string;
+  /** Cumulative clean days achieved so far (7 -> 9 -> 11 -> 17 -> 21 -> 37 -> 43 -> 50+) */
+  days: number;
+  /** ISO date strings (YYYY-MM-DD) when user checked in cleanly */
+  checkedDates: string[];
+  /** Number of slips/resets recorded */
+  slips: number;
+  /** Best cumulative days ever reached */
+  bestDays: number;
+  /** ISO timestamp when habit was created */
+  createdAt: string;
+  /** True when moved to Archived tab */
+  archived?: boolean;
+  /** Demo simulated day offset */
+  lastSimulatedDate?: string;
+}
+
+export interface LevelInfo {
+  index: number;
+  label: string;
+  shortLabel: string;
+  targetDays: number;
+  prevTargetDays: number;
+  addedDays: number;
+  isSuperSaiyan: boolean;
+  barRatio: number;
+  segmentRatio: number;
+  daysLeft: number;
+  nextTargetDays: number | null;
+  tagline: string;
+}
+
+export type ActiveTab = 'today' | 'calendar' | 'settings';
+
+export type FilterMode = 'all' | 'pending' | 'done' | 'saiyan' | 'archived';
+
+export interface CelebrationPayload {
+  habitId: string;
+  habitTitle: string;
+  colorHex: string;
+  newDays: number;
+  previousDays: number;
+  level: LevelInfo;
+  isSuperSaiyanUnlock: boolean;
+  kind?: 'habit' | 'overall';
+  overallLevel?: number;
+  overallTargetDays?: number;
+  saiyanForm?: SaiyanForm;
+}

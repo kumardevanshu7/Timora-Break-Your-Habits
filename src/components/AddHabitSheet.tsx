@@ -1,0 +1,294 @@
+import React, { useEffect, useState } from 'react';
+import { Check, X } from 'lucide-react';
+import { PASTEL_COLORS, getPastelColor } from '../config/colors';
+import { HABIT_ICONS, HABIT_PRESETS, getHabitIcon } from '../config/icons';
+import type { Habit, HabitIconId } from '../types';
+import { CloudBallMascot } from './CloudBallMascot';
+import { hapticTap } from '../utils/haptics';
+
+interface AddHabitSheetProps {
+  open: boolean;
+  editingHabit: Habit | null;
+  onClose: () => void;
+  onSave: (data: {
+    id?: string;
+    title: string;
+    note: string;
+    icon: HabitIconId;
+    colorId: string;
+  }) => void;
+}
+
+export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
+  open,
+  editingHabit,
+  onClose,
+  onSave,
+}) => {
+  const [title, setTitle] = useState('');
+  const [note, setNote] = useState('');
+  const [icon, setIcon] = useState<HabitIconId>('smartphone-off');
+  const [colorId, setColorId] = useState<string>(PASTEL_COLORS[16].id);
+
+  useEffect(() => {
+    if (!open) return;
+    if (editingHabit) {
+      setTitle(editingHabit.title);
+      setNote(editingHabit.note);
+      setIcon(editingHabit.icon);
+      setColorId(editingHabit.colorId);
+    } else {
+      setTitle('');
+      setNote('');
+      setIcon('smartphone-off');
+      // Rotate starter pastel gently
+      const idx = Math.floor(Math.random() * PASTEL_COLORS.length);
+      setColorId(PASTEL_COLORS[idx].id);
+    }
+  }, [open, editingHabit]);
+
+  if (!open) return null;
+
+  const selectedColor = getPastelColor(colorId);
+  const PreviewIcon = getHabitIcon(icon);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    hapticTap();
+    onSave({
+      id: editingHabit?.id,
+      title: title.trim(),
+      note: note.trim(),
+      icon,
+      colorId,
+    });
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-neutral-950/35 backdrop-blur-[2px] flex items-end justify-center"
+      onClick={onClose}
+    >
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-[460px] max-h-[92vh] bg-[#FAF9F6] rounded-t-[32px] overflow-hidden flex flex-col animate-sheet-up shadow-2xl"
+        style={{ paddingBottom: 'calc(var(--sab) + 18px)' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="shrink-0">
+          <div className="pt-3 pb-1 flex justify-center">
+            <div className="w-10 h-1.5 rounded-full bg-neutral-300/80" />
+          </div>
+
+          {/* Header */}
+          <div className="px-5 pt-2 pb-3 flex items-center justify-between border-b border-neutral-200/50">
+            <div>
+              <h3 className="font-serif text-[26px] leading-tight text-[#171717]">
+                {editingHabit ? 'Edit habit' : 'Break a habit'}
+              </h3>
+              <p className="text-[12.5px] font-medium text-neutral-500">
+                Starts at 7 days → 9 → 11 → 17 → 21 → 37 → 43 → 50 ⚡
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="w-9 h-9 rounded-full bg-white border border-neutral-200 flex items-center justify-center active:scale-95 transition"
+            >
+              <X className="w-4.5 h-4.5 text-neutral-600" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto no-scrollbar pt-3.5 pb-2">
+
+        {/* Live pastel horizontal bar preview */}
+        <div className="px-5 mb-4">
+          <div className="relative rounded-[22px] border border-neutral-200/75 bg-white overflow-hidden h-[68px] flex items-center px-3.5 shadow-card">
+            <div
+              className="absolute inset-y-0 left-0 w-[68%] transition-all duration-300 rounded-[21px]"
+              style={{ backgroundColor: selectedColor.fill }}
+            />
+            <div className="relative z-10 flex items-center justify-between w-full gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'rgba(255,255,255,0.68)',
+                    color: selectedColor.iconTint,
+                  }}
+                >
+                  <PreviewIcon className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[15px] font-semibold truncate text-[#171717]">
+                    {title.trim() || 'No Doomscrolling'}
+                  </p>
+                  <p className="text-[11px] font-medium text-neutral-600">
+                    {selectedColor.name} • First 7 days
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[13px] font-bold tabular-nums text-neutral-700">
+                  5<span className="text-neutral-400 font-semibold">/7</span>
+                </span>
+                <span
+                  className="w-8 h-8 rounded-full border-2 flex items-center justify-center"
+                  style={{
+                    borderColor: selectedColor.accent,
+                    backgroundColor: selectedColor.accent,
+                  }}
+                >
+                  <Check className="w-4 h-4 text-white stroke-[3]" />
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Quick presets (new habit only) */}
+        {!editingHabit && (
+          <div className="px-5 mb-4">
+            <p className="text-[11.5px] font-bold uppercase tracking-wider text-neutral-400 mb-2">
+              Quick ideas
+            </p>
+            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+              {HABIT_PRESETS.map((preset) => (
+                <button
+                  key={preset.title}
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    setTitle(preset.title);
+                    setIcon(preset.icon);
+                    setColorId(preset.colorId);
+                    setNote(preset.note);
+                  }}
+                  className="shrink-0 px-3 py-1.5 rounded-full bg-white border border-neutral-200/80 text-[12.5px] font-semibold text-neutral-700 active:scale-95 transition"
+                >
+                  {preset.title}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Title & note inputs */}
+        <div className="px-5 space-y-3">
+          <div>
+            <label className="text-[12px] font-bold text-neutral-600 block mb-1">
+              Habit to break
+            </label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. No Doomscrolling, No Sugar..."
+              maxLength={40}
+              className="w-full h-12 rounded-2xl bg-white border border-neutral-200/90 px-4 text-[15px] font-medium text-[#171717] placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="text-[12px] font-bold text-neutral-600 block mb-1">
+              Why I’m breaking this (optional)
+            </label>
+            <input
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Short reminder for tough moments..."
+              maxLength={90}
+              className="w-full h-11 rounded-2xl bg-white border border-neutral-200/90 px-4 text-[14px] text-[#171717] placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+            />
+          </div>
+        </div>
+
+        {/* 36 Light Pastel Colors Picker */}
+        <div className="px-5 mt-5">
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-[12px] font-bold text-neutral-600">
+              Bar color ({PASTEL_COLORS.length} light pastels)
+            </label>
+            <span className="text-[11.5px] font-semibold text-neutral-500">
+              {selectedColor.name}
+            </span>
+          </div>
+          <div className="grid grid-cols-6 gap-2.5 bg-white rounded-3xl p-3 border border-neutral-200/75">
+            {PASTEL_COLORS.map((c) => {
+              const active = c.id === colorId;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  title={c.name}
+                  aria-label={c.name}
+                  onClick={() => {
+                    hapticTap();
+                    setColorId(c.id);
+                  }}
+                  className={`h-9 w-full rounded-xl transition-transform flex items-center justify-center active:scale-90 ${
+                    active ? 'ring-2 ring-[#171717] ring-offset-2 scale-105' : 'border border-black/5'
+                  }`}
+                  style={{ backgroundColor: c.fill }}
+                >
+                  {active && (
+                    <Check className="w-4 h-4 stroke-[3]" style={{ color: c.iconTint }} />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Icon Picker */}
+        <div className="px-5 mt-5">
+          <label className="text-[12px] font-bold text-neutral-600 block mb-2">
+            Habit icon
+          </label>
+          <div className="grid grid-cols-6 gap-2 bg-white rounded-3xl p-3 border border-neutral-200/75">
+            {HABIT_ICONS.map(({ id, label, Icon }) => {
+              const active = id === icon;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  title={label}
+                  aria-label={label}
+                  onClick={() => {
+                    hapticTap();
+                    setIcon(id);
+                  }}
+                  className={`h-10 w-full rounded-xl flex items-center justify-center transition active:scale-90 ${
+                    active
+                      ? 'bg-[#171717] text-white'
+                      : 'bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
+                  }`}
+                >
+                  <Icon className="w-4.5 h-4.5" />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Mascot encouragement + Save button */}
+        <div className="px-5 mt-5 mb-2 flex items-center gap-3">
+          <CloudBallMascot variant="focused" size={58} showMotionLines={false} />
+          <button
+            type="submit"
+            className="flex-1 h-14 rounded-full bg-[#171717] text-white text-[15.5px] font-bold shadow-[0_12px_24px_rgba(23,23,23,0.18)] active:scale-[0.98] transition"
+          >
+            {editingHabit ? 'Save changes' : 'Start 7-day bar'}
+          </button>
+        </div>
+        </div>
+      </form>
+    </div>
+  );
+};

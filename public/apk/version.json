@@ -1,0 +1,22 @@
+{
+  "versionCode": 1,
+  "versionName": "2.0.0",
+  "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora/main/public/apk/Timora.apk",
+  "notes": "Initial Timora v2.0 release with 19 custom animated flame mascots, Top-5 Overall Level 1-10 system, 5 live Saiyan aura forms, Archive/Delete flows, and native In-App OTA APK Updater.",
+  "updatedAt": "2026-12-22T10:35:00Z",
+  "releases": [
+    {
+      "versionCode": 1,
+      "versionName": "2.0.0",
+      "updatedAt": "2026-12-22T10:35:00Z",
+      "points": [
+        "19 custom true-alpha flame mascots with bespoke animations",
+        "Cumulative pastel habit bars (7 -> 9 -> 11 -> 17 -> 21 -> 37 -> 43 -> 50 -> 100d)",
+        "Overall Level 1-10 Top-5 algorithm with golden Super Saiyan logo",
+        "5 live animated Saiyan aura forms (SSJ 1, SSJ 2, SSJ 3, Blue, Rose)",
+        "Archive tab, Delete confirm modal, All-Done banner & Reminder card",
+        "Native Android multi-mirror In-App OTA APK Update System"
+      ]
+    }
+  ]
+}

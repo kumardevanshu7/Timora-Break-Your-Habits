@@ -1,0 +1,78 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper: signed-in user accessing only their own document tree
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isNonNegativeInt(val) {
+      return val is int && val >= 0;
+    }
+
+    function isValidHabit(data) {
+      return data.keys().hasAll(['title', 'icon', 'colorId', 'days', 'slips', 'bestDays', 'createdAt'])
+        && isNonEmptyString(data.title, 80)
+        && isOptionalString(data, 'note', 200)
+        && isNonEmptyString(data.icon, 40)
+        && isNonEmptyString(data.colorId, 40)
+        && isNonNegativeInt(data.days)
+        && isNonNegativeInt(data.slips)
+        && isNonNegativeInt(data.bestDays)
+        && data.createdAt is string
+        && (!('archived' in data) || data.archived is bool)
+        && (!('checkedDates' in data) || (data.checkedDates is list && data.checkedDates.size() <= 4000));
+    }
+
+    // User profile & preferences (overall level, reminder settings, selected form)
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && isOptionalString(request.resource.data, 'displayName', 80)
+        && isOptionalString(request.resource.data, 'reminderTime', 10)
+        && (!('reminderEnabled' in request.resource.data) || request.resource.data.reminderEnabled is bool)
+        && (!('previewSaiyanForm' in request.resource.data) || request.resource.data.previewSaiyanForm in ['none', 'ssj1', 'ssj2', 'ssj3', 'blue', 'rose']);
+      allow delete: if isOwner(userId);
+
+      // User's habits to break
+      match /habits/{habitId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidHabit(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      // Optional daily check-in logs / backup snapshots
+      match /logs/{logId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && (!('date' in request.resource.data) || request.resource.data.date is string);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Public read-only app metadata (optional remote OTA/config mirror if ever stored in Firestore)
+    match /app_config/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,455 @@
+@import '@fontsource/fraunces/400.css';
+@import '@fontsource/fraunces/500.css';
+@import '@fontsource/fraunces/600.css';
+@import '@fontsource/plus-jakarta-sans/400.css';
+@import '@fontsource/plus-jakarta-sans/500.css';
+@import '@fontsource/plus-jakarta-sans/600.css';
+@import '@fontsource/plus-jakarta-sans/700.css';
+@import '@fontsource/plus-jakarta-sans/800.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: #f7f6f2;
+  color: #171717;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Soft floating physics for Cloud Cute Ball mascots */
+@keyframes cloudFloat {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-1.5deg) scale(1);
+  }
+  50% {
+    transform: translateY(-9px) rotate(1.5deg) scale(1.03);
+  }
+}
+
+@keyframes cloudFloatSlow {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(2deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(-2deg);
+  }
+}
+
+@keyframes cloudPendulum {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes cloudBounceIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.45) translateY(28px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08) translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0px);
+  }
+}
+
+@keyframes motionTickPulse {
+  0%,
+  100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(1.06);
+  }
+}
+
+/* Subtle horizontal bar shimmer on checked-in / level up */
+@keyframes barShimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+/* Super Saiyan golden anime energy aura */
+@keyframes saiyanAuraPulse {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.82;
+    filter: drop-shadow(0 0 14px rgba(251, 191, 36, 0.85));
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 1;
+    filter: drop-shadow(0 0 28px rgba(253, 224, 71, 1));
+  }
+}
+
+@keyframes saiyanSpark {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  35% {
+    opacity: 0.1;
+  }
+  52% {
+    opacity: 0.95;
+    transform: scale(0.98);
+  }
+  70% {
+    opacity: 0;
+  }
+}
+
+@keyframes saiyanBarFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes saiyanShake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-1.5px, 1px);
+  }
+  40% {
+    transform: translate(1.5px, -1px);
+  }
+  60% {
+    transform: translate(-1px, -1.5px);
+  }
+  80% {
+    transform: translate(1px, 1.5px);
+  }
+}
+
+@keyframes slideUpSheet {
+  0% {
+    transform: translateY(100%);
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(0%);
+    opacity: 1;
+  }
+}
+
+@keyframes fadePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes checkPop {
+  0% {
+    transform: scale(0.7);
+  }
+  55% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes wordFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-cloud-float {
+  animation: cloudFloat 3.6s ease-in-out infinite;
+}
+
+.animate-cloud-float-slow {
+  animation: cloudFloatSlow 4.4s ease-in-out infinite;
+}
+
+.animate-cloud-pendulum {
+  transform-origin: top center;
+  animation: cloudPendulum 3.2s ease-in-out infinite;
+}
+
+.animate-cloud-bounce-in {
+  animation: cloudBounceIn 0.72s cubic-bezier(0.22, 1.32, 0.36, 1) both;
+}
+
+.animate-motion-tick {
+  transform-origin: center;
+  animation: motionTickPulse 1.8s ease-in-out infinite;
+}
+
+.animate-saiyan-aura {
+  transform-origin: center;
+  animation: saiyanAuraPulse 1.25s ease-in-out infinite;
+}
+
+.animate-saiyan-spark {
+  transform-origin: center;
+  animation: saiyanSpark 1.6s steps(2, end) infinite;
+}
+
+.animate-saiyan-shake {
+  animation: saiyanShake 0.45s ease-in-out infinite;
+}
+
+.animate-sheet-up {
+  animation: slideUpSheet 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-fade-pop {
+  animation: fadePop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-check-pop {
+  animation: checkPop 0.34s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+
+.animate-word-up {
+  animation: wordFadeUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.saiyan-bar-gradient {
+  background: linear-gradient(
+    90deg,
+    #fff3a3 0%,
+    #fde047 28%,
+    #fbbf24 52%,
+    #fef08a 76%,
+    #fcd34d 100%
+  );
+  background-size: 240% 240%;
+  animation: saiyanBarFlow 3.2s ease infinite;
+}
+
+.bar-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    110deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  transform: translateX(-120%);
+  animation: barShimmer 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Smooth horizontal card entry */
+@keyframes barSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-bar-in {
+  animation: barSlideIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ============ Bespoke Mascot Action Keyframes ============ */
+@keyframes sleepyBreathe {
+  0%, 100% { transform: scale(1) translateY(0px); }
+  50% { transform: scale(1.045, 0.965) translateY(2px); }
+}
+
+@keyframes zenLevitate {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes cheerHop {
+  0%, 100% { transform: translateY(0px) rotate(-2deg) scale(1); }
+  35% { transform: translateY(-10px) rotate(3deg) scale(1.06); }
+  65% { transform: translateY(-2px) rotate(-1deg) scale(0.98); }
+}
+
+@keyframes bellJingle {
+  0%, 100% { transform: rotate(0deg); }
+  12% { transform: rotate(7deg); }
+  24% { transform: rotate(-6deg); }
+  36% { transform: rotate(5deg); }
+  48% { transform: rotate(-3deg); }
+  60% { transform: rotate(0deg); }
+}
+
+@keyframes bucketShake {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  20% { transform: rotate(-5deg) translateY(-2px); }
+  45% { transform: rotate(4deg) translateY(1px); }
+  70% { transform: rotate(-3deg) translateY(-1px); }
+}
+
+@keyframes shySway {
+  0%, 100% { transform: rotate(-2.5deg) translateX(0px); }
+  50% { transform: rotate(2.5deg) translateX(2px); }
+}
+
+@keyframes chillSway {
+  0%, 100% { transform: rotate(-1.6deg) translateY(0px); }
+  50% { transform: rotate(1.8deg) translateY(-4px); }
+}
+
+@keyframes curiousPeek {
+  0%, 100% { transform: rotate(-4deg) translateX(-1px); }
+  50% { transform: rotate(3.5deg) translateX(2px); }
+}
+
+@keyframes focusedReady {
+  0%, 100% { transform: translateX(0px) scale(1); }
+  50% { transform: translateX(3px) scale(1.03); }
+}
+
+@keyframes comfortSway {
+  0%, 100% { transform: scale(1) rotate(-1deg); }
+  50% { transform: scale(1.03) rotate(1.2deg); }
+}
+
+@keyframes starHug {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-5px) scale(1.04); }
+}
+
+@keyframes proudBob {
+  0%, 100% { transform: translateY(0px) rotate(-1deg); }
+  50% { transform: translateY(-5px) rotate(1deg); }
+}
+
+@keyframes saiyanFloat {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-6px) scale(1.035); }
+}
+
+@keyframes ssj2Charge {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(-1px, -3px) scale(1.03); }
+  50% { transform: translate(1px, -5px) scale(1.045); }
+  75% { transform: translate(-0.5px, -2px) scale(1.025); }
+}
+
+@keyframes ssj3Hover {
+  0%, 100% { transform: translateY(0px) scale(1.01); }
+  50% { transform: translateY(-7px) scale(1.055); }
+}
+
+@keyframes auraBillow {
+  0%, 100% { transform: scale(0.94); opacity: 0.78; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+
+@keyframes auraBreathe {
+  0%, 100% { transform: scale(0.96); opacity: 0.55; }
+  50% { transform: scale(1.08); opacity: 0.92; }
+}
+
+@keyframes moteRise {
+  0% { transform: translateY(8px); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(-18px); opacity: 0; }
+}
+
+.animate-sleepy-breathe { animation: sleepyBreathe 3.2s ease-in-out infinite; }
+.animate-zen-levitate { animation: zenLevitate 3.8s ease-in-out infinite; }
+.animate-cheer-hop { animation: cheerHop 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.animate-bell-jingle { transform-origin: top center; animation: bellJingle 2.8s ease-in-out infinite; }
+.animate-bucket-shake { animation: bucketShake 2.6s ease-in-out infinite; }
+.animate-shy-sway { animation: shySway 3.1s ease-in-out infinite; }
+.animate-chill-sway { animation: chillSway 3.6s ease-in-out infinite; }
+.animate-curious-peek { animation: curiousPeek 2.9s ease-in-out infinite; }
+.animate-focused-ready { animation: focusedReady 2.4s ease-in-out infinite; }
+.animate-comfort-sway { animation: comfortSway 3.4s ease-in-out infinite; }
+.animate-star-hug { animation: starHug 2.8s ease-in-out infinite; }
+.animate-proud-bob { animation: proudBob 3.2s ease-in-out infinite; }
+.animate-saiyan-float { animation: saiyanFloat 2.6s ease-in-out infinite; }
+.animate-ssj2-charge { animation: ssj2Charge 1.5s ease-in-out infinite; }
+.animate-ssj3-hover { animation: ssj3Hover 2.2s ease-in-out infinite; }
+.animate-aura-billow { animation: auraBillow 1.8s ease-in-out infinite; }
+.animate-aura-breathe { animation: auraBreathe 2.8s ease-in-out infinite; }
+.animate-mote-rise { animation: moteRise 2.2s ease-out infinite; }
+
+/* Distinct animated gradient bars for every Saiyan form! */
+.ssj3-bar-gradient {
+  background: linear-gradient(90deg, #fef08a 0%, #facc15 32%, #f59e0b 65%, #fde047 100%);
+  background-size: 240% 240%;
+  animation: saiyanBarFlow 2.5s ease infinite;
+}
+
+.ssj-blue-bar-gradient {
+  background: linear-gradient(90deg, #e0f2fe 0%, #67e8f9 30%, #06b6d4 58%, #38bdf8 82%, #bae6fd 100%);
+  background-size: 240% 240%;
+  animation: saiyanBarFlow 3.2s ease infinite;
+}
+
+.ssj-rose-bar-gradient {
+  background: linear-gradient(90deg, #fce7f3 0%, #f9a8d4 32%, #ec4899 60%, #f472b6 84%, #fbcfe8 100%);
+  background-size: 240% 240%;
+  animation: saiyanBarFlow 3.2s ease infinite;
+}
