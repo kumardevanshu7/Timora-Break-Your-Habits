@@ -1,7 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Timora</string>
-    <string name="title_activity_main">Timora</string>
+    <string name="app_name">Timora - Break Your Habits</string>
+    <string name="title_activity_main">Timora - Break Your Habits</string>
     <string name="package_name">com.arigatolabs.timora</string>
     <string name="custom_url_scheme">com.arigatolabs.timora</string>
+    <string name="server_client_id">328249264006-63m502a20hmgt7feq1v06lbj7qbf3u26.apps.googleusercontent.com</string>
 </resources>

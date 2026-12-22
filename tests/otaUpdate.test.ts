@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  isAllowedApkUrl,
   OtaUpdateController,
   parseManifestJson,
   type OtaEventPayload,
@@ -205,5 +206,69 @@ test('one-time justUpdated celebration fires on launch after update', async () =
   }
   ctrl.closeDialog();
   assert.equal(ctrl.getSnapshot().uiState.kind, 'hidden');
+  ctrl.dispose();
+});
+
+test('isAllowedApkUrl rejects unsafe schemes and untrusted hosts', () => {
+  assert.equal(
+    isAllowedApkUrl('https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk'),
+    true
+  );
+  assert.equal(isAllowedApkUrl('https://cdn.jsdelivr.net/gh/foo/bar@main/Timora.apk'), true);
+  assert.equal(isAllowedApkUrl('https://myapp.example.com/apk/Timora.apk', 'https://myapp.example.com'), true);
+  assert.equal(isAllowedApkUrl('http://raw.githubusercontent.com/foo/bar/Timora.apk'), false);
+  assert.equal(isAllowedApkUrl('javascript:alert(1)'), false);
+  assert.equal(isAllowedApkUrl('https://evil.example.org/Timora.apk'), false);
+});
+
+test('parseManifestJson validates sha256 and clears untrusted apkUrl', () => {
+  const validHash = 'a'.repeat(64);
+  const parsed = parseManifestJson(
+    {
+      versionCode: 5,
+      versionName: '2.0.4',
+      apkUrl: 'http://evil.example.com/bad.apk',
+      sha256: validHash.toUpperCase(),
+    },
+    4,
+    '2.0.3',
+    'GitHub Raw'
+  );
+  assert.equal(parsed.apkUrl, '');
+  assert.equal(parsed.sha256, validHash);
+});
+
+test('OtaUpdateController survives StrictMode remount and still receives native events', async () => {
+  const remoteInfo = parseManifestJson(
+    { versionCode: 5, versionName: '2.0.4', notes: 'Remount test' },
+    4,
+    '2.0.3',
+    'GitHub Raw'
+  );
+  const fake = createFakeBridge({ installedCode: 4, installedName: '2.0.3', remoteInfo });
+  const ctrl = new OtaUpdateController(fake.bridge);
+  let notifications = 0;
+  const unsub = ctrl.subscribe(() => {
+    notifications++;
+  });
+
+  // Simulate React StrictMode mount -> unmount -> remount
+  await ctrl.initializeAndSilentCheck();
+  ctrl.dispose();
+  await ctrl.initializeAndSilentCheck();
+  await ctrl.startDownload(remoteInfo);
+  fake.emit({
+    type: 'progress',
+    data: { mirror: 'GitHub Raw', progress: 0.75, percent: 75, downloadedMb: 15, totalMb: 20 },
+  });
+
+  assert.ok(notifications >= 3);
+  assert.equal(ctrl.getSnapshot().uiState.kind, 'downloading');
+  if (ctrl.getSnapshot().uiState.kind === 'downloading') {
+    assert.equal(ctrl.getSnapshot().uiState.percent, 75);
+  }
+  await ctrl.cancelDownload();
+  assert.equal(ctrl.getSnapshot().uiState.kind, 'hidden');
+  unsub();
   ctrl.dispose();
 });

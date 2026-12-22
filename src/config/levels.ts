@@ -1,4 +1,4 @@
-import type { LevelInfo } from '../types';
+import type { LevelInfo, SaiyanForm } from '../types';
 
 export interface LevelStage {
   index: number;
@@ -8,18 +8,23 @@ export interface LevelStage {
   targetDays: number;
   addedDays: number;
   tagline: string;
+  saiyanForm?: Exclude<SaiyanForm, 'none'>;
 }
 
 /**
- * Exact cumulative milestone ladder requested for Timora:
- * Starter: 0 -> 7 days
- * Level 1: 7 -> 9 days (+2)
- * Level 2: 9 -> 11 days (+2)
- * Level 3: 11 -> 17 days (+6)
- * Level 4: 17 -> 21 days (+4)
- * Level 5: 21 -> 37 days (+16)
- * Level 6: 37 -> 43 days (+6)
- * Level 7: 43 -> 50 days (+7) -> SUPER SAIYAN UNLOCKED!
+ * Extended cumulative habit progression ladder (same bar expands every tier!):
+ * Starter: 0 -> 7d
+ * Lv 1:    7 -> 9d   (+2)
+ * Lv 2:    9 -> 11d  (+2)
+ * Lv 3:   11 -> 17d  (+6)
+ * Lv 4:   17 -> 21d  (+4)
+ * Lv 5:   21 -> 37d  (+16)
+ * Lv 6:   37 -> 43d  (+6)
+ * Lv 7:   43 -> 50d  (+7)   -> Super Saiyan 1 (SSJ 1)
+ * Lv 8:   50 -> 70d  (+20)  -> Super Saiyan 2 (SSJ 2 — lightning sparks!)
+ * Lv 9:   70 -> 90d  (+20)  -> Super Saiyan 3 (SSJ 3 — long golden mane!)
+ * Lv 10:  90 -> 120d (+30)  -> Super Saiyan Blue (God Cyan!)
+ * Lv 11: 120 -> 150d (+30)  -> Super Saiyan Rosé (Legend Magenta!)
  */
 export const LEVEL_STAGES: LevelStage[] = [
   {
@@ -83,53 +88,87 @@ export const LEVEL_STAGES: LevelStage[] = [
     prevTargetDays: 37,
     targetDays: 43,
     addedDays: 6,
-    tagline: '+6 days added. Power level surging near max!',
+    tagline: '+6 days added. Power level surging near Super Saiyan!',
   },
   {
     index: 7,
-    label: 'Super Saiyan',
-    shortLabel: 'SSJ',
+    label: 'Super Saiyan 1',
+    shortLabel: 'SSJ 1',
     prevTargetDays: 43,
     targetDays: 50,
     addedDays: 7,
-    tagline: 'Day 50 unlocks your golden Super Saiyan form!',
+    tagline: 'Day 50 awakens your golden Super Saiyan form!',
+    saiyanForm: 'ssj1',
+  },
+  {
+    index: 8,
+    label: 'Super Saiyan 2',
+    shortLabel: 'SSJ 2',
+    prevTargetDays: 50,
+    targetDays: 70,
+    addedDays: 20,
+    tagline: 'Day 70 unlocks sharper spikes & crackling lightning!',
+    saiyanForm: 'ssj2',
+  },
+  {
+    index: 9,
+    label: 'Super Saiyan 3',
+    shortLabel: 'SSJ 3',
+    prevTargetDays: 70,
+    targetDays: 90,
+    addedDays: 20,
+    tagline: 'Day 90 awakens the full golden mane & stoic focus!',
+    saiyanForm: 'ssj3',
+  },
+  {
+    index: 10,
+    label: 'Super Saiyan Blue',
+    shortLabel: 'Blue',
+    prevTargetDays: 90,
+    targetDays: 120,
+    addedDays: 30,
+    tagline: 'Day 120 achieves calm, radiant cyan mastery!',
+    saiyanForm: 'blue',
+  },
+  {
+    index: 11,
+    label: 'Super Saiyan Rosé',
+    shortLabel: 'Rosé',
+    prevTargetDays: 120,
+    targetDays: 150,
+    addedDays: 30,
+    tagline: 'Day 150 crowns you an unstoppable Rosé legend!',
+    saiyanForm: 'rose',
   },
 ];
 
 export const SUPER_SAIYAN_DAY = 50;
+export const MAX_FORM_DAY = 150;
+
+export const HABIT_MILESTONES = LEVEL_STAGES.map((s) => s.targetDays);
 
 export function getLevelInfo(days: number): LevelInfo {
   const safeDays = Math.max(0, Math.floor(days));
+  const isSuperSaiyan = safeDays >= SUPER_SAIYAN_DAY;
 
-  if (safeDays >= SUPER_SAIYAN_DAY) {
+  if (safeDays >= MAX_FORM_DAY) {
+    const last = LEVEL_STAGES[LEVEL_STAGES.length - 1];
     return {
-      index: 7,
-      label: 'Super Saiyan',
-      shortLabel: 'SSJ ⚡',
-      targetDays: SUPER_SAIYAN_DAY,
-      prevTargetDays: 43,
-      addedDays: 7,
+      index: last.index,
+      label: 'Rosé Legend',
+      shortLabel: 'Rosé ⚡',
+      targetDays: MAX_FORM_DAY,
+      prevTargetDays: last.prevTargetDays,
+      addedDays: last.addedDays,
       isSuperSaiyan: true,
       barRatio: 1,
       segmentRatio: 1,
       daysLeft: 0,
       nextTargetDays: null,
-      tagline:
-        safeDays === SUPER_SAIYAN_DAY
-          ? 'Super Saiyan unlocked! Golden aura achieved.'
-          : `Ascended ${safeDays} days strong! Unstoppable aura.`,
+      tagline: `Maximum form achieved — ${safeDays} days of pure mastery.`,
     };
   }
 
-  // Exact milestone transitions:
-  // 0..6 -> Starter (target 7)
-  // 7..8 -> Level 1 (now for 9 days)
-  // 9..10 -> Level 2 (now for 11 days)
-  // 11..16 -> Level 3 (now for 17 days)
-  // 17..20 -> Level 4 (now for 21 days)
-  // 21..36 -> Level 5 (now for 37 days)
-  // 37..42 -> Level 6 (now for 43 days)
-  // 43..49 -> Level 7 (pushing to 50 — Super Saiyan!)
   const stage =
     LEVEL_STAGES.find((s) => safeDays < s.targetDays) ??
     LEVEL_STAGES[LEVEL_STAGES.length - 1];
@@ -144,12 +183,12 @@ export function getLevelInfo(days: number): LevelInfo {
 
   return {
     index: stage.index,
-    label: stage.index === 7 ? 'Final Arc' : stage.label,
-    shortLabel: stage.index === 7 ? 'Lv 7' : stage.shortLabel,
+    label: stage.label,
+    shortLabel: stage.shortLabel,
     targetDays: stage.targetDays,
     prevTargetDays: stage.prevTargetDays,
     addedDays: stage.addedDays,
-    isSuperSaiyan: false,
+    isSuperSaiyan,
     barRatio,
     segmentRatio,
     daysLeft: Math.max(0, stage.targetDays - safeDays),
@@ -161,16 +200,15 @@ export function getLevelInfo(days: number): LevelInfo {
 /** Checks whether advancing from prevDays -> newDays crossed a milestone threshold */
 export function didCrossMilestone(prevDays: number, newDays: number): boolean {
   if (newDays <= prevDays) return false;
-  const milestones = [7, 9, 11, 17, 21, 37, 43, 50, 60, 75, 90, 100];
-  return milestones.some((m) => prevDays < m && newDays >= m);
+  return HABIT_MILESTONES.some((m) => prevDays < m && newDays >= m);
 }
 
-/** Ascended anime Saiyan transformation earned at higher streaks */
-export function getHabitSaiyanForm(days: number): 'none' | 'ssj1' | 'ssj2' | 'ssj3' | 'blue' | 'rose' {
-  if (days >= 100) return 'rose';
-  if (days >= 90) return 'blue';
-  if (days >= 75) return 'ssj3';
-  if (days >= 60) return 'ssj2';
+/** Ascended anime Saiyan transformation earned at exact extended day thresholds */
+export function getHabitSaiyanForm(days: number): SaiyanForm {
+  if (days >= 150) return 'rose';
+  if (days >= 120) return 'blue';
+  if (days >= 90) return 'ssj3';
+  if (days >= 70) return 'ssj2';
   if (days >= 50) return 'ssj1';
   return 'none';
 }

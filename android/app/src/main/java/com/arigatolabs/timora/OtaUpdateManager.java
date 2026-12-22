@@ -19,16 +19,22 @@ import org.json.JSONObject;
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -66,6 +72,100 @@ public class OtaUpdateManager {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private volatile File pendingApkFile = null;
+    private volatile boolean cancelRequested = false;
+
+    private static final Set<String> ALLOWED_HOSTS = new HashSet<>(Arrays.asList(
+            "github.com",
+            "raw.githubusercontent.com",
+            "cdn.jsdelivr.net",
+            "api.github.com"
+    ));
+
+    public void cancelDownload() {
+        cancelRequested = true;
+    }
+
+    private boolean isAllowedHttpsUrl(String rawUrl, String liveSiteBaseUrl) {
+        if (rawUrl == null || rawUrl.trim().isEmpty()) return false;
+        try {
+            URL u = new URL(rawUrl.trim());
+            if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
+            String host = u.getHost().toLowerCase(Locale.ROOT);
+            if (ALLOWED_HOSTS.contains(host)) return true;
+            if (liveSiteBaseUrl != null && !liveSiteBaseUrl.trim().isEmpty()) {
+                URL live = new URL(liveSiteBaseUrl.trim());
+                if ("https".equalsIgnoreCase(live.getProtocol())
+                        && host.equals(live.getHost().toLowerCase(Locale.ROOT))) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String computeFileSha256(File file) {
+        try (InputStream fis = new BufferedInputStream(new FileInputStream(file))) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[BUFFER_SIZE];
+            int n;
+            while ((n = fis.read(buf)) != -1) {
+                digest.update(buf, 0, n);
+            }
+            byte[] hash = digest.digest();
+            StringBuilder hex = new StringBuilder(hash.length * 2);
+            for (byte b : hash) {
+                hex.append(String.format(Locale.ROOT, "%02x", b));
+            }
+            return hex.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private boolean hasMatchingSigningCertificate(PackageInfo archive) {
+        try {
+            PackageManager pm = context.getPackageManager();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageInfo installed = pm.getPackageInfo(
+                        context.getPackageName(),
+                        PackageManager.GET_SIGNING_CERTIFICATES
+                );
+                if (installed.signingInfo == null || archive.signingInfo == null) return false;
+                android.content.pm.Signature[] instSigs = installed.signingInfo.hasMultipleSigners()
+                        ? installed.signingInfo.getApkContentsSigners()
+                        : installed.signingInfo.getSigningCertificateHistory();
+                android.content.pm.Signature[] archSigs = archive.signingInfo.hasMultipleSigners()
+                        ? archive.signingInfo.getApkContentsSigners()
+                        : archive.signingInfo.getSigningCertificateHistory();
+                if (instSigs == null || archSigs == null || instSigs.length == 0 || archSigs.length == 0) return false;
+                Set<String> instHashes = new HashSet<>();
+                for (android.content.pm.Signature s : instSigs) {
+                    instHashes.add(bytesToSha256(s.toByteArray()));
+                }
+                for (android.content.pm.Signature s : archSigs) {
+                    if (instHashes.contains(bytesToSha256(s.toByteArray()))) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String bytesToSha256(byte[] input) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        byte[] hash = digest.digest(input);
+        StringBuilder hex = new StringBuilder(hash.length * 2);
+        for (byte b : hash) {
+            hex.append(String.format(Locale.ROOT, "%02x", b));
+        }
+        return hex.toString();
+    }
 
     public OtaUpdateManager(Context context, EventListener listener) {
         this.context = context.getApplicationContext();
@@ -186,10 +286,10 @@ public class OtaUpdateManager {
         String cleanRepo = githubRepo != null ? githubRepo.trim().replaceAll("^/+|/+$", "") : "";
 
         List<MirrorEntry> list = new ArrayList<>();
-        if (!cleanBase.isEmpty()) {
+        if (!cleanBase.isEmpty() && isAllowedHttpsUrl(cleanBase + "/apk/" + APK_FILENAME, cleanBase)) {
             list.add(new MirrorEntry("Live Site", cleanBase + "/apk/" + APK_FILENAME + "?cb=" + cb, "*/*"));
         }
-        if (manifestApkUrl != null && !manifestApkUrl.trim().isEmpty()) {
+        if (manifestApkUrl != null && isAllowedHttpsUrl(manifestApkUrl, cleanBase)) {
             String sep = manifestApkUrl.contains("?") ? "&" : "?";
             list.add(new MirrorEntry("Manifest URL", manifestApkUrl.trim() + sep + "cb=" + cb, "*/*"));
         }
@@ -223,6 +323,10 @@ public class OtaUpdateManager {
             String lastError = "No update mirror configured.";
 
             for (MirrorEntry mirror : mirrors) {
+                if (cancelRequested) {
+                    mainHandler.post(() -> callback.onError("Download cancelled."));
+                    return;
+                }
                 HttpURLConnection conn = null;
                 try {
                     URL url = new URL(mirror.url);
@@ -298,7 +402,10 @@ public class OtaUpdateManager {
     ) throws Exception {
         long remoteCode = manifest.optLong("versionCode", 0L);
         String remoteName = manifest.optString("versionName", "1.0.0");
-        String apkUrl = manifest.optString("apkUrl", "");
+        String rawApkUrl = manifest.optString("apkUrl", "");
+        String apkUrl = isAllowedHttpsUrl(rawApkUrl, "") ? rawApkUrl : "";
+        String sha256 = manifest.optString("sha256", "").trim().toLowerCase(Locale.ROOT);
+        if (!sha256.matches("^[a-f0-9]{64}$")) sha256 = "";
         String notes = manifest.optString("notes", "");
         String updatedAt = manifest.optString("updatedAt", "");
 
@@ -345,6 +452,9 @@ public class OtaUpdateManager {
         out.put("versionCode", remoteCode);
         out.put("versionName", remoteName);
         out.put("apkUrl", apkUrl);
+        if (!sha256.isEmpty()) {
+            out.put("sha256", sha256);
+        }
         out.put("notes", notes);
         out.put("updatedAt", updatedAt);
         out.put("mirror", mirrorName);
@@ -354,9 +464,11 @@ public class OtaUpdateManager {
     }
 
     public void downloadAndInstall(JSONObject infoMap, String githubRepo, String liveSiteBaseUrl, ResultCallback callback) {
+        cancelRequested = false;
         executor.execute(() -> {
             long expectedCode = infoMap != null ? infoMap.optLong("versionCode", 0L) : 0L;
             String manifestApkUrl = infoMap != null ? infoMap.optString("apkUrl", "") : "";
+            String expectedSha256 = infoMap != null ? infoMap.optString("sha256", "").trim().toLowerCase(Locale.ROOT) : "";
             List<MirrorEntry> mirrors = buildApkMirrors(manifestApkUrl, githubRepo, liveSiteBaseUrl);
 
             File otaDir = new File(context.getCacheDir(), "ota");
@@ -371,6 +483,10 @@ public class OtaUpdateManager {
             String lastError = "Failed to download APK from all mirrors.";
 
             for (MirrorEntry mirror : mirrors) {
+                if (cancelRequested) {
+                    mainHandler.post(() -> callback.onError("Download cancelled."));
+                    return;
+                }
                 HttpURLConnection conn = null;
                 try {
                     if (targetApk.exists()) {
@@ -408,6 +524,12 @@ public class OtaUpdateManager {
                         byte[] buf = new byte[BUFFER_SIZE];
                         int n;
                         while ((n = in.read(buf)) != -1) {
+                            if (cancelRequested) {
+                                //noinspection ResultOfMethodCallIgnored
+                                targetApk.delete();
+                                mainHandler.post(() -> callback.onError("Download cancelled."));
+                                return;
+                            }
                             out.write(buf, 0, n);
                             downloaded += n;
                             long now = System.currentTimeMillis();
@@ -427,7 +549,16 @@ public class OtaUpdateManager {
                         continue;
                     }
 
-                    // Verify valid Android APK, matching packageName, and non-stale versionCode
+                    // Verify optional SHA-256 digest from manifest
+                    if (!expectedSha256.isEmpty() && expectedSha256.matches("^[a-f0-9]{64}$")) {
+                        String actualSha = computeFileSha256(targetApk);
+                        if (actualSha == null || !actualSha.equalsIgnoreCase(expectedSha256)) {
+                            lastError = mirror.name + " checksum verification failed";
+                            continue;
+                        }
+                    }
+
+                    // Verify valid Android APK, matching packageName, matching signing cert, and non-stale versionCode
                     PackageInfo archive = getArchiveInfo(targetApk.getAbsolutePath());
                     if (archive == null) {
                         lastError = mirror.name + " file is not a valid Android APK";
@@ -435,6 +566,10 @@ public class OtaUpdateManager {
                     }
                     if (!context.getPackageName().equals(archive.packageName)) {
                         lastError = mirror.name + " package mismatch: " + archive.packageName;
+                        continue;
+                    }
+                    if (!hasMatchingSigningCertificate(archive)) {
+                        lastError = mirror.name + " signing certificate mismatch";
                         continue;
                     }
                     long archiveCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
@@ -528,7 +663,13 @@ public class OtaUpdateManager {
     private PackageInfo getArchiveInfo(String apkPath) {
         PackageManager pm = context.getPackageManager();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return pm.getPackageArchiveInfo(apkPath, PackageManager.PackageInfoFlags.of(0));
+            return pm.getPackageArchiveInfo(
+                    apkPath,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES)
+            );
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            //noinspection deprecation
+            return pm.getPackageArchiveInfo(apkPath, PackageManager.GET_SIGNING_CERTIFICATES);
         } else {
             //noinspection deprecation
             return pm.getPackageArchiveInfo(apkPath, 0);

@@ -24,6 +24,14 @@ service cloud.firestore {
       return val is int && val >= 0;
     }
 
+    function isValidUserProfile(profile) {
+      return profile is map
+        && isOptionalString(profile, 'name', 40)
+        && isOptionalString(profile, 'biggestHabit', 60)
+        && (!('gender' in profile) || profile.gender in ['boy', 'girl'])
+        && (!('age' in profile) || profile.age == null || (profile.age is int && profile.age >= 13 && profile.age <= 99));
+    }
+
     function isValidHabit(data) {
       return data.keys().hasAll(['title', 'icon', 'colorId', 'days', 'slips', 'bestDays', 'createdAt'])
         && isNonEmptyString(data.title, 80)
@@ -38,14 +46,15 @@ service cloud.firestore {
         && (!('checkedDates' in data) || (data.checkedDates is list && data.checkedDates.size() <= 4000));
     }
 
-    // User profile & preferences (overall level, reminder settings, selected form)
+    // User profile & preferences (profile, reminder settings, selected form)
     match /users/{userId} {
       allow read: if isOwner(userId);
       allow create, update: if isOwner(userId)
         && isOptionalString(request.resource.data, 'displayName', 80)
         && isOptionalString(request.resource.data, 'reminderTime', 10)
         && (!('reminderEnabled' in request.resource.data) || request.resource.data.reminderEnabled is bool)
-        && (!('previewSaiyanForm' in request.resource.data) || request.resource.data.previewSaiyanForm in ['none', 'ssj1', 'ssj2', 'ssj3', 'blue', 'rose']);
+        && (!('previewSaiyanForm' in request.resource.data) || request.resource.data.previewSaiyanForm in ['none', 'ssj1', 'ssj2', 'ssj3', 'blue', 'rose'])
+        && (!('userProfile' in request.resource.data) || request.resource.data.userProfile == null || isValidUserProfile(request.resource.data.userProfile));
       allow delete: if isOwner(userId);
 
       // User's habits to break
@@ -64,7 +73,7 @@ service cloud.firestore {
       }
     }
 
-    // Public read-only app metadata (optional remote OTA/config mirror if ever stored in Firestore)
+    // Public read-only app metadata
     match /app_config/{docId} {
       allow read: if true;
       allow write: if false;

@@ -1,13 +1,14 @@
 {
   "name": "timora",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.0.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test:ota": "npx esbuild tests/otaUpdate.test.ts --bundle --platform=node --format=esm --outfile=.tmp-tests/otaUpdate.test.mjs && node --test .tmp-tests/otaUpdate.test.mjs",
+    "test:audit": "npx esbuild tests/cloudAndStore.test.ts --bundle --platform=node --format=esm --outfile=.tmp-tests/cloudAndStore.test.mjs && node --test .tmp-tests/cloudAndStore.test.mjs",
     "cap": "cap"
   },
   "dependencies": {
@@ -15,12 +16,15 @@
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.2",
     "@capacitor/haptics": "^8.0.0",
+    "@capacitor/local-notifications": "^8.3.2",
     "@capacitor/status-bar": "^8.0.0",
+    "@codetrix-studio/capacitor-google-auth": "^3.4.0-rc.4",
     "@fontsource/fraunces": "^5.1.0",
     "@fontsource/plus-jakarta-sans": "^5.1.0",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
+    "firebase": "^13.5.1",
     "lucide-react": "^0.487.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

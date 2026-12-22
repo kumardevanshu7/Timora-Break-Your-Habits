@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { OtaUiState, OtaVersionInfo } from '../services/otaUpdateService';
 import { CloudBallMascot } from './CloudBallMascot';
+import { useModalEffects } from '../hooks/useModalEffects';
 import { hapticTap } from '../utils/haptics';
 
 interface OtaUpdateDialogProps {
@@ -17,6 +18,7 @@ interface OtaUpdateDialogProps {
   installedVersionName: string;
   onClose: () => void;
   onDownload: (info?: OtaVersionInfo) => void;
+  onCancelDownload: () => void;
   onRetryCheck: () => void;
   onOpenPermissionSettings: () => void;
   onRetryInstallPending: () => void;
@@ -27,16 +29,21 @@ export const OtaUpdateDialog: React.FC<OtaUpdateDialogProps> = ({
   installedVersionName,
   onClose,
   onDownload,
+  onCancelDownload,
   onRetryCheck,
   onOpenPermissionSettings,
   onRetryInstallPending,
 }) => {
-  if (uiState.kind === 'hidden') return null;
-
   const isDownloading = uiState.kind === 'downloading';
+  useModalEffects(uiState.kind !== 'hidden', onClose, !isDownloading);
+
+  if (uiState.kind === 'hidden') return null;
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="App updates"
       className="fixed inset-0 z-[80] bg-neutral-950/45 backdrop-blur-sm flex items-center justify-center p-5"
       onClick={() => {
         if (!isDownloading) onClose();
@@ -54,9 +61,11 @@ export const OtaUpdateDialog: React.FC<OtaUpdateDialogProps> = ({
               hapticTap();
               onClose();
             }}
-            className="absolute top-4 right-4 z-10 w-8 h-8 rounded-full bg-white border border-neutral-200 flex items-center justify-center active:scale-95 transition"
+            className="absolute top-2.5 right-2.5 z-10 w-11 h-11 rounded-full flex items-center justify-center active:scale-95 transition"
           >
-            <X className="w-4 h-4 text-neutral-600" />
+            <span className="w-8 h-8 rounded-full bg-white border border-neutral-200 flex items-center justify-center">
+              <X className="w-4 h-4 text-neutral-600" />
+            </span>
           </button>
         )}
 
@@ -119,7 +128,7 @@ export const OtaUpdateDialog: React.FC<OtaUpdateDialogProps> = ({
                     v{uiState.info.versionName}
                   </h3>
                   <p className="text-[11px] font-medium text-neutral-500">
-                    via {uiState.info.mirror} • current v{installedVersionName}
+                    Current version v{installedVersionName}
                   </p>
                 </div>
               </div>
@@ -169,9 +178,9 @@ export const OtaUpdateDialog: React.FC<OtaUpdateDialogProps> = ({
                   hapticTap();
                   onDownload(uiState.info);
                 }}
-                className="mt-5 w-full h-13 py-3.5 rounded-full bg-[#171717] text-white text-[15px] font-bold flex items-center justify-center gap-2 shadow-lg active:scale-[0.98] transition"
+                className="mt-5 w-full h-[52px] rounded-full bg-[#171717] text-white text-[15px] font-bold flex items-center justify-center gap-2 shadow-lg active:scale-[0.98] transition"
               >
-                <Download className="w-4.5 h-4.5" />
+                <Download className="w-[18px] h-[18px]" />
                 Download & Install
               </button>
             </div>
@@ -187,7 +196,7 @@ export const OtaUpdateDialog: React.FC<OtaUpdateDialogProps> = ({
                 Downloading v{uiState.info.versionName}
               </h3>
               <p className="text-[12px] text-neutral-500 mt-0.5">
-                Mirror: <span className="font-semibold text-neutral-700">{uiState.mirror}</span>
+                Downloading update securely…
               </p>
 
               <div className="mt-5">
@@ -205,6 +214,17 @@ export const OtaUpdateDialog: React.FC<OtaUpdateDialogProps> = ({
                   </span>
                 </div>
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  onCancelDownload();
+                }}
+                className="mt-5 w-full h-11 rounded-full bg-white border border-neutral-200 text-neutral-700 text-[13.5px] font-bold active:scale-95 transition"
+              >
+                Cancel download
+              </button>
             </div>
           )}
 
@@ -260,7 +280,7 @@ export const OtaUpdateDialog: React.FC<OtaUpdateDialogProps> = ({
                 Ready to install!
               </h3>
               <p className="text-[12.5px] text-neutral-500 mt-1 leading-relaxed">
-                APK verified for <span className="font-semibold text-[#171717]">Timora v{uiState.info.versionName}</span>. Tap below if the installer didn’t open automatically.
+                Update ready for <span className="font-semibold text-[#171717]">Timora v{uiState.info.versionName}</span>. Tap below if the installer didn’t open automatically.
               </p>
               <button
                 type="button"

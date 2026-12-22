@@ -1,21 +1,64 @@
 {
-  "versionCode": 1,
-  "versionName": "2.0.0",
+  "versionCode": 5,
+  "versionName": "2.0.4",
   "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "notes": "Initial Timora v2.0 release with 19 custom animated flame mascots, Top-5 Overall Level 1-10 system, 5 live Saiyan aura forms, Archive/Delete flows, and native In-App OTA APK Updater.",
-  "updatedAt": "2026-12-22T10:35:00Z",
+  "sha256": "20088368fc563263442cb8d21634511bba4d03b4eb02a54b7f972252d7241c40",
+  "notes": "Major security, cloud sync, reliability, and Play-readiness audit release: safe cloud merge & delete sync, in-app account deletion, OTA SHA-256 + signing cert check, Play vs sideload flavors, real local notifications, Android back button, ErrorBoundary, celebration queue, midnight rollover, and Calendar month history.",
+  "updatedAt": "2026-12-22T15:50:00Z",
   "releases": [
+    {
+      "versionCode": 5,
+      "versionName": "2.0.4",
+      "updatedAt": "2026-12-22T15:50:00Z",
+      "points": [
+        "Fixed cloud sync race condition, guest-cloud merge, profile/reminder sync, and permanent delete sync",
+        "Added in-app Account Deletion flow with re-authentication and Privacy Policy links",
+        "Added SHA-256 checksum, HTTPS host allowlist, signing-certificate verification, and cancel button for updates",
+        "Split Play vs sideload Android flavors (Play build excludes REQUEST_INSTALL_PACKAGES and self-updater)",
+        "Added real local notifications for Daily Reminders (with Android 13+ permission handling)",
+        "Clean new-user start at Level 1 / Day 0 with Demo Mode off by default and confirmations on destructive actions",
+        "Added Android hardware Back button stack, ErrorBoundary, reactive midnight date refresh, and celebration queue",
+        "Fixed undo bestDays bug, archived check-in guard, Calendar month browsing, and Onboarding Slide 3 layout"
+      ]
+    },
+    {
+      "versionCode": 4,
+      "versionName": "2.0.3",
+      "updatedAt": "2026-12-22T15:05:00Z",
+      "points": [
+        "19 real transparent Boy & Girl Evolution artworks live (Boy 10/10, Girl 9/10; Stage 7 Girl placeholder until added)",
+        "Bespoke stage-matched animations, auras, lightning sparks & rising motes",
+        "Real artwork thumbnails + locked silhouettes inside Evolution Roadmap",
+        "Clean Stage 1-10 Preview inside Evolution Path"
+      ]
+    },
+    {
+      "versionCode": 3,
+      "versionName": "2.0.2",
+      "updatedAt": "2026-12-22T14:00:00Z",
+      "points": [
+        "Level 1 to 100 RPG progression with 10 character evolutions every 10th level",
+        "First-time personalization onboarding with anime motivation quotes",
+        "Clean matte pastel habit bars and friendly XP breakdown"
+      ]
+    },
+    {
+      "versionCode": 2,
+      "versionName": "2.0.1",
+      "updatedAt": "2026-12-22T13:32:00Z",
+      "points": [
+        "Google Sign-In, Email Auth & automatic Firestore cloud sync",
+        "App name updated to Timora - Break Your Habits",
+        "Extended habit bar ladder up to 150d"
+      ]
+    },
     {
       "versionCode": 1,
       "versionName": "2.0.0",
       "updatedAt": "2026-12-22T10:35:00Z",
       "points": [
-        "19 custom true-alpha flame mascots with bespoke animations",
-        "Cumulative pastel habit bars (7 -> 9 -> 11 -> 17 -> 21 -> 37 -> 43 -> 50 -> 100d)",
-        "Overall Level 1-10 Top-5 algorithm with golden Super Saiyan logo",
-        "5 live animated Saiyan aura forms (SSJ 1, SSJ 2, SSJ 3, Blue, Rose)",
-        "Archive tab, Delete confirm modal, All-Done banner & Reminder card",
-        "Native Android multi-mirror In-App OTA APK Update System"
+        "19 custom flame mascots with bespoke animations",
+        "Cumulative pastel habit bars and native Android OTA update engine"
       ]
     }
   ]

@@ -33,15 +33,18 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
   const formMeta = saiyanForm !== 'none' ? SAIYAN_FORM_META[saiyanForm] : null;
   const isSaiyan = level.isSuperSaiyan;
 
-  // Keep a small visible pill cap when days > 0 so icon always rests on color
-  const fillPercent = isSaiyan
-    ? 100
-    : habit.days === 0
-      ? 0
-      : Math.max(20, Math.round(level.barRatio * 1000) / 10);
+  // Consistent proportional progress fill across card & detail sheet
+  const fillPercent =
+    habit.days >= 150
+      ? 100
+      : habit.days === 0
+        ? 0
+        : Math.max(8, Math.round(level.barRatio * 1000) / 10);
 
   const subLabel = formMeta
-    ? `${formMeta.label} • Day ${habit.days}`
+    ? habit.days >= 150
+      ? `${formMeta.label} • Day ${habit.days}`
+      : `${formMeta.shortLabel} • Next at ${level.targetDays}d`
     : level.index === 0
       ? `First 7 days • ${level.daysLeft} left`
       : `${level.label} • Now for ${level.targetDays} days`;
@@ -58,19 +61,15 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
         minHeight: '72px',
       }}
     >
-      {/* Dynamic horizontal progress fill layer */}
+      {/* Dynamic horizontal progress fill layer — clean matte pastel fill (no harsh shimmer stripe!) */}
       <div
         className={`absolute inset-y-0 left-0 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          formMeta
-            ? `${formMeta.barClass} bar-shimmer`
-            : fillPercent > 0 && isCheckedToday
-              ? 'bar-shimmer'
-              : ''
+          formMeta ? formMeta.barClass : ''
         }`}
         style={{
           width: `${fillPercent}%`,
           backgroundColor: isSaiyan ? undefined : color.fill,
-          borderRadius: fillPercent >= 99 ? '21px' : '21px',
+          borderRadius: '21px',
         }}
       />
 
@@ -164,51 +163,61 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
                   : 'rgba(64,64,64,0.58)',
               }}
             >
-              /{isSaiyan ? '50+' : level.targetDays}
+              /{habit.days >= 150 ? '150+' : level.targetDays}
             </span>
           </button>
 
-          <button
-            type="button"
-            aria-label={
-              isCheckedToday
-                ? `Undo today check-in for ${habit.title}`
-                : `Check in clean day for ${habit.title}`
-            }
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleCheck(habit);
-            }}
-            className={`w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-90 ${
-              isCheckedToday ? 'animate-check-pop' : ''
-            }`}
-            style={
-              isSaiyan
-                ? {
-                    backgroundColor: isCheckedToday
-                      ? '#B45309'
-                      : 'rgba(255,255,255,0.65)',
-                    border: '2px solid #92400E',
-                    color: isCheckedToday ? '#FEF08A' : '#92400E',
-                  }
-                : isCheckedToday
-                  ? {
-                      backgroundColor: color.accent,
-                      border: `2px solid ${color.accent}`,
-                      color: '#FFFFFF',
-                    }
-                  : {
-                      backgroundColor:
-                        fillPercent >= 90 ? 'rgba(255,255,255,0.72)' : '#FFFFFF',
-                      border: `2.5px solid ${
-                        habit.days === 0 ? '#D4D4D8' : color.accent
-                      }`,
-                      color: 'transparent',
-                    }
-            }
-          >
-            {isCheckedToday && <Check className="w-4.5 h-4.5 stroke-[3]" />}
-          </button>
+          {habit.archived ? (
+            <span className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">
+              Archived
+            </span>
+          ) : (
+            <button
+              type="button"
+              aria-label={
+                isCheckedToday
+                  ? `Undo today check-in for ${habit.title}`
+                  : `Check in clean day for ${habit.title}`
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleCheck(habit);
+              }}
+              className={`-m-1 w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 ${
+                isCheckedToday ? 'animate-check-pop' : ''
+              }`}
+            >
+              <span
+                className="w-9 h-9 rounded-full flex items-center justify-center transition-colors"
+                style={
+                  isSaiyan
+                    ? {
+                        backgroundColor: isCheckedToday
+                          ? '#B45309'
+                          : 'rgba(255,255,255,0.65)',
+                        border: '2px solid #92400E',
+                        color: isCheckedToday ? '#FEF08A' : '#92400E',
+                      }
+                    : isCheckedToday
+                      ? {
+                          backgroundColor: color.accent,
+                          border: `2px solid ${color.accent}`,
+                          color: '#FFFFFF',
+                        }
+                      : {
+                          backgroundColor:
+                            fillPercent >= 90 ? 'rgba(255,255,255,0.72)' : '#FFFFFF',
+                          border: `2.5px solid ${
+                            habit.days === 0 ? '#D4D4D8' : color.accent
+                          }`,
+                          color: 'transparent',
+                        }
+                }
+              >
+                {isCheckedToday && <Check className="w-[18px] h-[18px] stroke-[3]" />}
+              </span>
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -110,6 +110,14 @@ public class OtaUpdatePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void cancelDownload(PluginCall call) {
+        manager.cancelDownload();
+        JSObject out = new JSObject();
+        out.put("cancelled", true);
+        call.resolve(out);
+    }
+
+    @PluginMethod
     public void getAppVersion(PluginCall call) {
         JSObject out = new JSObject();
         out.put("versionCode", manager.getInstalledVersionCode());

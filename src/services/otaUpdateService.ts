@@ -14,6 +14,7 @@ export interface OtaVersionInfo {
   versionCode: number;
   versionName: string;
   apkUrl: string;
+  sha256?: string;
   notes: string;
   updatedAt: string;
   mirror: string;
@@ -80,11 +81,49 @@ export interface OtaPlatformBridge {
     githubRepo: string;
     liveSiteBaseUrl: string;
   }): Promise<{ started?: boolean; mirror?: string; archiveVersionCode?: number }>;
+  cancelDownload?(): Promise<void>;
   consumeJustUpdated(): Promise<OtaJustUpdatedResult>;
   openInstallPermissionSettings(): Promise<{ opened: boolean }>;
   retryInstallPending(): Promise<{ started: boolean }>;
   getAppVersion(): Promise<{ versionCode: number; versionName: string }>;
   subscribeEvents(listener: (event: OtaEventPayload) => void): Promise<() => void>;
+}
+
+const DEFAULT_ALLOWED_HOSTS = [
+  'github.com',
+  'raw.githubusercontent.com',
+  'cdn.jsdelivr.net',
+  'api.github.com',
+];
+
+const SHA256_RE = /^[a-f0-9]{64}$/i;
+
+/**
+ * Validates that an update APK URL uses HTTPS and belongs to an explicitly
+ * allowlisted host (prevents open redirects or javascript:/http: schemes).
+ */
+export function isAllowedApkUrl(rawUrl: string, liveSiteBaseUrl = ''): boolean {
+  if (!rawUrl || !rawUrl.trim()) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+
+  const allowed = new Set<string>(DEFAULT_ALLOWED_HOSTS);
+  if (liveSiteBaseUrl.trim()) {
+    try {
+      const liveUrl = new URL(liveSiteBaseUrl.trim());
+      if (liveUrl.protocol === 'https:') {
+        allowed.add(liveUrl.hostname.toLowerCase());
+      }
+    } catch {
+      // ignore invalid liveSiteBaseUrl
+    }
+  }
+  return allowed.has(parsed.hostname.toLowerCase());
 }
 
 /**
@@ -94,11 +133,16 @@ export function parseManifestJson(
   raw: Record<string, unknown>,
   installedVersionCode: number,
   installedVersionName: string,
-  mirror: string
+  mirror: string,
+  liveSiteBaseUrl: string = OTA_CONFIG.liveSiteBaseUrl
 ): OtaVersionInfo {
   const versionCode = Number(raw.versionCode ?? 0);
   const versionName = String(raw.versionName ?? installedVersionName);
-  const apkUrl = String(raw.apkUrl ?? '');
+  const rawApkUrl = String(raw.apkUrl ?? '').trim();
+  const apkUrl =
+    rawApkUrl && isAllowedApkUrl(rawApkUrl, liveSiteBaseUrl) ? rawApkUrl : '';
+  const rawSha = typeof raw.sha256 === 'string' ? raw.sha256.trim().toLowerCase() : '';
+  const sha256 = SHA256_RE.test(rawSha) ? rawSha : undefined;
   const notes = String(raw.notes ?? '');
   const updatedAt = String(raw.updatedAt ?? '');
   const hasUpdate = Number.isFinite(versionCode) && versionCode > installedVersionCode;
@@ -144,6 +188,7 @@ export function parseManifestJson(
     versionCode,
     versionName,
     apkUrl,
+    sha256,
     notes,
     updatedAt,
     mirror,
@@ -162,6 +207,7 @@ interface NativeOtaPlugin {
     githubRepo: string;
     liveSiteBaseUrl: string;
   }): Promise<{ started?: boolean; mirror?: string; archiveVersionCode?: number }>;
+  cancelDownload(): Promise<{ cancelled: boolean }>;
   consumeJustUpdated(): Promise<OtaJustUpdatedResult>;
   openInstallPermissionSettings(): Promise<{ opened: boolean }>;
   retryInstallPending(): Promise<{ started: boolean }>;
@@ -173,6 +219,8 @@ interface NativeOtaPlugin {
 }
 
 const NativeOta = registerPlugin<NativeOtaPlugin>('OtaUpdate');
+
+const FETCH_TIMEOUT_MS = 10_000;
 
 /**
  * Production Capacitor Android bridge (with graceful web-preview fallback).
@@ -188,12 +236,13 @@ export class CapacitorOtaBridge implements OtaPlatformBridge {
       return NativeOta.checkForUpdate(args);
     }
 
-    // Lightweight web fallback against live mirrors (read-only check)
     const cb = Date.now();
     const candidates: Array<{ name: string; url: string }> = [];
     const base = args.liveSiteBaseUrl.trim().replace(/\/+$/, '');
     const repo = args.githubRepo.trim().replace(/^\/+|\/+$/g, '');
-    if (base) candidates.push({ name: 'Live Site', url: `${base}/apk/version.json?cb=${cb}` });
+    if (base && isAllowedApkUrl(`${base}/apk/version.json`, args.liveSiteBaseUrl)) {
+      candidates.push({ name: 'Live Site', url: `${base}/apk/version.json?cb=${cb}` });
+    }
     if (repo) {
       candidates.push({
         name: 'GitHub Raw',
@@ -205,10 +254,15 @@ export class CapacitorOtaBridge implements OtaPlatformBridge {
       });
     }
 
-    let lastErr = 'No update mirror reachable.';
+    let lastErr = 'No update source reachable.';
     for (const c of candidates) {
+      const controller = new AbortController();
+      const timeoutId = globalThis.setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
       try {
-        const res = await fetch(c.url, { cache: 'no-store' });
+        const res = await fetch(c.url, {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
         if (!res.ok) {
           lastErr = `${c.name} returned HTTP ${res.status}`;
           continue;
@@ -223,10 +277,17 @@ export class CapacitorOtaBridge implements OtaPlatformBridge {
           json,
           OTA_CONFIG.currentVersionCode,
           OTA_CONFIG.currentVersionName,
-          c.name
+          c.name,
+          args.liveSiteBaseUrl
         );
       } catch (e) {
-        lastErr = e instanceof Error ? e.message : 'Network error';
+        if (e instanceof Error && e.name === 'AbortError') {
+          lastErr = `${c.name} timed out.`;
+        } else {
+          lastErr = e instanceof Error ? e.message : 'Network error';
+        }
+      } finally {
+        globalThis.clearTimeout(timeoutId);
       }
     }
     throw new Error(lastErr);
@@ -240,10 +301,18 @@ export class CapacitorOtaBridge implements OtaPlatformBridge {
     if (this.isNativeAndroid) {
       return NativeOta.downloadAndInstall(args);
     }
-    if (args.infoMap.apkUrl) {
+    if (args.infoMap.apkUrl && isAllowedApkUrl(args.infoMap.apkUrl, args.liveSiteBaseUrl)) {
       window.open(args.infoMap.apkUrl, '_blank', 'noopener,noreferrer');
+    } else if (args.infoMap.apkUrl) {
+      throw new Error('Blocked untrusted update URL.');
     }
     return { started: true, mirror: args.infoMap.mirror };
+  }
+
+  async cancelDownload(): Promise<void> {
+    if (this.isNativeAndroid) {
+      await NativeOta.cancelDownload().catch(() => {});
+    }
   }
 
   async consumeJustUpdated(): Promise<OtaJustUpdatedResult> {
@@ -294,7 +363,9 @@ export class OtaUpdateController {
   private readonly liveSiteBaseUrl: string;
   private listeners = new Set<() => void>();
   private unsubscribeEvents: (() => void) | null = null;
+  private subscribingPromise: Promise<void> | null = null;
   private initialized = false;
+  private versionLoaded = false;
   private activeInfo: OtaVersionInfo | null = null;
 
   private snapshot: OtaControllerSnapshot = {
@@ -369,10 +440,30 @@ export class OtaUpdateController {
     }
   };
 
-  async initializeAndSilentCheck(): Promise<void> {
-    if (!this.initialized) {
+  private async ensureSubscribed(): Promise<void> {
+    if (this.initialized) return;
+    if (this.subscribingPromise) return this.subscribingPromise;
+
+    this.subscribingPromise = (async () => {
+      const unsub = await this.bridge.subscribeEvents(this.handleNativeEvent);
+      // Clean up any stale handle if re-initialized concurrently
+      if (this.unsubscribeEvents) {
+        this.unsubscribeEvents();
+      }
+      this.unsubscribeEvents = unsub;
       this.initialized = true;
-      this.unsubscribeEvents = await this.bridge.subscribeEvents(this.handleNativeEvent);
+    })().finally(() => {
+      this.subscribingPromise = null;
+    });
+
+    return this.subscribingPromise;
+  }
+
+  async initializeAndSilentCheck(): Promise<void> {
+    await this.ensureSubscribed();
+
+    if (!this.versionLoaded) {
+      this.versionLoaded = true;
       try {
         const ver = await this.bridge.getAppVersion();
         this.emit({
@@ -398,10 +489,10 @@ export class OtaUpdateController {
         return;
       }
     } catch {
-      // Proceed silently to mirror check
+      // Proceed silently to check
     }
 
-    // 2. Silent mirror check — keep modal hidden, only expose floating popup & dot
+    // 2. Silent check — keep modal hidden, only expose floating popup & dot
     try {
       const info = await this.bridge.checkForUpdate({
         githubRepo: this.githubRepo,
@@ -429,6 +520,7 @@ export class OtaUpdateController {
   }
 
   async openFromToolbar(): Promise<void> {
+    await this.ensureSubscribed();
     if (this.snapshot.availableUpdate?.hasUpdate) {
       this.activeInfo = this.snapshot.availableUpdate;
       this.emit({
@@ -441,8 +533,9 @@ export class OtaUpdateController {
   }
 
   async checkManually(): Promise<void> {
+    await this.ensureSubscribed();
     this.emit({
-      uiState: { kind: 'checking', message: 'Checking Timora update mirrors…' },
+      uiState: { kind: 'checking', message: 'Checking for the latest version…' },
     });
     try {
       const info = await this.bridge.checkForUpdate({
@@ -478,6 +571,7 @@ export class OtaUpdateController {
   }
 
   async startDownload(info?: OtaVersionInfo): Promise<void> {
+    await this.ensureSubscribed();
     const target = info ?? this.activeInfo ?? this.snapshot.availableUpdate;
     if (!target) return;
     this.activeInfo = target;
@@ -509,12 +603,50 @@ export class OtaUpdateController {
     }
   }
 
+  async cancelDownload(): Promise<void> {
+    try {
+      await this.bridge.cancelDownload?.();
+    } catch {
+      // ignore cancel errors
+    }
+    this.emit({ uiState: { kind: 'hidden' } });
+  }
+
   async openInstallPermissionSettings(): Promise<void> {
-    await this.bridge.openInstallPermissionSettings();
+    try {
+      const res = await this.bridge.openInstallPermissionSettings();
+      if (!res.opened) {
+        this.emit({
+          uiState: {
+            kind: 'error',
+            message: 'Could not open install permission settings. Enable it manually in Android Settings.',
+            lastInfo: this.activeInfo ?? this.snapshot.availableUpdate,
+          },
+        });
+      }
+    } catch (e) {
+      this.emit({
+        uiState: {
+          kind: 'error',
+          message: e instanceof Error ? e.message : 'Could not open install settings.',
+          lastInfo: this.activeInfo ?? this.snapshot.availableUpdate,
+        },
+      });
+    }
   }
 
   async retryInstallPending(): Promise<void> {
-    await this.bridge.retryInstallPending();
+    try {
+      await this.bridge.retryInstallPending();
+    } catch (e) {
+      this.emit({
+        uiState: {
+          kind: 'error',
+          message: e instanceof Error ? e.message : 'Could not open installer.',
+          lastInfo: this.activeInfo ?? this.snapshot.availableUpdate,
+        },
+      });
+    }
   }
 
   dismissPopup(): void {
@@ -530,7 +662,9 @@ export class OtaUpdateController {
       this.unsubscribeEvents();
       this.unsubscribeEvents = null;
     }
-    this.listeners.clear();
+    // Reset initialized so remounts (including React StrictMode) re-subscribe cleanly.
+    // Do NOT clear `this.listeners` because useSyncExternalStore manages subscriptions.
+    this.initialized = false;
   }
 }
 

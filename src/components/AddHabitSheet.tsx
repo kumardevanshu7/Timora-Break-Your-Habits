@@ -5,6 +5,8 @@ import { HABIT_ICONS, HABIT_PRESETS, getHabitIcon } from '../config/icons';
 import type { Habit, HabitIconId } from '../types';
 import { CloudBallMascot } from './CloudBallMascot';
 import { hapticTap } from '../utils/haptics';
+import { useSheetDragClose } from '../hooks/useSheetDragClose';
+import { useModalEffects } from '../hooks/useModalEffects';
 
 interface AddHabitSheetProps {
   open: boolean;
@@ -47,6 +49,9 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
     }
   }, [open, editingHabit]);
 
+  useModalEffects(open, onClose);
+  const drag = useSheetDragClose({ onClose });
+
   if (!open) return null;
 
   const selectedColor = getPastelColor(colorId);
@@ -69,17 +74,24 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
   return (
     <div
       className="fixed inset-0 z-50 bg-neutral-950/35 backdrop-blur-[2px] flex items-end justify-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label={editingHabit ? 'Edit habit' : 'Add new habit'}
+      style={drag.backdropStyle}
       onClick={onClose}
     >
       <form
         onSubmit={handleSubmit}
         className="w-full max-w-[460px] max-h-[92vh] bg-[#FAF9F6] rounded-t-[32px] overflow-hidden flex flex-col animate-sheet-up shadow-2xl"
-        style={{ paddingBottom: 'calc(var(--sab) + 18px)' }}
+        style={{ ...drag.sheetStyle, paddingBottom: 'calc(var(--sab) + 18px)' }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0">
+        <div
+          className="shrink-0 touch-none cursor-grab active:cursor-grabbing"
+          {...drag.handleTouchProps}
+        >
           <div className="pt-3 pb-1 flex justify-center">
-            <div className="w-10 h-1.5 rounded-full bg-neutral-300/80" />
+            <div className="w-11 h-1.5 rounded-full bg-neutral-300" />
           </div>
 
           {/* Header */}
@@ -89,21 +101,26 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
                 {editingHabit ? 'Edit habit' : 'Break a habit'}
               </h3>
               <p className="text-[12.5px] font-medium text-neutral-500">
-                Starts at 7 days → 9 → 11 → 17 → 21 → 37 → 43 → 50 ⚡
+                7d → 9 → 11 → 17 → 21 → 37 → 43 → 50 → 150d ⚡
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="w-9 h-9 rounded-full bg-white border border-neutral-200 flex items-center justify-center active:scale-95 transition"
+              className="-mr-1.5 w-11 h-11 rounded-full flex items-center justify-center active:scale-95 transition"
             >
-              <X className="w-4.5 h-4.5 text-neutral-600" />
+              <span className="w-9 h-9 rounded-full bg-white border border-neutral-200 flex items-center justify-center">
+                <X className="w-[18px] h-[18px] text-neutral-600" />
+              </span>
             </button>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto no-scrollbar pt-3.5 pb-2">
+        <div
+          className="flex-1 overflow-y-auto no-scrollbar pt-3.5 pb-2 overscroll-contain"
+          {...drag.bodyScrollTouchHandlers}
+        >
 
         {/* Live pastel horizontal bar preview */}
         <div className="px-5 mb-4">
@@ -270,7 +287,7 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
                       : 'bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
                   }`}
                 >
-                  <Icon className="w-4.5 h-4.5" />
+                  <Icon className="w-[18px] h-[18px]" />
                 </button>
               );
             })}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Trash2, X } from 'lucide-react';
 import { CloudBallMascot } from './CloudBallMascot';
+import { useModalEffects } from '../hooks/useModalEffects';
 import { hapticTap } from '../utils/haptics';
 
 interface DeleteConfirmModalProps {
@@ -18,11 +19,15 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
   onCancel,
   onConfirm,
 }) => {
+  useModalEffects(Boolean(habitTitle), onCancel);
   if (!habitTitle) return null;
 
   return (
     <div
       className="fixed inset-0 z-[75] bg-neutral-950/45 backdrop-blur-sm flex items-center justify-center p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Delete habit confirmation"
       onClick={onCancel}
     >
       <div
@@ -33,9 +38,11 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
           type="button"
           onClick={onCancel}
           aria-label="Cancel delete"
-          className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-white border border-neutral-200 flex items-center justify-center active:scale-95 transition"
+          className="absolute top-2 right-2 w-11 h-11 rounded-full flex items-center justify-center active:scale-95 transition"
         >
-          <X className="w-4 h-4 text-neutral-600" />
+          <span className="w-8 h-8 rounded-full bg-white border border-neutral-200 flex items-center justify-center">
+            <X className="w-4 h-4 text-neutral-600" />
+          </span>
         </button>
 
         <div className="flex justify-center mt-1">

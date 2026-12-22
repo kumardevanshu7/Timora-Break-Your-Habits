@@ -71,7 +71,7 @@ if ($LASTEXITCODE -ne 0) { throw "npx cap sync android failed" }
 
 Push-Location (Join-Path $Root "android")
 try {
-  $task = if ($BuildType -eq "debug") { "assembleDebug" } else { "assembleRelease" }
+  $task = if ($BuildType -eq "debug") { "assembleSideloadDebug" } else { "assembleSideloadRelease" }
   .\gradlew.bat $task
   if ($LASTEXITCODE -ne 0) { throw "Gradle $task failed" }
 } finally {
@@ -79,9 +79,9 @@ try {
 }
 
 $builtApk = if ($BuildType -eq "debug") {
-  Join-Path $Root "android\app\build\outputs\apk\debug\app-debug.apk"
+  Join-Path $Root "android\app\build\outputs\apk\sideload\debug\app-sideload-debug.apk"
 } else {
-  Join-Path $Root "android\app\build\outputs\apk\release\app-release.apk"
+  Join-Path $Root "android\app\build\outputs\apk\sideload\release\app-sideload-release.apk"
 }
 if (-not (Test-Path $builtApk)) { throw "Built APK not found at $builtApk" }
 
@@ -133,10 +133,12 @@ $apkUrl = if ($cleanBase) {
   "https://raw.githubusercontent.com/$GithubRepo/main/public/apk/$ApkFilename"
 }
 
+$apkSha256 = (Get-FileHash -Algorithm SHA256 -Path $pubApk).Hash.ToLowerInvariant()
 $manifestObj = [ordered]@{
   versionCode = $newCode
   versionName = $newName
   apkUrl = $apkUrl
+  sha256 = $apkSha256
   notes = $Notes
   updatedAt = $nowIso
   releases = $allReleases

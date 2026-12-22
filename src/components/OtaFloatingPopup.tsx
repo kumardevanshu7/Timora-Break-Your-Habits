@@ -63,9 +63,11 @@ export const OtaFloatingPopup: React.FC<OtaFloatingPopupProps> = ({
             hapticTap();
             onDismiss();
           }}
-          className="w-7 h-7 rounded-full bg-neutral-100 text-neutral-500 flex items-center justify-center shrink-0 active:scale-90 transition"
+          className="-mr-1 w-11 h-11 rounded-full flex items-center justify-center shrink-0 active:scale-90 transition"
         >
-          <X className="w-3.5 h-3.5" />
+          <span className="w-7 h-7 rounded-full bg-neutral-100 text-neutral-600 flex items-center justify-center">
+            <X className="w-3.5 h-3.5" />
+          </span>
         </button>
       </div>
     </div>

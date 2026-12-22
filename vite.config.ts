@@ -4,24 +4,28 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 /**
- * Prevents `public/apk/Timora.apk` from being recursively bundled inside `dist/apk/`
- * (and therefore inside the Android APK's own assets!).
- * `public/apk/` remains intact for Vercel / GitHub Raw OTA hosting.
+ * Strips non-runtime folders from `dist/` so they never bloat the Android APK:
+ * - `public/apk/` stays intact for GitHub/Vercel OTA hosting
+ * - raw high-res source folders stay untouched for editing while the app uses
+ *   optimized 640px assets inside `public/evolution/`
  */
-function excludeApkFromDist() {
+function excludeNonRuntimeDirs() {
+  const dirsToStrip = ['apk', 'boy character levels pics', 'girl character levels pics'];
   return {
-    name: 'exclude-apk-from-dist',
+    name: 'exclude-non-runtime-dirs',
     closeBundle() {
-      const distApkDir = path.resolve(__dirname, 'dist', 'apk');
-      if (fs.existsSync(distApkDir)) {
-        fs.rmSync(distApkDir, { recursive: true, force: true });
+      for (const dir of dirsToStrip) {
+        const target = path.resolve(__dirname, 'dist', dir);
+        if (fs.existsSync(target)) {
+          fs.rmSync(target, { recursive: true, force: true });
+        }
       }
     },
   };
 }
 
 export default defineConfig({
-  plugins: [react(), excludeApkFromDist()],
+  plugins: [react(), excludeNonRuntimeDirs()],
   base: './',
   server: {
     port: 5173,

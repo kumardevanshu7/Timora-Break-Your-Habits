@@ -1,164 +1,290 @@
-import React from 'react';
-import { Check, FastForward, Sparkles, X, Zap } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Award, Check, FastForward, RotateCcw, Sparkles, Star, Trophy, X, Zap } from 'lucide-react';
 import {
-  OVERALL_LEVEL_STAGES,
+  EVOLUTION_STAGES,
+  getEvolutionStageByNumber,
+  hasEvolutionImage,
+  type CharacterGender,
+} from '../config/evolution';
+import {
+  XP_PER_BALANCED_FIFTH_DAY,
+  XP_PER_CLEAN_DAY,
   type OverallLevelStatus,
 } from '../config/overallLevels';
 import { getPastelColor } from '../config/colors';
-import { SAIYAN_FORM_META } from '../config/mascotAssets';
-import type { SaiyanForm } from '../types';
-import { CloudBallMascot } from './CloudBallMascot';
+import { EvolutionCharacter } from './EvolutionCharacter';
 import { hapticTap } from '../utils/haptics';
+import { useSheetDragClose } from '../hooks/useSheetDragClose';
+import { useModalEffects } from '../hooks/useModalEffects';
 
 interface OverallLevelSheetProps {
   open: boolean;
   status: OverallLevelStatus;
+  gender: CharacterGender;
   demoMode: boolean;
-  activeForm: SaiyanForm;
   onClose: () => void;
-  onSelectForm: (form: SaiyanForm, showPopup?: boolean) => void;
+  onSelectGender: (gender: CharacterGender) => void;
   onBoostTop5: () => void;
 }
-
-const FORM_CHIPS: Array<{ id: SaiyanForm; label: string }> = [
-  { id: 'none', label: 'Base' },
-  { id: 'ssj1', label: 'SSJ 1' },
-  { id: 'ssj2', label: 'SSJ 2' },
-  { id: 'ssj3', label: 'SSJ 3' },
-  { id: 'blue', label: 'Blue' },
-  { id: 'rose', label: 'Rosé' },
-];
 
 export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
   open,
   status,
+  gender,
   demoMode,
-  activeForm,
   onClose,
-  onSelectForm,
+  onSelectGender,
   onBoostTop5,
 }) => {
+  const [previewStageNum, setPreviewStageNum] = useState<number | null>(null);
+  useModalEffects(open, onClose);
+  const drag = useSheetDragClose({ onClose });
+
+  useEffect(() => {
+    if (!open) setPreviewStageNum(null);
+  }, [open]);
+
   if (!open) return null;
 
-  const effectiveForm: SaiyanForm =
-    activeForm !== 'none'
-      ? activeForm
-      : status.isSuperSaiyanLogo
-        ? 'ssj1'
-        : 'none';
-  const meta = effectiveForm !== 'none' ? SAIYAN_FORM_META[effectiveForm] : null;
+  const isPreviewing =
+    previewStageNum !== null && previewStageNum !== status.evolution.stage;
+  const shownStage =
+    previewStageNum !== null
+      ? getEvolutionStageByNumber(previewStageNum)
+      : status.evolution;
+  const shownTitle = gender === 'girl' ? shownStage.girlTitle : shownStage.boyTitle;
+  const shownHasArt = hasEvolutionImage(shownStage, gender);
+
   const pct = Math.round(status.progressRatio * 100);
+  const xpRemainingForLevel = Math.max(0, status.xpForNext - status.xpIntoLevel);
 
   const heroBgClass =
-    effectiveForm === 'blue'
+    shownStage.aura === 'blue'
       ? 'bg-gradient-to-b from-[#061826] via-[#082B40] to-[#04121E] text-white border border-cyan-300/60'
-      : effectiveForm === 'rose'
+      : shownStage.aura === 'rose'
         ? 'bg-gradient-to-b from-[#240717] via-[#3A0C26] to-[#1A0510] text-white border border-pink-300/60'
-        : meta
+        : shownStage.aura === 'ssj1' || shownStage.aura === 'ssj2' || shownStage.aura === 'ssj3'
           ? 'bg-gradient-to-b from-[#1C1606] via-[#2A1F04] to-[#171203] text-white border border-amber-300/70'
           : 'bg-gradient-to-b from-[#EFF8FF] to-[#FFFFFF] border border-sky-200/70 shadow-card';
+
+  const isDarkHero = shownStage.isDarkHero;
 
   return (
     <div
       className="fixed inset-0 z-40 bg-neutral-950/40 backdrop-blur-[2px] flex items-end justify-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Overall level and evolution path"
+      style={drag.backdropStyle}
       onClick={onClose}
     >
       <div
         className="w-full max-w-[460px] max-h-[92vh] rounded-t-[32px] overflow-hidden flex flex-col animate-sheet-up shadow-2xl bg-[#FAF9F6]"
-        style={{ paddingBottom: 'calc(var(--sab) + 18px)' }}
+        style={{ ...drag.sheetStyle, paddingBottom: 'calc(var(--sab) + 18px)' }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Fixed header */}
-        <div className="shrink-0 border-b border-neutral-200/60 bg-[#FAF9F6]">
+        {/* Fixed swipe-down header */}
+        <div
+          className="shrink-0 border-b border-neutral-200/60 bg-[#FAF9F6] touch-none cursor-grab active:cursor-grabbing"
+          {...drag.handleTouchProps}
+        >
           <div className="pt-3 pb-1 flex justify-center">
-            <div className="w-10 h-1.5 rounded-full bg-neutral-300/80" />
+            <div className="w-11 h-1.5 rounded-full bg-neutral-300" />
           </div>
           <div className="px-5 pt-1.5 pb-3.5 flex items-center justify-between gap-3">
             <div>
               <p
                 className="text-[11px] font-extrabold uppercase tracking-wider"
-                style={{ color: meta ? meta.accentColor : '#0284C7' }}
+                style={{ color: shownStage.accentColor }}
               >
-                {meta ? `${meta.shortLabel} • Live Aura Active` : 'Overall Level System'}
+                {isPreviewing
+                  ? `Preview • Stage ${shownStage.stage} of ${EVOLUTION_STAGES.length}`
+                  : `Stage ${status.evolution.stage} of ${EVOLUTION_STAGES.length} • ${status.evolution.label}`}
               </p>
               <h3 className="font-serif text-[26px] leading-tight text-[#171717]">
-                {meta ? meta.label : `Level ${status.displayLevel} of 10`}
+                {isPreviewing
+                  ? `${shownStage.label} (Lv ${shownStage.minLevel}–${shownStage.maxLevel})`
+                  : `Level ${status.level} of ${status.maxLevel}`}
               </h3>
             </div>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close overall level details"
-              className="w-9 h-9 rounded-full bg-white border border-neutral-200 flex items-center justify-center active:scale-95 transition"
+              aria-label="Close level details"
+              className="-mr-1.5 w-11 h-11 rounded-full flex items-center justify-center active:scale-95 transition"
             >
-              <X className="w-4.5 h-4.5 text-neutral-600" />
+              <span className="w-9 h-9 rounded-full bg-white border border-neutral-200 flex items-center justify-center">
+                <X className="w-[18px] h-[18px] text-neutral-600" />
+              </span>
             </button>
           </div>
         </div>
 
         {/* Scroll body */}
-        <div className="flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-2 space-y-4">
-          {/* Hero Logo Evolution Card with Live 5-Form Switcher */}
+        <div
+          className="flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-2 space-y-4 overscroll-contain"
+          {...drag.bodyScrollTouchHandlers}
+        >
+          {/* Hero Character Evolution Card */}
           <div className={`rounded-3xl p-4 text-center relative overflow-hidden ${heroBgClass}`}>
-            <div className="flex justify-center py-2">
-              <CloudBallMascot
-                variant={meta ? meta.variant : status.displayLevel >= 1 ? 'proud' : 'happy'}
-                saiyanForm={effectiveForm}
-                size={134}
-                radiantBlue={status.isRadiantBlue && !meta}
-              />
-            </div>
+            {/* Boy / Girl Toggle + Reset Preview Pill */}
+            <div className="flex items-center justify-center gap-2 mb-1">
+              <div
+                className={`inline-flex rounded-full p-0.5 ${
+                  isDarkHero
+                    ? 'bg-white/15 border border-white/20'
+                    : 'bg-white border border-sky-200/80 shadow-sm'
+                }`}
+              >
+                {(['boy', 'girl'] as CharacterGender[]).map((g) => {
+                  const active = gender === g;
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => {
+                        hapticTap();
+                        onSelectGender(g);
+                      }}
+                      className={`px-3.5 py-1 rounded-full text-[11px] font-extrabold transition ${
+                        active
+                          ? isDarkHero
+                            ? 'bg-white text-[#171717]'
+                            : 'bg-[#171717] text-white'
+                          : isDarkHero
+                            ? 'text-white/75'
+                            : 'text-neutral-500'
+                      }`}
+                    >
+                      {g === 'boy' ? 'Boy' : 'Girl'}
+                    </button>
+                  );
+                })}
+              </div>
 
-            <div className="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-white/90 text-[#0F2540]">
-              {meta ? (
-                <>
-                  <Zap className="w-3.5 h-3.5" style={{ color: meta.badgeBg, fill: meta.sparkColor }} />
-                  {meta.label} • Day {meta.unlockDays}+ Form
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-3.5 h-3.5 text-sky-500" />
-                  {status.currentTitle} • Bluish-White Form
-                </>
+              {isPreviewing && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    setPreviewStageNum(null);
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-[10.5px] font-extrabold inline-flex items-center gap-1 active:scale-95 transition ${
+                    isDarkHero
+                      ? 'bg-white/20 text-white border border-white/25'
+                      : 'bg-sky-100 text-sky-800'
+                  }`}
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  My Lv {status.level}
+                </button>
               )}
             </div>
 
+            <div className="flex justify-center py-2.5">
+              <EvolutionCharacter
+                stage={shownStage}
+                gender={gender}
+                size={162}
+              />
+            </div>
+
+            <div className="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-white/95 text-[#0F2540]">
+              {isDarkHero ? (
+                <Zap className="w-3.5 h-3.5 fill-current" style={{ color: shownStage.accentColor }} />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" style={{ color: shownStage.accentColor }} />
+              )}
+              {shownTitle} • Stage {shownStage.stage}
+            </div>
+
+            {!shownHasArt && (
+              <p className="mt-1.5 text-[11px] font-semibold text-amber-200/90">
+                Showing classic flame form for Stage {shownStage.stage}.
+              </p>
+            )}
+
+            {/* Clean Level XP Progress Bar */}
+            <div className="mt-3 px-1">
+              <div className="flex items-center justify-between text-[11px] font-bold mb-1">
+                <span className={isDarkHero ? 'text-white/85' : 'text-[#0F2540]'}>
+                  Your Lv {status.level} • {status.totalXp.toLocaleString()} XP
+                </span>
+                <span className={isDarkHero ? 'text-white/75' : 'text-neutral-500'}>
+                  {status.level >= status.maxLevel
+                    ? 'Max Level Reached'
+                    : `${xpRemainingForLevel.toLocaleString()} XP to Lv ${status.level + 1}`}
+                </span>
+              </div>
+              <div
+                className={`h-2.5 rounded-full overflow-hidden ${
+                  isDarkHero ? 'bg-white/20' : 'bg-sky-100'
+                }`}
+              >
+                <div
+                  className="h-full rounded-full transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  style={{
+                    width: `${status.level >= status.maxLevel ? 100 : Math.max(5, pct)}%`,
+                    background: isDarkHero
+                      ? 'linear-gradient(90deg, rgba(255,255,255,0.92), rgba(255,255,255,0.65))'
+                      : `linear-gradient(90deg, ${status.evolution.accentColor}, #0EA5E9)`,
+                  }}
+                />
+              </div>
+            </div>
+
             <p
-              className={`mt-2 text-[12px] leading-snug ${
-                meta ? 'text-white/80' : 'text-neutral-600'
+              className={`mt-2.5 text-[12px] leading-snug ${
+                isDarkHero ? 'text-white/80' : 'text-neutral-600'
               }`}
             >
-              {meta
-                ? meta.tagline
-                : status.nextStage
-                  ? `Get any 5 habits to ${status.nextStage.targetDays} days to clear Level ${status.nextStage.level}. Level 10 (5×75d) unlocks the golden Super Saiyan logo!`
-                  : 'All 10 levels conquered!'}
+              {isPreviewing
+                ? `Unlocks at Level ${shownStage.minLevel} — Reward: ${shownStage.reward}`
+                : status.nextEvolution
+                  ? `Next evolution at Level ${status.nextEvolution.minLevel} (${status.nextEvolution.label}) — ${status.levelsToNextEvolution} level${status.levelsToNextEvolution === 1 ? '' : 's'} away.`
+                  : 'You conquered every evolution up to Level 100!'}
             </p>
 
-            {/* Live Form Switcher Strip */}
-            <div className="mt-3.5 flex gap-1.5 overflow-x-auto no-scrollbar justify-center flex-wrap">
-              {FORM_CHIPS.map((chip) => {
-                const selected = effectiveForm === chip.id;
-                return (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    onClick={() => {
-                      hapticTap();
-                      onSelectForm(chip.id, chip.id !== 'none');
-                    }}
-                    className={`px-3 py-1 rounded-full text-[11px] font-extrabold transition active:scale-95 ${
-                      selected
-                        ? 'bg-white text-[#171717] shadow-sm'
-                        : meta
-                          ? 'bg-white/15 text-white/90 border border-white/20'
-                          : 'bg-white border border-sky-200 text-[#0F2540]'
-                    }`}
-                  >
-                    {chip.label}
-                  </button>
-                );
-              })}
+            {/* Stage 1–10 Preview Selector (never alters real level!) */}
+            <div className="mt-3">
+              <p
+                className={`text-[10px] font-bold uppercase tracking-wider mb-1.5 ${
+                  isDarkHero ? 'text-white/60' : 'text-neutral-400'
+                }`}
+              >
+                Preview Stages 1 → 10
+              </p>
+              <div className="grid grid-cols-5 gap-1.5">
+                {EVOLUTION_STAGES.map((st) => {
+                  const active = shownStage.stage === st.stage;
+                  const unlocked = status.level >= st.minLevel;
+                  return (
+                    <button
+                      key={st.stage}
+                      type="button"
+                      onClick={() => {
+                        hapticTap();
+                        setPreviewStageNum(
+                          st.stage === status.evolution.stage ? null : st.stage
+                        );
+                      }}
+                      className={`h-8 rounded-xl text-[11px] font-extrabold transition active:scale-95 border ${
+                        active
+                          ? 'bg-white text-[#171717] border-white shadow-sm'
+                          : isDarkHero
+                            ? unlocked
+                              ? 'bg-white/20 text-white border-white/25'
+                              : 'bg-white/5 text-white/65 border-white/15'
+                            : unlocked
+                              ? 'bg-white text-[#0F2540] border-sky-200'
+                              : 'bg-neutral-100/80 text-neutral-400 border-neutral-200/70'
+                      }`}
+                    >
+                      S{st.stage}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {demoMode && (
@@ -166,10 +292,11 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
                 type="button"
                 onClick={() => {
                   hapticTap();
+                  setPreviewStageNum(null);
                   onBoostTop5();
                 }}
                 className={`mt-3 w-full h-10 rounded-full text-[12px] font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
-                  meta
+                  isDarkHero
                     ? 'bg-white/15 text-white border border-white/25'
                     : 'bg-[#0F2540] text-white'
                 }`}
@@ -180,65 +307,89 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
             )}
           </div>
 
-          {/* Exact Algorithm Breakdown Card */}
-          <div className="rounded-3xl bg-white border border-neutral-200/75 p-4 shadow-card">
-            <h4 className="text-[12px] font-extrabold uppercase tracking-wider text-neutral-500">
-              Algorithm Calculation (Order-Statistic Top-5)
-            </h4>
-            <div className="mt-2 rounded-2xl bg-[#F4F9FF] border border-sky-100 p-3 font-mono text-[11px] leading-relaxed text-[#0F2540]">
-              <div>d(1) ≥ d(2) ≥ d(3) ≥ d(4) ≥ <strong>d(5) = {status.fifthHighestDays}d</strong></div>
-              <div>Level = max&#123; L | d(5) ≥ T_L &#125; → <strong>Lv {status.clearedLevel}</strong></div>
-              <div className="mt-1">{status.formulaLabel} = <strong>{pct}%</strong></div>
-              <div>Remaining R = Σ max(0, T_next − dᵢ) = <strong>{status.remainingTaskDays} task-days</strong></div>
+          {/* Clean Consumer-Friendly "How Your Score Is Earned" Card */}
+          <div className="rounded-3xl bg-white border border-neutral-200/75 p-4 shadow-card space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
+                <h4 className="text-[13.5px] font-bold text-[#171717]">
+                  How Your Score Is Earned
+                </h4>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[11px] font-extrabold tabular-nums">
+                {status.totalXp.toLocaleString()} XP
+              </span>
             </div>
 
-            <div className="mt-3.5 space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-bold text-neutral-400">
-                <span>YOUR TOP 5 QUALIFYING HABITS</span>
-                <span>Target: {status.nextStage ? `${status.nextStage.targetDays}d` : '75d MAX'}</span>
+            <div className="space-y-2">
+              <div className="rounded-2xl bg-[#FAF9F6] border border-neutral-200/60 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-bold text-[#171717]">Daily Clean Days</p>
+                  <p className="text-[11px] text-neutral-500">
+                    +{XP_PER_CLEAN_DAY} XP per clean day ({status.totalCleanDays} logged)
+                  </p>
+                </div>
+                <span className="text-[13px] font-extrabold text-emerald-600 tabular-nums shrink-0">
+                  +{status.dailyXp.toLocaleString()} XP
+                </span>
               </div>
+
+              <div className="rounded-2xl bg-[#FAF9F6] border border-neutral-200/60 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-bold text-[#171717]">Milestone Bonuses</p>
+                  <p className="text-[11px] text-neutral-500">
+                    +30 to +450 XP per badge ({status.milestonesCleared} unlocked)
+                  </p>
+                </div>
+                <span className="text-[13px] font-extrabold text-sky-600 tabular-nums shrink-0">
+                  +{status.milestoneXp.toLocaleString()} XP
+                </span>
+              </div>
+
+              <div className="rounded-2xl bg-[#FAF9F6] border border-neutral-200/60 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-bold text-[#171717]">Top-5 Balance Bonus</p>
+                  <p className="text-[11px] text-neutral-500">
+                    +{XP_PER_BALANCED_FIFTH_DAY} XP × your 5th-best habit ({status.fifthHighestDays}d)
+                  </p>
+                </div>
+                <span className="text-[13px] font-extrabold text-amber-600 tabular-nums shrink-0">
+                  +{status.consistencyXp.toLocaleString()} XP
+                </span>
+              </div>
+            </div>
+
+            {/* Your Top 5 Habits snapshot */}
+            <div className="pt-2 border-t border-neutral-100 space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+                Your Top 5 Active Habits
+              </p>
               {status.top5.map((row) => {
                 const col = row.habit ? getPastelColor(row.habit.colorId) : null;
+                const rowBarPct = Math.min(100, Math.round((row.days / 50) * 100));
                 return (
                   <div
                     key={row.rank}
-                    className={`rounded-2xl px-3 py-2 border flex items-center gap-2.5 ${
-                      row.qualifiedForNext
-                        ? 'bg-emerald-50/70 border-emerald-200/80'
-                        : 'bg-[#FAF9F6] border-neutral-200/60'
-                    }`}
+                    className="rounded-2xl px-3 py-2 bg-[#FAF9F6] border border-neutral-200/50 flex items-center gap-2.5"
                   >
-                    <span
-                      className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
-                        row.qualifiedForNext
-                          ? 'bg-emerald-500 text-white'
-                          : 'bg-white border border-neutral-200 text-neutral-600'
-                      }`}
-                    >
-                      {row.qualifiedForNext ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : row.rank}
+                    <span className="w-6 h-6 rounded-full bg-white border border-neutral-200 flex items-center justify-center text-[11px] font-extrabold text-neutral-600 shrink-0">
+                      {row.rank}
                     </span>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-[12.5px] font-semibold truncate text-[#171717]">
-                          {row.habit ? row.habit.title : 'Empty slot (add a habit)'}
+                          {row.habit ? row.habit.title : 'Add a habit to boost balance XP'}
                         </p>
                         <span className="text-[11.5px] font-bold tabular-nums text-neutral-700 shrink-0">
                           {row.days}d
-                          {row.daysNeeded > 0 && (
-                            <span className="text-neutral-400 font-medium"> (−{row.daysNeeded})</span>
-                          )}
                         </span>
                       </div>
                       <div className="mt-1 h-1.5 rounded-full bg-neutral-200/70 overflow-hidden">
                         <div
                           className="h-full rounded-full transition-all duration-500"
                           style={{
-                            width: `${Math.max(row.days > 0 ? 6 : 0, Math.round(row.absRatio * 100))}%`,
-                            backgroundColor: row.qualifiedForNext
-                              ? '#22C55E'
-                              : col
-                                ? col.accent
-                                : '#CBD5E1',
+                            width: `${row.days > 0 ? Math.max(6, rowBarPct) : 0}%`,
+                            backgroundColor: col ? col.accent : '#CBD5E1',
                           }}
                         />
                       </div>
@@ -249,64 +400,93 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
             </div>
           </div>
 
-          {/* Complete Overall Level 1 -> 10 Ladder */}
+          {/* 10-Stage Evolution Rewards Roadmap with Real Artwork Thumbnails! */}
           <div className="space-y-2 pb-1">
-            <h4 className="text-[12px] font-extrabold uppercase tracking-wider text-neutral-500 px-1">
-              Level 1 → 10 Roadmap (Any 5 Habits)
-            </h4>
-            {OVERALL_LEVEL_STAGES.map((stage) => {
-              const cleared = status.clearedLevel >= stage.level;
-              const isNext = status.nextStage?.level === stage.level;
-              const isFinal = stage.level === 10;
+            <div className="flex items-center justify-between px-1">
+              <div className="flex items-center gap-1.5">
+                <Trophy className="w-3.5 h-3.5 text-amber-500" />
+                <h4 className="text-[12px] font-extrabold uppercase tracking-wider text-neutral-500">
+                  10 Evolution Rewards (Lv 1 → 100)
+                </h4>
+              </div>
+              <span className="text-[10.5px] font-bold text-sky-600">
+                Tap to preview
+              </span>
+            </div>
+
+            {EVOLUTION_STAGES.map((stage) => {
+              const unlocked = status.level >= stage.minLevel;
+              const isCurrent = status.evolution.stage === stage.stage;
+              const isSelected = shownStage.stage === stage.stage;
+              const isFinal = stage.stage === EVOLUTION_STAGES.length;
+              const stageTitle = gender === 'girl' ? stage.girlTitle : stage.boyTitle;
+              const rangeText =
+                stage.stage === 1 ? 'Lv 1–9' : `Lv ${stage.minLevel}–${stage.maxLevel}`;
 
               return (
-                <div
-                  key={stage.level}
-                  className={`rounded-2xl px-3.5 py-2.5 border flex items-center justify-between gap-2 transition ${
-                    isFinal && cleared
-                      ? 'saiyan-bar-gradient border-amber-400 shadow-sm'
-                      : isNext
+                <button
+                  key={stage.stage}
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    setPreviewStageNum(
+                      stage.stage === status.evolution.stage ? null : stage.stage
+                    );
+                  }}
+                  className={`w-full text-left rounded-2xl px-3 py-2.5 border flex items-center gap-3 transition active:scale-[0.99] ${
+                    isFinal && unlocked
+                      ? 'bg-gradient-to-r from-[#FCE7F3] via-[#FFF1F2] to-[#FEF3C7] border-pink-300 shadow-sm'
+                      : isSelected
                         ? 'bg-white border-sky-400 shadow-sm'
-                        : cleared
-                          ? 'bg-sky-50/70 border-sky-200/80'
-                          : 'bg-white/70 border-neutral-200/60 opacity-75'
+                        : isCurrent
+                          ? 'bg-white border-emerald-400 shadow-sm'
+                          : unlocked
+                            ? 'bg-emerald-50/55 border-emerald-200/70'
+                            : 'bg-white/75 border-neutral-200/60'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
-                        isFinal && cleared
-                          ? 'bg-amber-950 text-amber-200'
-                          : cleared
-                            ? 'bg-sky-500 text-white'
-                            : isNext
-                              ? 'bg-[#0F2540] text-white'
-                              : 'bg-neutral-200/80 text-neutral-600'
-                      }`}
-                    >
-                      {cleared ? (
-                        isFinal ? (
-                          <Zap className="w-3.5 h-3.5 fill-amber-300" />
-                        ) : (
-                          <Check className="w-3.5 h-3.5 stroke-[3]" />
-                        )
-                      ) : (
-                        stage.level
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-bold text-[#171717] truncate">
-                        Lv {stage.level} • {stage.title}
-                      </p>
-                      <p className="text-[11px] text-neutral-500 truncate">
-                        {stage.tagline}
-                      </p>
-                    </div>
+                  {/* Real character artwork thumbnail (silhouette if still locked!) */}
+                  <div
+                    className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border border-black/5 overflow-hidden"
+                    style={{
+                      backgroundColor: unlocked ? stage.badgeBg : '#F1F5F9',
+                    }}
+                  >
+                    <EvolutionCharacter
+                      stage={stage}
+                      gender={gender}
+                      size={44}
+                      compact
+                      lockedSilhouette={!unlocked && !isSelected}
+                    />
                   </div>
-                  <span className="text-[12px] font-extrabold tabular-nums text-[#0F2540] shrink-0">
-                    5×{stage.targetDays}d
-                  </span>
-                </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[12.5px] font-bold text-[#171717] leading-snug flex items-center gap-1">
+                        {unlocked && (
+                          <Check className="w-3.5 h-3.5 text-emerald-600 stroke-[3] shrink-0" />
+                        )}
+                        <span>
+                          {stage.label} • {stageTitle}
+                        </span>
+                      </p>
+                      <span
+                        className="px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums shrink-0"
+                        style={{
+                          backgroundColor: unlocked ? stage.badgeBg : '#F1F5F9',
+                          color: unlocked ? stage.badgeText : '#64748B',
+                        }}
+                      >
+                        {rangeText}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-neutral-500 flex items-center gap-1 mt-0.5 leading-snug">
+                      <Award className="w-3 h-3 shrink-0" style={{ color: stage.accentColor }} />
+                      <span>{stage.reward}</span>
+                    </p>
+                  </div>
+                </button>
               );
             })}
           </div>

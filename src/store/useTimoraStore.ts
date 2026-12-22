@@ -7,7 +7,9 @@ import {
   getLevelInfo,
   SUPER_SAIYAN_DAY,
 } from '../config/levels';
-import { computeOverallLevel, OVERALL_LEVEL_STAGES } from '../config/overallLevels';
+import { getEvolutionStageForLevel, type CharacterGender } from '../config/evolution';
+import { MIN_USER_AGE } from '../config/legal';
+import { computeOverallLevel, MAX_OVERALL_LEVEL } from '../config/overallLevels';
 import { getPastelColor } from '../config/colors';
 import type {
   ActiveTab,
@@ -15,7 +17,6 @@ import type {
   FilterMode,
   Habit,
   HabitIconId,
-  SaiyanForm,
 } from '../types';
 
 export function getTodayISO(): string {
@@ -38,104 +39,224 @@ function buildRecentDates(count: number, includeToday: boolean): string[] {
   return dates;
 }
 
-const SEED_HABITS: Habit[] = [
-  {
-    id: 'seed-doomscroll',
-    title: 'No Doomscrolling',
-    note: 'First 30 minutes of the morning stay phone-free.',
-    icon: 'smartphone-off',
-    colorId: 'butter-yellow',
-    days: 7,
-    checkedDates: buildRecentDates(7, true),
-    slips: 0,
-    bestDays: 7,
-    createdAt: daysAgoISO(7),
-  },
-  {
-    id: 'seed-sugar',
-    title: 'No Added Sugar',
-    note: 'Swap sweet drinks for chilled lime water.',
-    icon: 'candy-off',
-    colorId: 'sky-breeze',
-    days: 5,
-    checkedDates: buildRecentDates(5, false),
-    slips: 1,
-    bestDays: 5,
-    createdAt: daysAgoISO(6),
-  },
-  {
-    id: 'seed-reels',
-    title: 'No Late-Night Reels',
-    note: 'Charging dock stays outside the bedroom after 11 PM.',
-    icon: 'moon',
-    colorId: 'coral-blush',
-    days: 10,
-    checkedDates: buildRecentDates(10, true),
-    slips: 0,
-    bestDays: 10,
-    createdAt: daysAgoISO(10),
-  },
-  {
-    id: 'seed-junk',
-    title: 'No Junk Food',
-    note: 'Real home meals over late-night delivery apps.',
-    icon: 'pizza',
-    colorId: 'lavender-silk',
-    days: 15,
-    checkedDates: buildRecentDates(15, true),
-    slips: 0,
-    bestDays: 15,
-    createdAt: daysAgoISO(15),
-  },
-  {
-    id: 'seed-snooze',
-    title: 'No Snooze Button',
-    note: 'One alarm, straight up — almost Super Saiyan!',
-    icon: 'alarm-clock',
-    colorId: 'apricot-milk',
-    days: 49,
-    checkedDates: buildRecentDates(49, false),
-    slips: 0,
-    bestDays: 49,
-    createdAt: daysAgoISO(50),
-  },
-  {
-    id: 'seed-smoking',
-    title: 'No Smoking',
-    note: 'Every craving fades in 5 deep breaths.',
-    icon: 'cigarette-off',
-    colorId: 'mint-pop',
-    days: 0,
-    checkedDates: [],
-    slips: 0,
-    bestDays: 0,
-    createdAt: getTodayISO(),
-  },
-];
+function buildSeedHabits(): Habit[] {
+  return [
+    {
+      id: 'seed-doomscroll',
+      title: 'No Doomscrolling',
+      note: 'First 30 minutes of the morning stay phone-free.',
+      icon: 'smartphone-off',
+      colorId: 'butter-yellow',
+      days: 7,
+      checkedDates: buildRecentDates(7, true),
+      slips: 0,
+      bestDays: 7,
+      createdAt: daysAgoISO(7),
+    },
+    {
+      id: 'seed-sugar',
+      title: 'No Added Sugar',
+      note: 'Swap sweet drinks for chilled lime water.',
+      icon: 'candy-off',
+      colorId: 'sky-breeze',
+      days: 5,
+      checkedDates: buildRecentDates(5, false),
+      slips: 1,
+      bestDays: 5,
+      createdAt: daysAgoISO(6),
+    },
+    {
+      id: 'seed-reels',
+      title: 'No Late-Night Reels',
+      note: 'Charging dock stays outside the bedroom after 11 PM.',
+      icon: 'moon',
+      colorId: 'coral-blush',
+      days: 10,
+      checkedDates: buildRecentDates(10, true),
+      slips: 0,
+      bestDays: 10,
+      createdAt: daysAgoISO(10),
+    },
+    {
+      id: 'seed-junk',
+      title: 'No Junk Food',
+      note: 'Real home meals over late-night delivery apps.',
+      icon: 'pizza',
+      colorId: 'lavender-silk',
+      days: 15,
+      checkedDates: buildRecentDates(15, true),
+      slips: 0,
+      bestDays: 15,
+      createdAt: daysAgoISO(15),
+    },
+    {
+      id: 'seed-snooze',
+      title: 'No Snooze Button',
+      note: 'One alarm, straight up — almost Super Saiyan!',
+      icon: 'alarm-clock',
+      colorId: 'apricot-milk',
+      days: 49,
+      checkedDates: buildRecentDates(49, false),
+      slips: 0,
+      bestDays: 49,
+      createdAt: daysAgoISO(50),
+    },
+    {
+      id: 'seed-smoking',
+      title: 'No Smoking',
+      note: 'Every craving fades in 5 deep breaths.',
+      icon: 'cigarette-off',
+      colorId: 'mint-pop',
+      days: 0,
+      checkedDates: [],
+      slips: 0,
+      bestDays: 0,
+      createdAt: getTodayISO(),
+    },
+  ];
+}
+
+export interface UserProfile {
+  name: string;
+  age: number | null;
+  biggestHabit: string;
+  gender: CharacterGender;
+}
+
+interface PrevBestEntry {
+  date: string;
+  bestDays: number;
+}
+
+function buildCelebrationsForDelta(
+  habit: Habit,
+  prevDays: number,
+  newDays: number,
+  prevOverall: number,
+  nextOverall: number
+): CelebrationPayload[] {
+  const queue: CelebrationPayload[] = [];
+  const didLevelUp = didCrossMilestone(prevDays, newDays);
+  const didUnlockSSJ = prevDays < SUPER_SAIYAN_DAY && newDays >= SUPER_SAIYAN_DAY;
+  const level = getLevelInfo(newDays);
+  const colorHex = getPastelColor(habit.colorId).fill;
+  const prevForm = getHabitSaiyanForm(prevDays);
+  const newForm = getHabitSaiyanForm(newDays);
+  const unlockedNewForm = newForm !== 'none' && newForm !== prevForm;
+
+  // 1. Habit milestone celebration (never overwritten by overall evolution!)
+  if (didUnlockSSJ || unlockedNewForm) {
+    queue.push({
+      habitId: habit.id,
+      habitTitle: habit.title,
+      colorHex:
+        newForm === 'blue'
+          ? '#67E8F9'
+          : newForm === 'rose'
+            ? '#F9A8D4'
+            : '#FDE047',
+      newDays,
+      previousDays: prevDays,
+      level,
+      isSuperSaiyanUnlock: true,
+      kind: 'habit',
+      saiyanForm: newForm,
+    });
+  } else if (didLevelUp) {
+    queue.push({
+      habitId: habit.id,
+      habitTitle: habit.title,
+      colorHex,
+      newDays,
+      previousDays: prevDays,
+      level,
+      isSuperSaiyanUnlock: false,
+      kind: 'habit',
+    });
+  }
+
+  // 2. Evolution celebration: compare actual evolution stage numbers (fixes duplicate Stage 10 at Lv 100!)
+  const prevStage = getEvolutionStageForLevel(prevOverall);
+  const nextStage = getEvolutionStageForLevel(nextOverall);
+  if (nextStage.stage > prevStage.stage) {
+    queue.push({
+      habitId: `evo-${nextStage.stage}`,
+      habitTitle: `Stage ${nextStage.stage}: ${nextStage.label}`,
+      colorHex: nextStage.accentColor,
+      newDays: nextOverall,
+      previousDays: prevOverall,
+      level: getLevelInfo(newDays),
+      isSuperSaiyanUnlock: nextOverall >= 50,
+      kind: 'overall',
+      overallLevel: nextOverall,
+      overallTargetDays: nextOverall,
+      saiyanForm:
+        nextStage.aura === 'rose'
+          ? 'rose'
+          : nextStage.aura === 'blue'
+            ? 'blue'
+            : nextStage.aura === 'ssj3'
+              ? 'ssj3'
+              : nextStage.aura === 'ssj2'
+                ? 'ssj2'
+                : nextStage.aura === 'ssj1'
+                  ? 'ssj1'
+                  : 'none',
+    });
+  }
+
+  // 3. Distinct Level 100 Max Legend celebration!
+  if (prevOverall < MAX_OVERALL_LEVEL && nextOverall >= MAX_OVERALL_LEVEL) {
+    queue.push({
+      habitId: 'evo-max-100',
+      habitTitle: 'Level 100 Max Legend Achieved!',
+      colorHex: '#F9A8D4',
+      newDays: MAX_OVERALL_LEVEL,
+      previousDays: prevOverall,
+      level: getLevelInfo(newDays),
+      isSuperSaiyanUnlock: true,
+      kind: 'overall',
+      overallLevel: MAX_OVERALL_LEVEL,
+      overallTargetDays: MAX_OVERALL_LEVEL,
+      saiyanForm: 'rose',
+    });
+  }
+
+  return queue;
+}
 
 interface TimoraState {
   habits: Habit[];
+  userProfile: UserProfile | null;
   hasSeenOnboarding: boolean;
   showOnboardingOverlay: boolean;
+  hasChosenGuest: boolean;
   activeTab: ActiveTab;
   filterMode: FilterMode;
   demoMode: boolean;
-  saiyanLogoPreview: boolean;
-  previewSaiyanForm: SaiyanForm;
   reminderEnabled: boolean;
   reminderTime: string;
-  celebration: CelebrationPayload | null;
+  celebrationQueue: CelebrationPayload[];
   lastSlipHabitTitle: string | null;
+  prevBestBeforeToday: Record<string, PrevBestEntry>;
 
   completeOnboarding: () => void;
+  saveUserProfile: (profile: UserProfile) => void;
+  setGender: (gender: CharacterGender) => void;
   replayOnboarding: () => void;
+  setChosenGuest: () => void;
+  replaceHabitsFromCloud: (habits: Habit[]) => void;
+  applyCloudMeta: (meta: {
+    userProfile?: UserProfile | null;
+    reminderEnabled?: boolean;
+    reminderTime?: string;
+  }) => void;
+  resetLocalAccountSession: () => void;
   setActiveTab: (tab: ActiveTab) => void;
   setFilterMode: (mode: FilterMode) => void;
   setDemoMode: (enabled: boolean) => void;
-  toggleSaiyanLogoPreview: () => void;
-  setPreviewSaiyanForm: (form: SaiyanForm, showPopup?: boolean) => void;
   setReminder: (enabled: boolean, time?: string) => void;
-  toggleArchiveHabit: (id: string) => void;
+  toggleArchiveHabit: (id: string) => Habit | null;
   clearCelebration: () => void;
   clearSlipToast: () => void;
 
@@ -144,47 +265,143 @@ interface TimoraState {
     note: string;
     icon: HabitIconId;
     colorId: string;
-  }) => void;
+  }) => Habit | null;
   updateHabit: (
     id: string,
     patch: Partial<Pick<Habit, 'title' | 'note' | 'icon' | 'colorId'>>
-  ) => void;
+  ) => Habit | null;
   deleteHabit: (id: string) => void;
 
-  /** Toggle today's clean check-in for a habit (normal daily tracking). */
-  toggleTodayCheckIn: (id: string) => { didLevelUp: boolean; didUnlockSSJ: boolean };
-  /** Advance +1 day (used in Demo Mode or inside Habit Detail to test level jumps up to Day 50). */
-  advanceDemoDay: (id: string) => { didLevelUp: boolean; didUnlockSSJ: boolean };
-  /** Demo helper: adds +1 day to the top 5 habits so the user can test Overall Lv 1 -> 10. */
-  boostTop5DemoDay: () => void;
-  /** Record a slip and gently reset streak back to 0 (keeps bestDays). */
-  recordSlipReset: (id: string) => void;
-  /** Reset all data back to starter sample habits. */
-  resetToSamples: () => void;
-  /** Clear all habits to test empty state. */
+  toggleTodayCheckIn: (
+    id: string,
+    todayOverride?: string
+  ) => { didLevelUp: boolean; didUnlockSSJ: boolean; updated: Habit | null };
+  advanceDemoDay: (
+    id: string,
+    todayOverride?: string
+  ) => { didLevelUp: boolean; didUnlockSSJ: boolean; updated: Habit | null };
+  boostTop5DemoDay: (todayOverride?: string) => Habit[];
+  recordSlipReset: (id: string, todayOverride?: string) => Habit | null;
+  resetToSamples: () => Habit[];
   clearAllHabits: () => void;
 }
 
 export const useTimoraStore = create<TimoraState>()(
   persist(
     (set, get) => ({
-      habits: SEED_HABITS,
+      // Clean production defaults (AUD-010 & AUD-009):
+      habits: [],
+      userProfile: null,
       hasSeenOnboarding: false,
       showOnboardingOverlay: true,
+      hasChosenGuest: false,
       activeTab: 'today',
       filterMode: 'all',
-      demoMode: true,
-      saiyanLogoPreview: false,
-      previewSaiyanForm: 'none',
-      reminderEnabled: true,
+      demoMode: false,
+      reminderEnabled: false,
       reminderTime: '20:30',
-      celebration: null,
+      celebrationQueue: [],
       lastSlipHabitTitle: null,
+      prevBestBeforeToday: {},
 
       completeOnboarding: () =>
         set({ hasSeenOnboarding: true, showOnboardingOverlay: false }),
 
+      saveUserProfile: (profile) =>
+        set((state) => {
+          const cleanName = profile.name.trim();
+          const cleanHabit = profile.biggestHabit.trim();
+          const safeAge =
+            typeof profile.age === 'number' &&
+            Number.isFinite(profile.age) &&
+            profile.age >= MIN_USER_AGE &&
+            profile.age <= 99
+              ? Math.floor(profile.age)
+              : null;
+
+          const nextProfile: UserProfile = {
+            name: cleanName || 'Champion',
+            age: safeAge,
+            biggestHabit: cleanHabit,
+            gender: profile.gender === 'girl' ? 'girl' : 'boy',
+          };
+
+          if (!cleanHabit) {
+            return { userProfile: nextProfile };
+          }
+          const formattedTitle = /^no\s+/i.test(cleanHabit)
+            ? cleanHabit
+            : `No ${cleanHabit}`;
+          const existingIdx = state.habits.findIndex(
+            (h) => h.title.toLowerCase() === formattedTitle.toLowerCase()
+          );
+          if (existingIdx >= 0) {
+            const existing = state.habits[existingIdx];
+            const rest = state.habits.filter((_, idx) => idx !== existingIdx);
+            return {
+              userProfile: nextProfile,
+              habits: [existing, ...rest],
+            };
+          }
+          const newHabit: Habit = {
+            id: `habit-focus-${Date.now()}`,
+            title: formattedTitle.slice(0, 40),
+            note: 'My #1 habit to break first.',
+            icon: 'flame',
+            colorId: nextProfile.gender === 'girl' ? 'sakura' : 'sky-breeze',
+            days: 0,
+            checkedDates: [],
+            slips: 0,
+            bestDays: 0,
+            createdAt: getTodayISO(),
+          };
+          return {
+            userProfile: nextProfile,
+            habits: [newHabit, ...state.habits],
+          };
+        }),
+
+      setGender: (gender) =>
+        set((state) => ({
+          userProfile: state.userProfile
+            ? { ...state.userProfile, gender }
+            : { name: 'Champion', age: null, biggestHabit: '', gender },
+        })),
+
       replayOnboarding: () => set({ showOnboardingOverlay: true }),
+
+      setChosenGuest: () => set({ hasChosenGuest: true }),
+
+      replaceHabitsFromCloud: (cloudHabits) =>
+        set({ habits: cloudHabits, filterMode: 'all' }),
+
+      applyCloudMeta: (meta) =>
+        set((state) => ({
+          userProfile: meta.userProfile !== undefined && meta.userProfile !== null
+            ? meta.userProfile
+            : state.userProfile,
+          reminderEnabled:
+            typeof meta.reminderEnabled === 'boolean'
+              ? meta.reminderEnabled
+              : state.reminderEnabled,
+          reminderTime:
+            typeof meta.reminderTime === 'string' && meta.reminderTime.trim()
+              ? meta.reminderTime
+              : state.reminderTime,
+        })),
+
+      resetLocalAccountSession: () =>
+        set({
+          habits: [],
+          userProfile: null,
+          filterMode: 'all',
+          activeTab: 'today',
+          reminderEnabled: false,
+          celebrationQueue: [],
+          lastSlipHabitTitle: null,
+          prevBestBeforeToday: {},
+          hasChosenGuest: false,
+        }),
 
       setActiveTab: (tab) => set({ activeTab: tab }),
 
@@ -198,66 +415,28 @@ export const useTimoraStore = create<TimoraState>()(
           reminderTime: time ?? state.reminderTime,
         })),
 
-      toggleArchiveHabit: (id) =>
+      toggleArchiveHabit: (id) => {
+        let updated: Habit | null = null;
         set((state) => ({
-          habits: state.habits.map((h) =>
-            h.id === id ? { ...h, archived: !h.archived } : h
-          ),
-        })),
+          habits: state.habits.map((h) => {
+            if (h.id !== id) return h;
+            updated = { ...h, archived: !h.archived };
+            return updated;
+          }),
+        }));
+        return updated;
+      },
 
-      setPreviewSaiyanForm: (form, showPopup = false) =>
+      clearCelebration: () =>
         set((state) => ({
-          previewSaiyanForm: form,
-          saiyanLogoPreview: form !== 'none',
-          celebration:
-            showPopup && form !== 'none'
-              ? {
-                  habitId: `form-${form}`,
-                  habitTitle: 'Timora Form Showcase',
-                  colorHex: form === 'blue' ? '#67E8F9' : form === 'rose' ? '#F9A8D4' : '#FDE047',
-                  newDays: form === 'rose' ? 100 : form === 'blue' ? 90 : form === 'ssj3' ? 75 : form === 'ssj2' ? 60 : 50,
-                  previousDays: 49,
-                  level: getLevelInfo(50),
-                  isSuperSaiyanUnlock: true,
-                  kind: 'overall',
-                  overallLevel: 10,
-                  overallTargetDays: 75,
-                  saiyanForm: form,
-                }
-              : state.celebration,
+          celebrationQueue: state.celebrationQueue.slice(1),
         })),
-
-      toggleSaiyanLogoPreview: () =>
-        set((state) => {
-          const next = !state.saiyanLogoPreview;
-          return {
-            saiyanLogoPreview: next,
-            previewSaiyanForm: next ? 'ssj1' : 'none',
-            celebration: next
-              ? {
-                  habitId: 'overall-preview',
-                  habitTitle: 'Timora Overall Level 10',
-                  colorHex: '#FDE047',
-                  newDays: 75,
-                  previousDays: 60,
-                  level: getLevelInfo(50),
-                  isSuperSaiyanUnlock: true,
-                  kind: 'overall',
-                  overallLevel: 10,
-                  overallTargetDays: 75,
-                  saiyanForm: 'ssj1',
-                }
-              : state.celebration,
-          };
-        }),
-
-      clearCelebration: () => set({ celebration: null }),
 
       clearSlipToast: () => set({ lastSlipHabitTitle: null }),
 
       addHabit: ({ title, note, icon, colorId }) => {
         const cleanTitle = title.trim();
-        if (!cleanTitle) return;
+        if (!cleanTitle) return null;
         const habit: Habit = {
           id: `habit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           title: cleanTitle,
@@ -271,291 +450,281 @@ export const useTimoraStore = create<TimoraState>()(
           createdAt: getTodayISO(),
         };
         set((state) => ({ habits: [habit, ...state.habits] }));
+        return habit;
       },
 
-      updateHabit: (id, patch) =>
+      updateHabit: (id, patch) => {
+        let updated: Habit | null = null;
         set((state) => ({
-          habits: state.habits.map((h) => (h.id === id ? { ...h, ...patch } : h)),
-        })),
+          habits: state.habits.map((h) => {
+            if (h.id !== id) return h;
+            updated = { ...h, ...patch };
+            return updated;
+          }),
+        }));
+        return updated;
+      },
 
       deleteHabit: (id) =>
-        set((state) => ({
-          habits: state.habits.filter((h) => h.id !== id),
-        })),
+        set((state) => {
+          const nextPrevBest = { ...state.prevBestBeforeToday };
+          delete nextPrevBest[id];
+          return {
+            habits: state.habits.filter((h) => h.id !== id),
+            prevBestBeforeToday: nextPrevBest,
+          };
+        }),
 
-      toggleTodayCheckIn: (id) => {
-        const today = getTodayISO();
+      toggleTodayCheckIn: (id, todayOverride) => {
+        const today = todayOverride ?? getTodayISO();
         const existing = get().habits.find((h) => h.id === id);
-        if (!existing) return { didLevelUp: false, didUnlockSSJ: false };
+        if (!existing || existing.archived) {
+          return { didLevelUp: false, didUnlockSSJ: false, updated: null };
+        }
 
         const alreadyChecked = existing.checkedDates.includes(today);
         if (alreadyChecked) {
-          // Undo today's check-in
           const nextDays = Math.max(0, existing.days - 1);
-          set((state) => ({
-            habits: state.habits.map((h) =>
-              h.id === id
-                ? {
-                    ...h,
-                    days: nextDays,
-                    checkedDates: h.checkedDates.filter((d) => d !== today),
-                  }
-                : h
-            ),
-          }));
-          return { didLevelUp: false, didUnlockSSJ: false };
+          const savedBest = get().prevBestBeforeToday[id];
+          const restoredBest =
+            savedBest && savedBest.date === today
+              ? Math.max(nextDays, savedBest.bestDays)
+              : existing.bestDays;
+
+          let updated: Habit | null = null;
+          set((state) => {
+            const nextPrevBest = { ...state.prevBestBeforeToday };
+            delete nextPrevBest[id];
+            return {
+              habits: state.habits.map((h) => {
+                if (h.id !== id) return h;
+                updated = {
+                  ...h,
+                  days: nextDays,
+                  bestDays: restoredBest,
+                  checkedDates: h.checkedDates.filter((d) => d !== today),
+                };
+                return updated;
+              }),
+              prevBestBeforeToday: nextPrevBest,
+            };
+          });
+          return { didLevelUp: false, didUnlockSSJ: false, updated };
         }
 
         const prevDays = existing.days;
         const newDays = prevDays + 1;
-        const didLevelUp = didCrossMilestone(prevDays, newDays);
-        const didUnlockSSJ = prevDays < SUPER_SAIYAN_DAY && newDays >= SUPER_SAIYAN_DAY;
-        const level = getLevelInfo(newDays);
-        const colorHex = getPastelColor(existing.colorId).fill;
+        const prevOverall = computeOverallLevel(get().habits.filter((h) => !h.archived)).level;
 
-        const prevForm = getHabitSaiyanForm(prevDays);
-        const newForm = getHabitSaiyanForm(newDays);
-        const unlockedNewForm = newForm !== 'none' && newForm !== prevForm;
+        let updated: Habit | null = null;
+        const nextHabits = get().habits.map((h) => {
+          if (h.id !== id) return h;
+          updated = {
+            ...h,
+            days: newDays,
+            bestDays: Math.max(h.bestDays, newDays),
+            checkedDates: [...h.checkedDates, today],
+          };
+          return updated;
+        });
 
-        const prevOverall = computeOverallLevel(get().habits.filter((h) => !h.archived)).clearedLevel;
-        const nextHabits = get().habits.map((h) =>
-          h.id === id
-            ? {
-                ...h,
-                days: newDays,
-                bestDays: Math.max(h.bestDays, newDays),
-                checkedDates: [...h.checkedDates, today],
-              }
-            : h
+        const nextOverall = computeOverallLevel(nextHabits.filter((h) => !h.archived)).level;
+        const queued = buildCelebrationsForDelta(
+          existing,
+          prevDays,
+          newDays,
+          prevOverall,
+          nextOverall
         );
-        const nextOverall = computeOverallLevel(nextHabits.filter((h) => !h.archived)).clearedLevel;
-        const crossedOverall = nextOverall > prevOverall;
-        const overallStage = crossedOverall
-          ? OVERALL_LEVEL_STAGES[nextOverall - 1]
-          : null;
 
         set((state) => ({
           habits: nextHabits,
-          celebration:
-            didUnlockSSJ || unlockedNewForm
-              ? {
-                  habitId: existing.id,
-                  habitTitle: existing.title,
-                  colorHex: newForm === 'blue' ? '#67E8F9' : newForm === 'rose' ? '#F9A8D4' : '#FDE047',
-                  newDays,
-                  previousDays: prevDays,
-                  level,
-                  isSuperSaiyanUnlock: true,
-                  kind: 'habit',
-                  saiyanForm: newForm,
-                }
-              : crossedOverall && overallStage
-                ? {
-                    habitId: existing.id,
-                    habitTitle: `5 Habits × ${overallStage.targetDays} Days`,
-                    colorHex: overallStage.level === 10 ? '#FDE047' : '#7BC8FF',
-                    newDays: overallStage.targetDays,
-                    previousDays: overallStage.prevTargetDays,
-                    level: getLevelInfo(overallStage.targetDays),
-                    isSuperSaiyanUnlock: overallStage.level === 10,
-                    kind: 'overall',
-                    overallLevel: overallStage.level,
-                    overallTargetDays: overallStage.targetDays,
-                    saiyanForm: overallStage.level === 10 ? 'ssj1' : 'none',
-                  }
-                : didLevelUp
-                  ? {
-                      habitId: existing.id,
-                      habitTitle: existing.title,
-                      colorHex,
-                      newDays,
-                      previousDays: prevDays,
-                      level,
-                      isSuperSaiyanUnlock: false,
-                      kind: 'habit',
-                    }
-                  : state.celebration,
+          prevBestBeforeToday: {
+            ...state.prevBestBeforeToday,
+            [id]: { date: today, bestDays: existing.bestDays },
+          },
+          celebrationQueue:
+            queued.length > 0
+              ? [...state.celebrationQueue, ...queued]
+              : state.celebrationQueue,
         }));
 
-        return { didLevelUp: didLevelUp || crossedOverall, didUnlockSSJ: didUnlockSSJ || unlockedNewForm };
+        return {
+          didLevelUp: queued.length > 0,
+          didUnlockSSJ: queued.some((q) => q.kind === 'habit' && q.isSuperSaiyanUnlock),
+          updated,
+        };
       },
 
-      advanceDemoDay: (id) => {
+      advanceDemoDay: (id, todayOverride) => {
         const existing = get().habits.find((h) => h.id === id);
-        if (!existing) return { didLevelUp: false, didUnlockSSJ: false };
+        if (!existing || existing.archived) {
+          return { didLevelUp: false, didUnlockSSJ: false, updated: null };
+        }
 
-        const today = getTodayISO();
+        const today = todayOverride ?? getTodayISO();
         const prevDays = existing.days;
         const newDays = prevDays + 1;
-        const didLevelUp = didCrossMilestone(prevDays, newDays);
-        const didUnlockSSJ = prevDays < SUPER_SAIYAN_DAY && newDays >= SUPER_SAIYAN_DAY;
-        const level = getLevelInfo(newDays);
-        const colorHex = getPastelColor(existing.colorId).fill;
-
-        // Also stamp today if not already checked so bar feels alive
+        const prevOverall = computeOverallLevel(get().habits.filter((h) => !h.archived)).level;
         const nextChecked = existing.checkedDates.includes(today)
           ? existing.checkedDates
           : [...existing.checkedDates, today];
 
-        const prevForm = getHabitSaiyanForm(prevDays);
-        const newForm = getHabitSaiyanForm(newDays);
-        const unlockedNewForm = newForm !== 'none' && newForm !== prevForm;
+        let updated: Habit | null = null;
+        const nextHabits = get().habits.map((h) => {
+          if (h.id !== id) return h;
+          updated = {
+            ...h,
+            days: newDays,
+            bestDays: Math.max(h.bestDays, newDays),
+            checkedDates: nextChecked,
+            lastSimulatedDate: new Date().toISOString(),
+          };
+          return updated;
+        });
 
-        const prevOverall = computeOverallLevel(get().habits.filter((h) => !h.archived)).clearedLevel;
-        const nextHabits = get().habits.map((h) =>
-          h.id === id
-            ? {
-                ...h,
-                days: newDays,
-                bestDays: Math.max(h.bestDays, newDays),
-                checkedDates: nextChecked,
-                lastSimulatedDate: new Date().toISOString(),
-              }
-            : h
+        const nextOverall = computeOverallLevel(nextHabits.filter((h) => !h.archived)).level;
+        const queued = buildCelebrationsForDelta(
+          existing,
+          prevDays,
+          newDays,
+          prevOverall,
+          nextOverall
         );
-        const nextOverall = computeOverallLevel(nextHabits.filter((h) => !h.archived)).clearedLevel;
-        const crossedOverall = nextOverall > prevOverall;
-        const overallStage = crossedOverall
-          ? OVERALL_LEVEL_STAGES[nextOverall - 1]
-          : null;
 
         set((state) => ({
           habits: nextHabits,
-          celebration:
-            didUnlockSSJ || unlockedNewForm
-              ? {
-                  habitId: existing.id,
-                  habitTitle: existing.title,
-                  colorHex: newForm === 'blue' ? '#67E8F9' : newForm === 'rose' ? '#F9A8D4' : '#FDE047',
-                  newDays,
-                  previousDays: prevDays,
-                  level,
-                  isSuperSaiyanUnlock: true,
-                  kind: 'habit',
-                  saiyanForm: newForm,
-                }
-              : crossedOverall && overallStage
-                ? {
-                    habitId: existing.id,
-                    habitTitle: `5 Habits × ${overallStage.targetDays} Days`,
-                    colorHex: overallStage.level === 10 ? '#FDE047' : '#7BC8FF',
-                    newDays: overallStage.targetDays,
-                    previousDays: overallStage.prevTargetDays,
-                    level: getLevelInfo(overallStage.targetDays),
-                    isSuperSaiyanUnlock: overallStage.level === 10,
-                    kind: 'overall',
-                    overallLevel: overallStage.level,
-                    overallTargetDays: overallStage.targetDays,
-                    saiyanForm: overallStage.level === 10 ? 'ssj1' : 'none',
-                  }
-                : didLevelUp
-                  ? {
-                      habitId: existing.id,
-                      habitTitle: existing.title,
-                      colorHex,
-                      newDays,
-                      previousDays: prevDays,
-                      level,
-                      isSuperSaiyanUnlock: false,
-                      kind: 'habit',
-                    }
-                  : state.celebration,
+          celebrationQueue:
+            queued.length > 0
+              ? [...state.celebrationQueue, ...queued]
+              : state.celebrationQueue,
         }));
 
-        return { didLevelUp: didLevelUp || crossedOverall, didUnlockSSJ: didUnlockSSJ || unlockedNewForm };
+        return {
+          didLevelUp: queued.length > 0,
+          didUnlockSSJ: queued.some((q) => q.kind === 'habit' && q.isSuperSaiyanUnlock),
+          updated,
+        };
       },
 
-      boostTop5DemoDay: () => {
+      boostTop5DemoDay: (todayOverride) => {
         const current = get().habits;
-        if (current.length === 0) return;
-        const prevOverall = computeOverallLevel(current).clearedLevel;
+        const active = current.filter((h) => !h.archived);
+        if (active.length === 0) return [];
+        const prevOverall = computeOverallLevel(active).level;
         const top5Ids = new Set(
-          [...current]
+          [...active]
             .sort((a, b) => b.days - a.days || b.bestDays - a.bestDays)
             .slice(0, 5)
             .map((h) => h.id)
         );
-        const today = getTodayISO();
-        const nextHabits = current.map((h) =>
-          top5Ids.has(h.id)
-            ? {
-                ...h,
-                days: h.days + 1,
-                bestDays: Math.max(h.bestDays, h.days + 1),
-                checkedDates: h.checkedDates.includes(today)
-                  ? h.checkedDates
-                  : [...h.checkedDates, today],
-              }
-            : h
-        );
-        const nextOverall = computeOverallLevel(nextHabits).clearedLevel;
-        const crossed = nextOverall > prevOverall;
-        const stage = crossed ? OVERALL_LEVEL_STAGES[nextOverall - 1] : null;
+        const today = todayOverride ?? getTodayISO();
+        const changed: Habit[] = [];
+        const nextHabits = current.map((h) => {
+          if (!top5Ids.has(h.id)) return h;
+          const updatedHabit: Habit = {
+            ...h,
+            days: h.days + 1,
+            bestDays: Math.max(h.bestDays, h.days + 1),
+            checkedDates: h.checkedDates.includes(today)
+              ? h.checkedDates
+              : [...h.checkedDates, today],
+          };
+          changed.push(updatedHabit);
+          return updatedHabit;
+        });
+        const nextOverall = computeOverallLevel(nextHabits.filter((h) => !h.archived)).level;
+        const queued = buildCelebrationsForDelta(
+          changed[0],
+          changed[0].days - 1,
+          changed[0].days,
+          prevOverall,
+          nextOverall
+        ).filter((c) => c.kind === 'overall');
+
         set((state) => ({
           habits: nextHabits,
-          celebration:
-            crossed && stage
-              ? {
-                  habitId: 'overall-boost',
-                  habitTitle: `5 Habits × ${stage.targetDays} Days`,
-                  colorHex: stage.level === 10 ? '#FDE047' : '#7BC8FF',
-                  newDays: stage.targetDays,
-                  previousDays: stage.prevTargetDays,
-                  level: getLevelInfo(stage.targetDays),
-                  isSuperSaiyanUnlock: stage.level === 10,
-                  kind: 'overall',
-                  overallLevel: stage.level,
-                  overallTargetDays: stage.targetDays,
-                }
-              : state.celebration,
+          celebrationQueue:
+            queued.length > 0
+              ? [...state.celebrationQueue, ...queued]
+              : state.celebrationQueue,
         }));
+        return changed;
       },
 
-      recordSlipReset: (id) => {
+      recordSlipReset: (id, todayOverride) => {
         const existing = get().habits.find((h) => h.id === id);
-        if (!existing) return;
-        const today = getTodayISO();
-        set((state) => ({
-          habits: state.habits.map((h) =>
-            h.id === id
-              ? {
-                  ...h,
-                  days: 0,
-                  slips: h.slips + 1,
-                  checkedDates: h.checkedDates.filter((d) => d !== today),
-                }
-              : h
-          ),
-          lastSlipHabitTitle: existing.title,
-        }));
+        if (!existing) return null;
+        const today = todayOverride ?? getTodayISO();
+        let updated: Habit | null = null;
+        set((state) => {
+          const nextPrevBest = { ...state.prevBestBeforeToday };
+          delete nextPrevBest[id];
+          return {
+            habits: state.habits.map((h) => {
+              if (h.id !== id) return h;
+              updated = {
+                ...h,
+                days: 0,
+                slips: h.slips + 1,
+                checkedDates: h.checkedDates.filter((d) => d !== today),
+              };
+              return updated;
+            }),
+            prevBestBeforeToday: nextPrevBest,
+            lastSlipHabitTitle: existing.title,
+          };
+        });
+        return updated;
       },
 
-      resetToSamples: () =>
+      resetToSamples: () => {
+        const samples = buildSeedHabits();
         set({
-          habits: SEED_HABITS,
+          habits: samples,
           filterMode: 'all',
-          celebration: null,
-        }),
+          celebrationQueue: [],
+          prevBestBeforeToday: {},
+        });
+        return samples;
+      },
 
       clearAllHabits: () =>
         set({
           habits: [],
           filterMode: 'all',
-          celebration: null,
+          celebrationQueue: [],
+          prevBestBeforeToday: {},
         }),
     }),
     {
       name: 'timora-storage-v1',
       partialize: (state) => ({
         habits: state.habits,
+        userProfile: state.userProfile,
         hasSeenOnboarding: state.hasSeenOnboarding,
+        hasChosenGuest: state.hasChosenGuest,
         demoMode: state.demoMode,
         reminderEnabled: state.reminderEnabled,
         reminderTime: state.reminderTime,
+        prevBestBeforeToday: state.prevBestBeforeToday,
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {
           state.showOnboardingOverlay = !state.hasSeenOnboarding;
+          if (!Array.isArray(state.celebrationQueue)) {
+            state.celebrationQueue = [];
+          }
+          if (!state.prevBestBeforeToday || typeof state.prevBestBeforeToday !== 'object') {
+            state.prevBestBeforeToday = {};
+          }
+          // Normalize legacy persisted numeric age below 13 safely to null
+          if (state.userProfile) {
+            const a = state.userProfile.age;
+            if (typeof a !== 'number' || !Number.isFinite(a) || a < MIN_USER_AGE || a > 99) {
+              state.userProfile = { ...state.userProfile, age: null };
+            }
+          }
         }
       },
     }

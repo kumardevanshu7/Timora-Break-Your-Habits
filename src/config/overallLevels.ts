@@ -1,193 +1,148 @@
 import type { Habit } from '../types';
+import {
+  EVOLUTION_STAGES,
+  getEvolutionStageForLevel,
+  type EvolutionStage,
+} from './evolution';
+import { HABIT_MILESTONES } from './levels';
 
-export interface OverallLevelStage {
-  level: number;
-  title: string;
-  requiredTasks: number;
-  /** Every one of the top K=5 habits must reach at least targetDays */
-  targetDays: number;
-  prevTargetDays: number;
-  /** Color theme hint for the mascot logo */
-  form: 'bluish-white' | 'radiant-blue' | 'super-saiyan';
-  tagline: string;
-}
+export const MAX_OVERALL_LEVEL = 100;
+
+/** Simple, fair, transparent XP rewards per action */
+export const XP_PER_CLEAN_DAY = 12;
+export const XP_PER_BALANCED_FIFTH_DAY = 25;
+
+export const MILESTONE_XP_BONUS: Record<number, number> = {
+  7: 30,
+  9: 35,
+  11: 40,
+  17: 55,
+  21: 70,
+  37: 110,
+  43: 125,
+  50: 180,
+  70: 240,
+  90: 300,
+  120: 360,
+  150: 450,
+};
 
 /**
- * Exact Top-5 Overall Level Progression (Level 1 -> Level 10).
- * Rule: Clear Level L when ANY 5 habits each have >= targetDays cumulative clean days.
- * At Level 10, Timora's logo/mascot permanently transforms from light bluish-white
- * into golden Super Saiyan yellow with animated flame aura & lightning!
+ * XP required to advance FROM `level` -> `level + 1`.
+ * Smooth RPG ramp so early levels feel super rewarding while Lv 100 is an iconic climb.
  */
-export const OVERALL_REQUIRED_TASKS = 5;
-
-export const OVERALL_LEVEL_STAGES: OverallLevelStage[] = [
-  { level: 1, title: 'Ice Spark', requiredTasks: 5, targetDays: 7, prevTargetDays: 0, form: 'bluish-white', tagline: 'Any 5 habits reach 7 days.' },
-  { level: 2, title: 'Frost Flame', requiredTasks: 5, targetDays: 9, prevTargetDays: 7, form: 'bluish-white', tagline: 'Any 5 habits reach 9 days (+2d).' },
-  { level: 3, title: 'Azure Wisp', requiredTasks: 5, targetDays: 11, prevTargetDays: 9, form: 'bluish-white', tagline: 'Any 5 habits reach 11 days (+2d).' },
-  { level: 4, title: 'Glow Sprite', requiredTasks: 5, targetDays: 17, prevTargetDays: 11, form: 'bluish-white', tagline: 'Any 5 habits reach 17 days (+6d).' },
-  { level: 5, title: 'Sky Blaze', requiredTasks: 5, targetDays: 21, prevTargetDays: 17, form: 'radiant-blue', tagline: 'Any 5 habits reach 21 days (+4d).' },
-  { level: 6, title: 'Volt Flame', requiredTasks: 5, targetDays: 37, prevTargetDays: 21, form: 'radiant-blue', tagline: 'Any 5 habits reach 37 days (+16d).' },
-  { level: 7, title: 'Nova Spirit', requiredTasks: 5, targetDays: 43, prevTargetDays: 37, form: 'radiant-blue', tagline: 'Any 5 habits reach 43 days (+6d).' },
-  { level: 8, title: 'Aurora Flame', requiredTasks: 5, targetDays: 50, prevTargetDays: 43, form: 'radiant-blue', tagline: 'Any 5 habits reach 50 days (+7d).' },
-  { level: 9, title: 'Ascended Glow', requiredTasks: 5, targetDays: 60, prevTargetDays: 50, form: 'radiant-blue', tagline: 'Any 5 habits reach 60 days (+10d).' },
-  { level: 10, title: 'Super Saiyan', requiredTasks: 5, targetDays: 75, prevTargetDays: 60, form: 'super-saiyan', tagline: 'Any 5 habits reach 75 days — golden logo unlocked ⚡' },
-];
-
-export interface TopHabitContribution {
-  rank: number;
-  habit: Habit | null;
-  days: number;
-  qualifiedForNext: boolean;
-  /** Capped absolute progress toward next target [0..1] */
-  absRatio: number;
-  /** Segment progress from prevTarget -> nextTarget [0..1] */
-  segmentRatio: number;
-  daysNeeded: number;
+export function xpForNextLevel(level: number): number {
+  if (level >= MAX_OVERALL_LEVEL) return 0;
+  return 40 + (level - 1) * 14;
 }
 
 export interface OverallLevelStatus {
-  /** Highest level fully cleared right now (0..10) */
-  clearedLevel: number;
-  /** Current stage title */
-  currentTitle: string;
-  /** Active display level (0 before clearing Lv 1, 1..10 once cleared) */
-  displayLevel: number;
-  /** Next stage waiting to be cleared, or null when Lv 10 is maxed */
-  nextStage: OverallLevelStage | null;
-  /** Number of habits currently >= nextStage.targetDays (0..5+) */
-  qualifiedForNextCount: number;
-  /** The 5th-highest habit streak d_(5); governs clearedLevel directly */
-  fifthHighestDays: number;
-  /** Top 5 habits sorted descending with exact fractional contribution */
-  top5: TopHabitContribution[];
-  /** Smooth segment bar percentage toward next level (0..1) */
+  level: number;
+  maxLevel: number;
+  totalXp: number;
+  xpIntoLevel: number;
+  xpForNext: number;
   progressRatio: number;
-  /** Absolute progress ratio sum(min(d_i, T_next)/T_next) / 5 (0..1) */
-  absoluteRatio: number;
-  /** Exact sum of missing task-days across top 5 habits to clear next level */
-  remainingTaskDays: number;
-  /** True when clearedLevel === 10 (or unlocked/previewed) */
+  /** Breakdown so users see EXACTLY how their score is earned! */
+  dailyXp: number;
+  milestoneXp: number;
+  consistencyXp: number;
+  fifthHighestDays: number;
+  totalCleanDays: number;
+  milestonesCleared: number;
+  /** Evolution stage (1..10, evolving every 10th level!) */
+  evolution: EvolutionStage;
+  nextEvolution: EvolutionStage | null;
+  levelsToNextEvolution: number;
+  /** Compatibility flags for top bar styling */
   isSuperSaiyanLogo: boolean;
-  /** True once 5 tasks hit >= 21 days (subtle electric sky aura preview) */
   isRadiantBlue: boolean;
-  /** Raw total days across top 5 */
-  top5TotalDays: number;
-  /** Formula string for UI transparency */
-  formulaLabel: string;
+  top5: Array<{ rank: number; habit: Habit | null; days: number }>;
 }
 
 /**
- * Computes the complete Overall Level (1..10) state from habits using the
- * Order-Statistic Top-K Algorithm (K = 5):
- *
- *   Let sorted streaks be d_(1) >= d_(2) >= ... >= d_(n) (0-padded if n < 5).
- *   1. Cleared Level:  L = max { l ∈ {0..10} | d_(5) >= T_l }, where T_0 = 0.
- *   2. Next Target:    T_next = T_{L+1}, T_prev = T_L.
- *   3. Top-5 Segment:  P_seg = (1/5) * Σ_{i=1..5} clamp((d_(i) - T_prev) / (T_next - T_prev), 0, 1)
- *   4. Missing Work:   R = Σ_{i=1..5} max(0, T_next - d_(i))
- *   5. Logo Form:      L == 10  ==>  Super Saiyan Golden Yellow Aura!
+ * Computes Overall Level 1 -> 100 strictly from live habit progress:
+ *  - +12 XP for every clean day logged on active habits
+ *  - Milestone bonuses (+30 to +450 XP) every time a habit hits 7,9,11,17,21,37,43,50,70,90,120,150d
+ *  - +25 XP × 5th-highest habit streak (rewards staying balanced across 5 habits!)
  */
 export function computeOverallLevel(
   habits: Habit[],
   forceSaiyanPreview = false
 ): OverallLevelStatus {
-  const sorted = [...habits].sort((a, b) => b.days - a.days || b.bestDays - a.bestDays);
+  const active = habits.filter((h) => !h.archived);
+  const sorted = [...active].sort((a, b) => b.days - a.days || b.bestDays - a.bestDays);
 
-  const paddedDays: number[] = [];
-  for (let i = 0; i < OVERALL_REQUIRED_TASKS; i++) {
-    paddedDays.push(Math.max(0, sorted[i]?.days ?? 0));
+  const totalCleanDays = active.reduce((sum, h) => sum + Math.max(0, h.days), 0);
+  const dailyXp = totalCleanDays * XP_PER_CLEAN_DAY;
+
+  let milestoneXp = 0;
+  let milestonesCleared = 0;
+  for (const h of active) {
+    for (const m of HABIT_MILESTONES) {
+      if (h.days >= m) {
+        milestonesCleared += 1;
+        milestoneXp += MILESTONE_XP_BONUS[m] ?? 50;
+      }
+    }
   }
 
-  // Order statistic d_(5): governs exact cleared level monotonically!
-  const fifthHighestDays = paddedDays[OVERALL_REQUIRED_TASKS - 1] ?? 0;
+  const fifthHighestDays = sorted.length >= 5 ? Math.max(0, sorted[4].days) : 0;
+  const consistencyXp = fifthHighestDays * XP_PER_BALANCED_FIFTH_DAY;
+  const totalXp = dailyXp + milestoneXp + consistencyXp;
 
-  let clearedLevel = 0;
-  for (const stage of OVERALL_LEVEL_STAGES) {
-    if (fifthHighestDays >= stage.targetDays) {
-      clearedLevel = stage.level;
+  // Walk XP ladder 1 -> 100
+  let level = 1;
+  let remaining = totalXp;
+  while (level < MAX_OVERALL_LEVEL) {
+    const req = xpForNextLevel(level);
+    if (remaining >= req) {
+      remaining -= req;
+      level += 1;
     } else {
       break;
     }
   }
 
-  const maxLevel = OVERALL_LEVEL_STAGES.length;
-  const isMaxed = clearedLevel >= maxLevel;
-  const currentStage = clearedLevel > 0 ? OVERALL_LEVEL_STAGES[clearedLevel - 1] : null;
-  const nextStage = isMaxed ? null : OVERALL_LEVEL_STAGES[clearedLevel];
+  const xpForNext = level >= MAX_OVERALL_LEVEL ? 0 : xpForNextLevel(level);
+  const progressRatio =
+    level >= MAX_OVERALL_LEVEL
+      ? 1
+      : xpForNext > 0
+        ? Math.min(1, Math.max(0, remaining / xpForNext))
+        : 0;
 
-  const prevTarget = currentStage ? currentStage.targetDays : 0;
-  const nextTarget = nextStage ? nextStage.targetDays : 75;
-  const span = Math.max(1, nextTarget - prevTarget);
+  const evolution = getEvolutionStageForLevel(forceSaiyanPreview ? Math.max(level, 50) : level);
+  const nextEvolution =
+    evolution.stage < EVOLUTION_STAGES.length
+      ? EVOLUTION_STAGES[evolution.stage]
+      : null;
+  const levelsToNextEvolution = nextEvolution ? Math.max(0, nextEvolution.minLevel - level) : 0;
 
-  const top5: TopHabitContribution[] = paddedDays.map((d, idx) => {
-    const habit = sorted[idx] ?? null;
-    if (isMaxed) {
-      return {
-        rank: idx + 1,
-        habit,
-        days: d,
-        qualifiedForNext: true,
-        absRatio: 1,
-        segmentRatio: 1,
-        daysNeeded: 0,
-      };
-    }
-    const clampedAbs = Math.min(d, nextTarget) / nextTarget;
-    const clampedSeg = Math.min(1, Math.max(0, (d - prevTarget) / span));
-    return {
-      rank: idx + 1,
-      habit,
-      days: d,
-      qualifiedForNext: d >= nextTarget,
-      absRatio: clampedAbs,
-      segmentRatio: clampedSeg,
-      daysNeeded: Math.max(0, nextTarget - d),
-    };
-  });
-
-  const qualifiedForNextCount = isMaxed
-    ? OVERALL_REQUIRED_TASKS
-    : habits.filter((h) => h.days >= nextTarget).length;
-
-  const progressRatio = isMaxed
-    ? 1
-    : top5.reduce((acc, item) => acc + item.segmentRatio, 0) / OVERALL_REQUIRED_TASKS;
-
-  const absoluteRatio = isMaxed
-    ? 1
-    : top5.reduce((acc, item) => acc + item.absRatio, 0) / OVERALL_REQUIRED_TASKS;
-
-  const remainingTaskDays = isMaxed
-    ? 0
-    : top5.reduce((acc, item) => acc + item.daysNeeded, 0);
-
-  const top5TotalDays = paddedDays.reduce((a, b) => a + b, 0);
-
-  const isSuperSaiyanLogo = clearedLevel >= 10 || forceSaiyanPreview;
-  const isRadiantBlue = !isSuperSaiyanLogo && clearedLevel >= 5;
-
-  const formulaLabel = isMaxed
-    ? 'd(5) ≥ 75 → Level 10 Max (Super Saiyan Golden Logo)'
-    : `P = (1/5) Σ clamp((dᵢ − ${prevTarget}) / ${span}, 0, 1)`;
+  const top5 = Array.from({ length: 5 }, (_, idx) => ({
+    rank: idx + 1,
+    habit: sorted[idx] ?? null,
+    days: sorted[idx]?.days ?? 0,
+  }));
 
   return {
-    clearedLevel,
-    currentTitle: isSuperSaiyanLogo
-      ? 'Super Saiyan'
-      : currentStage
-        ? currentStage.title
-        : 'Rookie Spark',
-    displayLevel: forceSaiyanPreview ? Math.max(clearedLevel, 10) : clearedLevel,
-    nextStage,
-    qualifiedForNextCount: Math.min(OVERALL_REQUIRED_TASKS, qualifiedForNextCount),
-    fifthHighestDays,
-    top5,
+    level,
+    maxLevel: MAX_OVERALL_LEVEL,
+    totalXp,
+    xpIntoLevel: level >= MAX_OVERALL_LEVEL ? 0 : remaining,
+    xpForNext,
     progressRatio,
-    absoluteRatio,
-    remainingTaskDays,
-    isSuperSaiyanLogo,
-    isRadiantBlue,
-    top5TotalDays,
-    formulaLabel,
+    dailyXp,
+    milestoneXp,
+    consistencyXp,
+    fifthHighestDays,
+    totalCleanDays,
+    milestonesCleared,
+    evolution,
+    nextEvolution,
+    levelsToNextEvolution,
+    isSuperSaiyanLogo: level >= 50 || forceSaiyanPreview,
+    isRadiantBlue: level >= 30 && level < 50 && !forceSaiyanPreview,
+    top5,
   };
 }
