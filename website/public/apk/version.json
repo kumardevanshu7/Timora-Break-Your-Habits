@@ -1,0 +1,155 @@
+{
+  "versionCode": 12,
+  "versionName": "2.0.11",
+  "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
+  "sha256": "a51a1f6a1c34f09f0d7b5a26315fb910fb98ae1ae312a630051eedca95a426f3",
+  "notes": "Reliability & Cloud Sync v2: fixed pull-merge-push sync (zero remote deletion loss), tombstone deletes, offline pending queue, live 24h timer cloud sync, archive timer pause, reminder re-sync, admin auth-ready guard, and OTA dialog guards.",
+  "updatedAt": "2026-12-22T19:04:00Z",
+  "releases": [
+    {
+      "versionCode": 12,
+      "versionName": "2.0.11",
+      "updatedAt": "2026-12-22T19:04:00Z",
+      "points": [
+        "Manual Sync now safely runs pull -> merge -> push (removed destructive remote pruning and null profile overwrites)",
+        "Added conflict-safe updatedAtMs merge & deletedAtMs tombstones so Fall resets and deletes never resurrect across devices",
+        "Added per-account offline pending sync queue with automatic online retry and safe Sign Out flush checks",
+        "Fixed live 24h timer auto-complete cloud sync (no stale auth closure) and guarded uploads during Clear All / Account Delete",
+        "Fixed Archive to pause quit timers (archivedAtMs) so unarchiving never adds phantom days, and preserved Calendar history on Fall",
+        "Re-scheduled local Daily Reminder notifications after cloud hydration and fixed Demo Mode auth-ready check, Back/Date listeners, login nudge scheduling, sheet drag reset, and OTA silent-check/web download handling"
+      ]
+    },
+    {
+      "versionCode": 11,
+      "versionName": "2.0.10",
+      "updatedAt": "2026-12-22T18:49:00Z",
+      "points": [
+        "Split Ruler Time Picker into 3 independent horizontal tracks (Hour 00-23, Min 00-59, Sec 00-59) so each moves freely without affecting the others",
+        "Fixed midnight clamping bug — picking a time ahead of Now automatically shifts to Yesterday so sliders never snap back or freeze",
+        "Switched all live timer digits (HH:MM:SS) from serif to crisp geometric Plus Jakarta Sans with tabular numerals"
+      ]
+    },
+    {
+      "versionCode": 10,
+      "versionName": "2.0.9",
+      "updatedAt": "2026-12-22T18:39:00Z",
+      "points": [
+        "Restricted Demo +1 Day testing strictly to admin account kumardevanshu3001@gmail.com (hidden for guests & all other users)",
+        "Added horizontal tick-ruler Clock Picker inside Break a habit / Edit sheet with Today, Yesterday, custom date, blue needle capsule, and -5m/+5m/Now controls",
+        "Updated Break a habit live preview card to match the new right-side serif HH:MM:SS timer and X/7 layout",
+        "Added support for backdating habit start time so timers & days calculate immediately upon creation"
+      ]
+    },
+    {
+      "versionCode": 9,
+      "versionName": "2.0.8",
+      "updatedAt": "2026-12-22T18:30:00Z",
+      "points": [
+        "Moved live timer to the right side in medium-bold serif font (HH:MM:SS format, e.g. 34:34:56 / 48:02:34)",
+        "Stacked compact day progress (e.g. 2/7, 9/11) cleanly underneath the timer",
+        "Removed resting Fall button clutter — swiping LEFT now reveals BOTH Fall (amber) and Delete (red) side-by-side",
+        "Added simple press-and-hold popup showing 'X days+' (e.g. '2 days+') portaled cleanly above any habit card"
+      ]
+    },
+    {
+      "versionCode": 8,
+      "versionName": "2.0.7",
+      "updatedAt": "2026-12-22T18:10:00Z",
+      "points": [
+        "Converted habits from manual check-ins to real-time 24h Quit Timers (every full 24h automatically completes +1 Day)",
+        "Removed tick marks and top date switcher — replaced with clean 'Timora • Live 24h' header and live ticking timers",
+        "Added 'Fall' button & Log a Fall modal requiring a trigger reason, applying transparent XP penalty, restarting timer at 00h 00m 00s",
+        "Added 'Fall & Restart Log' history inside each habit showing exact date, duration lasted, reason, and -XP penalty",
+        "Added Fall Penalties row inside Overall Level Sheet XP breakdown & Firestore sync support",
+        "Fixed celebrations so EVERY overall level-up (Lv 2, Lv 3, Lv 4...) triggers a Congratulations modal (plus Evolution unlocks every 10th level)",
+        "Anchored the Slide 3 hanging mascot's raised fist directly onto the blue ribbon's ending dot (appears smoothly when line completes)",
+        "Expanded NoFap detector keywords (incl. sperm, semen, ejaculation, nightfall, wet dreams, etc.) and synced live timer inside Fire Streak"
+      ]
+    },
+    {
+      "versionCode": 7,
+      "versionName": "2.0.6",
+      "updatedAt": "2026-12-22T17:36:00Z",
+      "points": [
+        "Added real transparent Girl Stage 7 Golden Knight artwork (Boy 10/10 & Girl 10/10 complete!)",
+        "Extended cumulative habit milestone ladder all the way from 150d to 365d (170, 190, 210, 217, 240, 270, 300, 330, 365d)",
+        "Added 25+ keyword NoFap / Save Dhatu / retention detector with Iron Will Mode motivational popup",
+        "Unlocked animated Fireball tab in bottom nav at Day 9+ with a dedicated glowing Fire Streak screen & 7-day rolling pill strip",
+        "Restored the swinging hanging mascot above Welcome on Onboarding Slide 3",
+        "Updated past-date navigation pill to 'Go Today' and counter to selected date (no repeated 'Today' label)",
+        "Added snappy Lenis smooth scrolling (smooth wheel, full-speed native Android touch)",
+        "Fixed OTA update edge case where cancelling a download blocked subsequent update checks"
+      ]
+    },
+    {
+      "versionCode": 6,
+      "versionName": "2.0.5",
+      "updatedAt": "2026-12-22T16:45:00Z",
+      "points": [
+        "Real scroll-driven onboarding line (no auto-slide) with continuous SVG path across all 4 slides and Scroll down button",
+        "Google-only Sign-In (Email auth removed) with direct launch into clean app and smart 2x/day login reminder (5-6h gap)",
+        "Removed all pre-filled sample data and Restore Sample Habits; strict per-account local & cloud isolation",
+        "Swipe left/right on date header (plus < / > arrows and Today pill) to check or update previous days",
+        "Swipe left on a habit bar for Delete (right) and swipe right for Edit (left)",
+        "Replaced missing Girl Stage 7 chibi placeholder with clean mystery '?' crest until artwork is added",
+        "Re-triggers the intro scroll story once after app update while preserving existing user habits",
+        "Added generous top status-bar spacing and crisp active highlight for Stage 1-10 preview pills"
+      ]
+    },
+    {
+      "versionCode": 5,
+      "versionName": "2.0.4",
+      "updatedAt": "2026-12-22T15:50:00Z",
+      "points": [
+        "Fixed cloud sync race condition, guest-cloud merge, profile/reminder sync, and permanent delete sync",
+        "Added in-app Account Deletion flow with re-authentication and Privacy Policy links",
+        "Added SHA-256 checksum, HTTPS host allowlist, signing-certificate verification, and cancel button for updates",
+        "Split Play vs sideload Android flavors (Play build excludes REQUEST_INSTALL_PACKAGES and self-updater)",
+        "Added real local notifications for Daily Reminders (with Android 13+ permission handling)",
+        "Clean new-user start at Level 1 / Day 0 with Demo Mode off by default and confirmations on destructive actions",
+        "Added Android hardware Back button stack, ErrorBoundary, reactive midnight date refresh, and celebration queue",
+        "Fixed undo bestDays bug, archived check-in guard, Calendar month browsing, and Onboarding Slide 3 layout"
+      ]
+    },
+    {
+      "versionCode": 4,
+      "versionName": "2.0.3",
+      "updatedAt": "2026-12-22T15:05:00Z",
+      "points": [
+        "19 real transparent Boy & Girl Evolution artworks live (Boy 10/10, Girl 9/10; Stage 7 Girl placeholder until added)",
+        "Bespoke stage-matched animations, auras, lightning sparks & rising motes",
+        "Real artwork thumbnails + locked silhouettes inside Evolution Roadmap",
+        "Clean Stage 1-10 Preview inside Evolution Path"
+      ]
+    },
+    {
+      "versionCode": 3,
+      "versionName": "2.0.2",
+      "updatedAt": "2026-12-22T14:00:00Z",
+      "points": [
+        "Level 1 to 100 RPG progression with 10 character evolutions every 10th level",
+        "First-time personalization onboarding with anime motivation quotes",
+        "Clean matte pastel habit bars and friendly XP breakdown"
+      ]
+    },
+    {
+      "versionCode": 2,
+      "versionName": "2.0.1",
+      "updatedAt": "2026-12-22T13:32:00Z",
+      "points": [
+        "Google Sign-In, Email Auth & automatic Firestore cloud sync",
+        "App name updated to Timora - Break Your Habits",
+        "Extended habit bar ladder up to 150d"
+      ]
+    },
+    {
+      "versionCode": 1,
+      "versionName": "2.0.0",
+      "updatedAt": "2026-12-22T10:35:00Z",
+      "points": [
+        "19 custom flame mascots with bespoke animations",
+        "Cumulative pastel habit bars and native Android OTA update engine"
+      ]
+    }
+  ]
+}
