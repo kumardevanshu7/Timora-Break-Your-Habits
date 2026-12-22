@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   ChevronRight,
+  Clock,
   Cloud,
   DownloadCloud,
   ExternalLink,
   FastForward,
+  Info,
   LogIn,
   LogOut,
   PlayCircle,
@@ -15,16 +18,23 @@ import {
   Star,
   Trash2,
   UserX,
-  Zap,
 } from 'lucide-react';
-import { EVOLUTION_STAGES, type CharacterGender } from '../config/evolution';
-import { IS_PLAY_BUILD, PLAY_STORE_URL, PRIVACY_POLICY_URL } from '../config/legal';
-import { LEVEL_STAGES } from '../config/levels';
+import type { CharacterGender } from '../config/evolution';
+import {
+  COMPANY_NAME,
+  COPYRIGHT_LINE,
+  IS_PLAY_BUILD,
+  PLAY_STORE_URL,
+} from '../config/legal';
 import type { OverallLevelStatus } from '../config/overallLevels';
 import type { FirebaseUser } from '../services/firebase';
 import type { UserProfile } from '../store/useTimoraStore';
+import { AboutArigatoModal } from './AboutArigatoModal';
 import { CloudBallMascot } from './CloudBallMascot';
 import { EvolutionCharacter } from './EvolutionCharacter';
+import { GuideModal } from './GuideModal';
+import { PrivacyPolicyModal } from './PrivacyPolicyModal';
+import { ReminderTimeModal, formatReminderTimeLabel } from './ReminderTimeModal';
 import { hapticTap } from '../utils/haptics';
 
 interface SettingsViewProps {
@@ -85,6 +95,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const otaTileRef = useRef<HTMLButtonElement | null>(null);
   const [otaHighlighted, setOtaHighlighted] = useState(false);
   const [shareMsg, setShareMsg] = useState<string | null>(null);
+  const [showReminderPicker, setShowReminderPicker] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [showAboutArigato, setShowAboutArigato] = useState(false);
+  const [footerLogoFailed, setFooterLogoFailed] = useState(false);
 
   useEffect(() => {
     if (highlightOtaSignal <= 0) return;
@@ -328,16 +343,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             Gentle check-in nudge to protect your streak.
           </p>
           {reminderEnabled && (
-            <div className="mt-2 inline-flex items-center gap-2 bg-white border border-neutral-200 rounded-full px-3 py-1">
-              <span className="text-[11px] font-bold text-neutral-600">Time</span>
-              <input
-                type="time"
-                aria-label="Daily reminder time"
-                value={reminderTime}
-                onChange={(e) => onChangeReminder(true, e.target.value)}
-                className="text-[12.5px] font-bold text-[#171717] bg-transparent focus:outline-none"
-              />
-            </div>
+            <button
+              type="button"
+              aria-label={`Change daily reminder time, currently ${formatReminderTimeLabel(reminderTime)}`}
+              onClick={() => {
+                hapticTap();
+                setShowReminderPicker(true);
+              }}
+              className="mt-2.5 h-8 inline-flex items-center gap-1.5 bg-white border border-amber-200/90 hover:border-amber-300 rounded-full px-3 shadow-sm active:scale-95 transition"
+            >
+              <Clock className="w-3.5 h-3.5 text-amber-600" />
+              <span className="text-[12px] font-bold text-[#171717] tabular-nums">
+                {formatReminderTimeLabel(reminderTime)}
+              </span>
+              <ChevronRight className="w-3 h-3 text-neutral-400" />
+            </button>
           )}
           {reminderNotice && (
             <p className="mt-1.5 text-[11px] font-semibold text-amber-800 leading-snug">
@@ -497,14 +517,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </button>
 
-        <a
-          href={PRIVACY_POLICY_URL}
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            setShowGuide(true);
+          }}
           className="w-full px-4 py-3.5 flex items-center justify-between gap-3 active:bg-neutral-50 transition"
         >
           <div className="flex items-center gap-3 text-left">
-            <span className="w-10 h-10 rounded-2xl bg-neutral-100 text-neutral-700 flex items-center justify-center">
+            <span className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+              <BookOpen className="w-5 h-5" />
+            </span>
+            <div>
+              <p className="text-[14.5px] font-semibold text-[#171717]">Guide</p>
+              <p className="text-[12px] text-neutral-600">
+                Milestones (7d → 365d) & evolution stages
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-neutral-400 shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            setShowPrivacyModal(true);
+          }}
+          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 active:bg-neutral-50 transition"
+        >
+          <div className="flex items-center gap-3 text-left">
+            <span className="w-10 h-10 rounded-2xl bg-neutral-100 text-neutral-700 flex items-center justify-center shrink-0">
               <Shield className="w-5 h-5" />
             </span>
             <div>
@@ -516,56 +560,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </p>
             </div>
           </div>
-          <ExternalLink className="w-4 h-4 text-neutral-500 shrink-0" />
-        </a>
-      </div>
-
-      {/* Compact Level Ladders Summary */}
-      <div className="rounded-[26px] bg-white border border-neutral-200/70 p-4 shadow-card space-y-3">
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <Sparkles className="w-4 h-4 text-amber-500" />
-            <h3 className="text-[13.5px] font-bold text-[#171717]">
-              Habit Bar Milestones (Same Bar Grows)
-            </h3>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {LEVEL_STAGES.map((s) => (
-              <span
-                key={s.index}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
-                  s.index === 7
-                    ? 'saiyan-bar-gradient border-amber-400 text-amber-950'
-                    : 'bg-[#F7F6F2] border-neutral-200 text-neutral-700'
-                }`}
-              >
-                {s.shortLabel}: {s.targetDays}d
-              </span>
-            ))}
-          </div>
-        </div>
-        <div className="pt-2 border-t border-neutral-100">
-          <div className="flex items-center gap-2 mb-2">
-            <Zap className="w-4 h-4 text-sky-500" />
-            <h3 className="text-[13.5px] font-bold text-[#171717]">
-              Character Evolution (Lv 1 → 100)
-            </h3>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {EVOLUTION_STAGES.map((s) => (
-              <span
-                key={s.stage}
-                className="px-2.5 py-1 rounded-full text-[11px] font-bold border border-transparent"
-                style={{
-                  backgroundColor: s.badgeBg,
-                  color: s.badgeText,
-                }}
-              >
-                Lv {s.minLevel}: {s.label}
-              </span>
-            ))}
-          </div>
-        </div>
+          <ChevronRight className="w-4 h-4 text-neutral-400 shrink-0" />
+        </button>
       </div>
 
       {/* Interactive Support / Share & Rate Card */}
@@ -605,6 +601,59 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </a>
         </div>
       </div>
+
+      {/* Arigato Labs Studio Footer */}
+      <div className="pt-3 border-t border-neutral-200/70 flex flex-col items-center">
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            setShowAboutArigato(true);
+          }}
+          className="px-4 py-2 rounded-[14px] hover:bg-neutral-100/80 active:scale-95 transition flex flex-col items-center gap-0.5"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            {!footerLogoFailed ? (
+              <img
+                src="/branding/arigato-single-logo.png"
+                alt={COMPANY_NAME}
+                width={18}
+                height={18}
+                className="w-[18px] h-[18px] object-contain"
+                onError={() => setFooterLogoFailed(true)}
+              />
+            ) : (
+              <Sparkles className="w-4 h-4 text-rose-500" />
+            )}
+            <span className="text-[13px] font-extrabold text-[#171717]">
+              {COMPANY_NAME}
+            </span>
+            <Info className="w-3.5 h-3.5 text-neutral-500" />
+          </span>
+          <span className="text-[11px] font-medium text-neutral-500">
+            {COPYRIGHT_LINE}
+          </span>
+        </button>
+      </div>
+
+      <ReminderTimeModal
+        open={showReminderPicker}
+        value={reminderTime}
+        onClose={() => setShowReminderPicker(false)}
+        onSave={(nextTime) => onChangeReminder(true, nextTime)}
+      />
+
+      <GuideModal open={showGuide} onClose={() => setShowGuide(false)} />
+
+      <PrivacyPolicyModal
+        open={showPrivacyModal}
+        onClose={() => setShowPrivacyModal(false)}
+      />
+
+      <AboutArigatoModal
+        open={showAboutArigato}
+        onClose={() => setShowAboutArigato(false)}
+      />
     </div>
   );
 };

@@ -148,15 +148,32 @@ export async function sendResetEmailTimora(email: string): Promise<void> {
   await sendPasswordResetEmail(auth, email.trim());
 }
 
+async function withTimeout<T>(promise: Promise<T>, ms: number, fallbackMsg?: string): Promise<T> {
+  let timer: number | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = window.setTimeout(
+          () => reject(new Error(fallbackMsg ?? 'Request timed out.')),
+          ms
+        );
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) window.clearTimeout(timer);
+  }
+}
+
 export async function signOutTimora(): Promise<void> {
   if (Capacitor.isNativePlatform()) {
     try {
-      await GoogleAuth.signOut();
+      await withTimeout(GoogleAuth.signOut(), 2500);
     } catch {
-      // Ignore if not signed in via GoogleAuth plugin
+      // Ignore if not signed in via GoogleAuth plugin or Play Services hangs
     }
   }
-  await signOut(auth);
+  await withTimeout(signOut(auth), 4000, 'Sign out timed out. Please try again.');
 }
 
 /**

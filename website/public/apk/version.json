@@ -1,11 +1,24 @@
 {
-  "versionCode": 12,
-  "versionName": "2.0.11",
+  "versionCode": 13,
+  "versionName": "2.0.12",
   "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "sha256": "a51a1f6a1c34f09f0d7b5a26315fb910fb98ae1ae312a630051eedca95a426f3",
-  "notes": "Reliability & Cloud Sync v2: fixed pull-merge-push sync (zero remote deletion loss), tombstone deletes, offline pending queue, live 24h timer cloud sync, archive timer pause, reminder re-sync, admin auth-ready guard, and OTA dialog guards.",
-  "updatedAt": "2026-12-22T19:04:00Z",
+  "sha256": "de9dc3c285476b69c7c23398ab6c5f75f735edc94ecd826b953f67bfa4a2e8d7",
+  "notes": "Sign Out reliability fix, smooth minimal Wheel Time Pickers, dedicated Guide sheet, live Privacy Policy & legal pages on timora-ari.vercel.app, and Arigato Labs branding.",
+  "updatedAt": "2026-12-22T21:44:14Z",
   "releases": [
+    {
+      "versionCode": 13,
+      "versionName": "2.0.12",
+      "updatedAt": "2026-12-22T21:44:14Z",
+      "points": [
+        "Fixed Sign Out getting stuck when cloud backup is offline or slow — added timeouts, clear rose error banner, and safe \"Sign out anyway\" fallback",
+        "Replaced horizontal ruler with a silky-smooth minimal vertical scroll-snap Wheel Time Picker (HH:MM:SS AM/PM) in Break a habit / Edit sheet",
+        "Replaced Android default dark clock in Daily Reminder with a clean light-theme Timora Wheel Time Picker modal with quick presets",
+        "Moved Habit Bar Milestones (7d -> 365d) and Character Evolution (Lv 1 -> 100) into a dedicated Guide sheet inside Settings",
+        "Added in-app Privacy Policy sheet pointing to live legal pages on timora-ari.vercel.app (Privacy, Terms, Disclaimer, Refund, Delete Account, About & Contact)",
+        "Added Arigato Labs branding footer & About Arigato Labs modal with official logos and copyright notice"
+      ]
+    },
     {
       "versionCode": 12,
       "versionName": "2.0.11",

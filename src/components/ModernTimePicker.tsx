@@ -1,0 +1,412 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { addDays, format } from 'date-fns';
+import { Calendar, RotateCcw } from 'lucide-react';
+import { hapticTap } from '../utils/haptics';
+import { formatTotalHoursTimer } from '../utils/timer';
+
+const ITEM_HEIGHT = 40;
+const WHEEL_HEIGHT = ITEM_HEIGHT * 5; // 200px total — 2 above, 1 selected, 2 below
+const SPACER_PX = ITEM_HEIGHT * 2; // 80px top/bottom padding so index 0 & last center cleanly
+
+interface WheelColumnProps {
+  ariaLabel: string;
+  items: string[];
+  selectedIndex: number;
+  onSelectIndex: (index: number) => void;
+  widthClass?: string;
+}
+
+/**
+ * Silky-smooth native GPU scroll-snap drum wheel.
+ * Avoids per-frame React re-renders so Android WebView scrolling stays locked at 60–120fps.
+ */
+export const WheelColumn: React.FC<WheelColumnProps> = ({
+  ariaLabel,
+  items,
+  selectedIndex,
+  onSelectIndex,
+  widthClass = 'flex-1',
+}) => {
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
+  const programmaticRef = useRef(false);
+  const programmaticTimerRef = useRef<number | null>(null);
+  const lastHapticIdxRef = useRef(selectedIndex);
+  const [visualIndex, setVisualIndex] = useState(selectedIndex);
+
+  // Sync scroll position when selectedIndex updates externally (e.g. "Reset Now", preset tap, edit open)
+  useEffect(() => {
+    const el = scrollerRef.current;
+    setVisualIndex(selectedIndex);
+    lastHapticIdxRef.current = selectedIndex;
+    if (!el) return;
+    const targetTop = selectedIndex * ITEM_HEIGHT;
+    if (Math.abs(el.scrollTop - targetTop) > 2) {
+      programmaticRef.current = true;
+      el.scrollTo({ top: targetTop, behavior: 'auto' });
+      if (programmaticTimerRef.current !== null) window.clearTimeout(programmaticTimerRef.current);
+      programmaticTimerRef.current = window.setTimeout(() => {
+        programmaticRef.current = false;
+      }, 120);
+    }
+  }, [selectedIndex]);
+
+  useEffect(() => {
+    return () => {
+      if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
+      if (programmaticTimerRef.current !== null) window.clearTimeout(programmaticTimerRef.current);
+    };
+  }, []);
+
+  const handleScroll = () => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const idx = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / ITEM_HEIGHT)));
+
+    if (idx !== lastHapticIdxRef.current) {
+      lastHapticIdxRef.current = idx;
+      setVisualIndex(idx);
+      if (!programmaticRef.current) {
+        hapticTap();
+      }
+    }
+
+    if (programmaticRef.current) return;
+
+    if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = window.setTimeout(() => {
+      const finalIdx = Math.max(
+        0,
+        Math.min(items.length - 1, Math.round(el.scrollTop / ITEM_HEIGHT))
+      );
+      setVisualIndex(finalIdx);
+      onSelectIndex(finalIdx);
+    }, 90);
+  };
+
+  const handleTapItem = (idx: number) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    hapticTap();
+    programmaticRef.current = true;
+    setVisualIndex(idx);
+    lastHapticIdxRef.current = idx;
+    el.scrollTo({ top: idx * ITEM_HEIGHT, behavior: 'smooth' });
+    onSelectIndex(idx);
+    if (programmaticTimerRef.current !== null) window.clearTimeout(programmaticTimerRef.current);
+    programmaticTimerRef.current = window.setTimeout(() => {
+      programmaticRef.current = false;
+    }, 260);
+  };
+
+  return (
+    <div className={`relative min-w-0 ${widthClass}`} style={{ height: WHEEL_HEIGHT }}>
+      <div
+        ref={scrollerRef}
+        role="listbox"
+        aria-label={ariaLabel}
+        onScroll={handleScroll}
+        className="h-full overflow-y-auto no-scrollbar snap-y snap-mandatory overscroll-contain"
+        style={{
+          WebkitOverflowScrolling: 'touch',
+          paddingTop: SPACER_PX,
+          paddingBottom: SPACER_PX,
+        }}
+      >
+        {items.map((label, idx) => {
+          const dist = Math.abs(idx - visualIndex);
+          const isSelected = dist === 0;
+          return (
+            <button
+              key={`${ariaLabel}-${idx}`}
+              type="button"
+              role="option"
+              aria-selected={isSelected}
+              onClick={() => handleTapItem(idx)}
+              style={{ height: ITEM_HEIGHT }}
+              className={`w-full snap-center flex items-center justify-center tabular-nums select-none transition-all duration-150 ${
+                isSelected
+                  ? 'text-[21px] font-bold text-[#171717] tracking-[-0.01em]'
+                  : dist === 1
+                    ? 'text-[16px] font-medium text-neutral-400'
+                    : 'text-[14px] font-normal text-neutral-300'
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+interface ModernWheelClockProps {
+  /** Hour in 24h format (0–23) */
+  hour24: number;
+  minute: number;
+  second?: number;
+  showSeconds?: boolean;
+  onChange: (next: { hour24: number; minute: number; second: number }) => void;
+}
+
+const HOURS_12 = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+const PERIODS = ['AM', 'PM'];
+
+export const ModernWheelClock: React.FC<ModernWheelClockProps> = ({
+  hour24,
+  minute,
+  second = 0,
+  showSeconds = false,
+  onChange,
+}) => {
+  const isPm = hour24 >= 12;
+  const h12Index = (hour24 % 12 === 0 ? 12 : hour24 % 12) - 1; // 0..11
+
+  const toHour24 = (nextH12Idx: number, nextIsPm: boolean) => {
+    const h12 = nextH12Idx + 1; // 1..12
+    if (nextIsPm) return h12 === 12 ? 12 : h12 + 12;
+    return h12 === 12 ? 0 : h12;
+  };
+
+  return (
+    <div
+      className="relative rounded-[22px] bg-white border border-neutral-200/80 overflow-hidden px-3"
+      style={{ height: WHEEL_HEIGHT }}
+      onTouchStart={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
+      onTouchEnd={(e) => e.stopPropagation()}
+      data-lenis-prevent
+    >
+      {/* Clean single centered selection pill band */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2 rounded-2xl bg-[#F4F3EF] border border-neutral-200/75"
+        style={{ height: ITEM_HEIGHT }}
+      />
+
+      {/* Soft white top/bottom fade masks */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[72px] bg-gradient-to-b from-white via-white/85 to-transparent z-10"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[72px] bg-gradient-to-t from-white via-white/85 to-transparent z-10"
+      />
+
+      <div className="relative z-[5] flex items-center justify-center h-full gap-0.5">
+        <WheelColumn
+          ariaLabel="Hour"
+          items={HOURS_12}
+          selectedIndex={h12Index}
+          onSelectIndex={(idx) =>
+            onChange({ hour24: toHour24(idx, isPm), minute, second })
+          }
+          widthClass="w-[62px]"
+        />
+        <span className="text-[19px] font-bold text-neutral-300 pb-0.5 select-none">:</span>
+        <WheelColumn
+          ariaLabel="Minute"
+          items={MINUTES_60}
+          selectedIndex={minute}
+          onSelectIndex={(idx) => onChange({ hour24, minute: idx, second })}
+          widthClass="w-[62px]"
+        />
+        {showSeconds && (
+          <>
+            <span className="text-[19px] font-bold text-neutral-300 pb-0.5 select-none">:</span>
+            <WheelColumn
+              ariaLabel="Second"
+              items={MINUTES_60}
+              selectedIndex={second}
+              onSelectIndex={(idx) => onChange({ hour24, minute, second: idx })}
+              widthClass="w-[62px]"
+            />
+          </>
+        )}
+        <div className="w-2 shrink-0" />
+        <WheelColumn
+          ariaLabel="AM or PM"
+          items={PERIODS}
+          selectedIndex={isPm ? 1 : 0}
+          onSelectIndex={(idx) =>
+            onChange({ hour24: toHour24(h12Index, idx === 1), minute, second })
+          }
+          widthClass="w-[58px]"
+        />
+      </div>
+    </div>
+  );
+};
+
+interface ModernTimePickerProps {
+  valueMs: number;
+  onChangeMs: (nextMs: number) => void;
+}
+
+/**
+ * Minimal modern start-time picker for AddHabitSheet:
+ * - Segmented date pills (Today / Yesterday / Date)
+ * - Smooth vertical GPU scroll-snap drum wheel (HH : MM : SS AM/PM)
+ * - Subtle live elapsed readout + Reset Now action
+ */
+export const ModernTimePicker: React.FC<ModernTimePickerProps> = ({
+  valueMs,
+  onChangeMs,
+}) => {
+  const [dateISO, setDateISO] = useState(() => format(new Date(valueMs), 'yyyy-MM-dd'));
+  const [hour, setHour] = useState(() => new Date(valueMs).getHours());
+  const [minute, setMinute] = useState(() => new Date(valueMs).getMinutes());
+  const [second, setSecond] = useState(() => new Date(valueMs).getSeconds());
+  const [autoShiftedYesterday, setAutoShiftedYesterday] = useState(false);
+
+  const lastExternalMsRef = useRef(valueMs);
+
+  useEffect(() => {
+    if (Math.abs(valueMs - lastExternalMsRef.current) > 2000) {
+      const d = new Date(valueMs);
+      setDateISO(format(d, 'yyyy-MM-dd'));
+      setHour(d.getHours());
+      setMinute(d.getMinutes());
+      setSecond(d.getSeconds());
+      setAutoShiftedYesterday(false);
+      lastExternalMsRef.current = valueMs;
+    }
+  }, [valueMs]);
+
+  const nowDate = new Date();
+  const todayISO = format(nowDate, 'yyyy-MM-dd');
+  const yesterdayISO = format(addDays(nowDate, -1), 'yyyy-MM-dd');
+
+  const commit = (nextDateISO: string, h: number, m: number, s: number) => {
+    const [y, mo, d] = nextDateISO.split('-').map(Number);
+    let effectiveDateISO = nextDateISO;
+    let candidate = new Date(y, mo - 1, d, h, m, s, 0).getTime();
+    const nowMs = Date.now();
+    let shifted = false;
+
+    if (candidate > nowMs && nextDateISO === format(new Date(nowMs), 'yyyy-MM-dd')) {
+      const prev = new Date(y, mo - 1, d - 1, h, m, s, 0);
+      candidate = prev.getTime();
+      effectiveDateISO = format(prev, 'yyyy-MM-dd');
+      shifted = true;
+    } else if (candidate > nowMs) {
+      candidate = nowMs;
+    }
+
+    setDateISO(effectiveDateISO);
+    setHour(h);
+    setMinute(m);
+    setSecond(s);
+    setAutoShiftedYesterday(shifted);
+    lastExternalMsRef.current = candidate;
+    onChangeMs(candidate);
+  };
+
+  const displayLabel = useMemo(() => {
+    const period = hour >= 12 ? 'PM' : 'AM';
+    const h12 = hour % 12 === 0 ? 12 : hour % 12;
+    const dayStr =
+      dateISO === todayISO
+        ? 'Today'
+        : dateISO === yesterdayISO
+          ? 'Yesterday'
+          : format(new Date(`${dateISO}T00:00:00`), 'MMM d');
+    return `${dayStr} · ${String(h12).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')} ${period}`;
+  }, [dateISO, hour, minute, second, todayISO, yesterdayISO]);
+
+  const elapsedPreviewMs = Math.max(0, Date.now() - valueMs);
+
+  return (
+    <div className="rounded-[24px] bg-white border border-neutral-200/80 p-3 shadow-card space-y-2.5">
+      {/* Top row: minimal segmented date control + Date button */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="inline-flex items-center p-0.5 rounded-full bg-[#F4F3EF] border border-neutral-200/60">
+          {[
+            { label: 'Today', iso: todayISO },
+            { label: 'Yesterday', iso: yesterdayISO },
+          ].map((btn) => {
+            const active = dateISO === btn.iso;
+            return (
+              <button
+                key={btn.label}
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  commit(btn.iso, hour, minute, second);
+                }}
+                className={`h-8 px-3 rounded-full text-[11.5px] font-bold transition-all active:scale-95 ${
+                  active
+                    ? 'bg-[#171717] text-white shadow-sm'
+                    : 'text-neutral-600'
+                }`}
+              >
+                {btn.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <label className="relative h-8 inline-flex items-center gap-1.5 px-3 rounded-full bg-[#F4F3EF] border border-neutral-200/60 text-[11.5px] font-bold text-[#171717] cursor-pointer active:scale-95 transition">
+          <Calendar className="w-3.5 h-3.5 text-neutral-600" />
+          <span>
+            {dateISO !== todayISO && dateISO !== yesterdayISO
+              ? format(new Date(`${dateISO}T00:00:00`), 'MMM d')
+              : 'Date'}
+          </span>
+          <input
+            type="date"
+            aria-label="Pick start date"
+            max={todayISO}
+            value={dateISO}
+            onChange={(e) => {
+              if (e.target.value) {
+                hapticTap();
+                commit(e.target.value, hour, minute, second);
+              }
+            }}
+            className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+          />
+        </label>
+      </div>
+
+      {/* Smooth Minimal Vertical Drum Wheel */}
+      <ModernWheelClock
+        hour24={hour}
+        minute={minute}
+        second={second}
+        showSeconds
+        onChange={({ hour24, minute: m, second: s }) => commit(dateISO, hour24, m, s)}
+      />
+
+      {/* Crisp minimal readout + Reset Now */}
+      <div className="flex items-center justify-between gap-2 px-1 pt-0.5">
+        <div className="min-w-0">
+          <p className="text-[11.5px] font-bold text-[#171717] tabular-nums truncate">
+            {displayLabel}
+          </p>
+          <p className="text-[10.5px] font-medium text-neutral-500 tabular-nums truncate">
+            {autoShiftedYesterday
+              ? `Adjusted to Yesterday · Elapsed ${formatTotalHoursTimer(elapsedPreviewMs)}`
+              : `Elapsed ${formatTotalHoursTimer(elapsedPreviewMs)}`}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            const n = new Date();
+            commit(format(n, 'yyyy-MM-dd'), n.getHours(), n.getMinutes(), n.getSeconds());
+          }}
+          className="h-8 px-3 rounded-full bg-[#F4F3EF] border border-neutral-200/70 text-[#171717] text-[11px] font-bold inline-flex items-center gap-1 active:scale-95 transition shrink-0"
+        >
+          <RotateCcw className="w-3 h-3" />
+          Now
+        </button>
+      </div>
+    </div>
+  );
+};

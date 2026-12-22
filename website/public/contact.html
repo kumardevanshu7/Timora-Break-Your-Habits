@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Contact Support — Timora by Arigato Labs</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/logo/favicon-32x32.png" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <style>
+      :root { --ink:#111113; --muted:#52525b; --line:#e4e4e7; --soft:#f6f6f9; --bg:#ffffff; }
+      * { box-sizing: border-box; }
+      body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Plus Jakarta Sans", sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; }
+      header { border-bottom:1px solid var(--line); background:rgba(255,255,255,.94); position:sticky; top:0; backdrop-filter:blur(10px); }
+      .nav { max-width:860px; margin:0 auto; padding:14px 20px; display:flex; align-items:center; justify-content:space-between; }
+      .brand { display:inline-flex; align-items:center; gap:9px; text-decoration:none; color:var(--ink); font-weight:800; font-size:15px; }
+      .brand img { width:26px; height:26px; border-radius:7px; }
+      .back { text-decoration:none; font-size:13px; font-weight:700; color:var(--ink); border:1px solid var(--line); padding:7px 14px; border-radius:999px; }
+      main { max-width:560px; margin:0 auto; padding:42px 20px 56px; }
+      .eyebrow { font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:#71717a; margin:0 0 8px; }
+      h1 { font-size:clamp(30px,5vw,40px); letter-spacing:-.035em; line-height:1.08; margin:0 0 8px; }
+      .sub { font-size:14.5px; color:var(--muted); margin:0 0 24px; }
+      .card { background:var(--soft); border:1px solid var(--line); border-radius:20px; padding:22px; }
+      label { display:block; font-size:12px; font-weight:700; margin:14px 0 5px; }
+      label:first-of-type { margin-top:0; }
+      input, textarea { width:100%; border:1px solid var(--line); background:#fff; border-radius:12px; padding:11px 13px; font-size:14px; font-family:inherit; color:var(--ink); outline:none; }
+      input:focus, textarea:focus { border-color:var(--ink); }
+      textarea { min-height:120px; resize:vertical; }
+      .btn { width:100%; margin-top:16px; height:46px; border:0; border-radius:999px; background:var(--ink); color:#fff; font-size:14.5px; font-weight:700; cursor:pointer; }
+      .btn:hover { opacity:.92; }
+      .note { margin-top:14px; font-size:12.5px; color:var(--muted); text-align:center; }
+      .status { margin-top:12px; font-size:13px; font-weight:600; text-align:center; display:none; }
+      footer { border-top:1px solid var(--line); padding:28px 20px 36px; text-align:center; color:var(--muted); font-size:12.5px; }
+      .f-brand { display:inline-flex; align-items:center; gap:7px; font-weight:700; color:var(--ink); margin-bottom:10px; }
+      .f-links { display:flex; flex-wrap:wrap; justify-content:center; gap:10px 16px; }
+      .f-links a { color:var(--muted); text-decoration:none; font-weight:600; }
+      .f-links a:hover { color:var(--ink); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="nav">
+        <a class="brand" href="/"><img src="/logo/android-chrome-192x192.png" alt="Timora" /><span>Timora</span></a>
+        <a class="back" href="/">← Back to Timora</a>
+      </div>
+    </header>
+    <main>
+      <p class="eyebrow">Arigato Labs · Support</p>
+      <h1>Contact Arigato Labs</h1>
+      <p class="sub">Questions about Timora or feedback? Send a message straight to the founder.</p>
+
+      <div class="card">
+        <form id="contactForm">
+          <label for="name">Name</label>
+          <input id="name" name="name" type="text" required placeholder="Your name" />
+          <label for="email">Email (reply-to)</label>
+          <input id="email" name="email" type="email" required placeholder="you@example.com" />
+          <label for="subject">Subject</label>
+          <input id="subject" name="subject" type="text" required placeholder="Feedback, bug report, or question" />
+          <label for="message">Message</label>
+          <textarea id="message" name="message" required placeholder="Write your message..."></textarea>
+          <button class="btn" type="submit">Send message</button>
+          <p id="status" class="status"></p>
+        </form>
+        <p class="note">
+          Direct email: <a href="mailto:kumardevanshu3001@gmail.com"><strong>kumardevanshu3001@gmail.com</strong></a>
+          · <button id="copyEmail" type="button" style="border:0;background:none;padding:0;font:inherit;font-weight:700;color:#111113;text-decoration:underline;cursor:pointer;">Copy email</button>
+        </p>
+      </div>
+    </main>
+    <footer>
+      <div class="f-brand">
+        <img src="/branding/arigato-single-logo.png" alt="Arigato Labs" width="17" height="17" style="object-fit:contain" />
+        <span>Copyright © 2026 Arigato Labs. All Rights Reserved.</span>
+      </div>
+      <div class="f-links">
+        <a href="/about.html">About</a>
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/terms.html">Terms of Use</a>
+        <a href="/disclaimer.html">Disclaimer</a>
+        <a href="/refund.html">Refund Policy</a>
+        <a href="/delete-account.html">Delete Account</a>
+        <a href="/contact.html">Contact Support</a>
+      </div>
+    </footer>
+    <script>
+      document.getElementById('copyEmail').addEventListener('click', function () {
+        var btn = this;
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText('kumardevanshu3001@gmail.com').then(function () {
+            btn.textContent = 'Copied!';
+            setTimeout(function () { btn.textContent = 'Copy email'; }, 1800);
+          });
+        }
+      });
+      document.getElementById('contactForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var name = document.getElementById('name').value.trim();
+        var email = document.getElementById('email').value.trim();
+        var subject = document.getElementById('subject').value.trim();
+        var message = document.getElementById('message').value.trim();
+        var body =
+          '━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n' +
+          '  ARIGATO LABS · CONTACT\n' +
+          '  Product: Timora\n' +
+          '━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n' +
+          'From:     ' + name + '\n' +
+          'Email:    ' + email + '\n' +
+          'Subject:  ' + subject + '\n\n' +
+          'Message\n-------\n' + message + '\n\n' +
+          '━━━━━━━━━━━━━━━━━━━━━━━━━━━━';
+        var mailUrl =
+          'mailto:kumardevanshu3001@gmail.com?subject=' +
+          encodeURIComponent('[Timora] ' + subject) +
+          '&body=' +
+          encodeURIComponent(body);
+        window.location.href = mailUrl;
+        var st = document.getElementById('status');
+        st.style.display = 'block';
+        st.style.color = '#15803d';
+        st.textContent = 'Opening your email app — or email kumardevanshu3001@gmail.com directly.';
+      });
+    </script>
+  </body>
+</html>

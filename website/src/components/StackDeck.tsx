@@ -736,11 +736,65 @@ export const StackDeck: React.FC<StackDeckProps> = ({ manifest, onOpenInstall })
             </div>
           </div>
 
-          <footer className="mt-14 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12px] font-medium text-white/45">
-            <span className="uppercase tracking-[0.14em] text-[10.5px] font-bold">
-              Timora · Arigato Labs
-            </span>
-            <div className="flex items-center gap-4 flex-wrap justify-center">
+          {/* Crafted by Arigato Labs Brand Card */}
+          <div className="mt-14 mx-auto max-w-[920px] rounded-[24px] bg-white/[0.06] border border-white/12 p-5 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-5 text-center md:text-left backdrop-blur-md">
+            <div className="flex flex-col sm:flex-row items-center gap-4">
+              <div className="shrink-0 rounded-2xl bg-white px-4 py-2.5 shadow-sm">
+                <img
+                  src="/branding/arigato-labs-logo.png"
+                  alt="Arigato Labs"
+                  className="h-8 w-auto object-contain"
+                />
+              </div>
+              <div>
+                <h3 className="text-[16px] sm:text-[17px] font-extrabold text-white">
+                  Crafted by Arigato Labs
+                </h3>
+                <p className="text-[12.5px] text-white/65 mt-0.5 max-w-[380px] leading-relaxed">
+                  Built by Kumar Devanshu. Simple, fast, and private apps designed for everyday focus.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5 shrink-0">
+              <a
+                href="mailto:kumardevanshu3001@gmail.com"
+                className="h-10 px-4 rounded-full bg-white text-[#111113] text-[12.5px] font-bold inline-flex items-center hover:bg-neutral-100 active:scale-95 transition"
+              >
+                Contact Support
+              </a>
+              <a
+                href="/privacy.html"
+                className="h-10 px-4 rounded-full border border-white/20 text-white text-[12.5px] font-bold inline-flex items-center hover:bg-white/10 active:scale-95 transition"
+              >
+                Privacy &amp; Safety
+              </a>
+            </div>
+          </div>
+
+          <footer className="mt-8 pt-6 border-t border-white/10 flex flex-col items-center justify-between gap-4 text-[12px] font-medium text-white/55">
+            <div className="inline-flex flex-wrap items-center justify-center gap-2 text-center">
+              <span className="inline-flex items-center justify-center rounded bg-white p-0.5 shrink-0">
+                <img
+                  src="/branding/arigato-single-logo.png"
+                  alt="Arigato Labs"
+                  width={17}
+                  height={17}
+                  className="w-[17px] h-[17px] object-contain"
+                />
+              </span>
+              <span className="text-[12px] font-semibold text-white/80">
+                Copyright © 2026 Arigato Labs. All Rights Reserved.
+              </span>
+            </div>
+            <div className="flex items-center gap-x-4 gap-y-2 flex-wrap justify-center">
+              <a href="/about.html" className="hover:text-white transition">About</a>
+              <a href="/privacy.html" className="hover:text-white transition">Privacy Policy</a>
+              <a href="/terms.html" className="hover:text-white transition">Terms of Use</a>
+              <a href="/disclaimer.html" className="hover:text-white transition">Disclaimer</a>
+              <a href="/refund.html" className="hover:text-white transition">Refund Policy</a>
+              <a href="/delete-account.html" className="hover:text-white transition">Delete Account</a>
+              <a href="/contact.html" className="hover:text-white transition">Contact Support</a>
               <a
                 href={`https://github.com/${GITHUB_REPO}`}
                 target="_blank"
@@ -749,10 +803,6 @@ export const StackDeck: React.FC<StackDeckProps> = ({ manifest, onOpenInstall })
               >
                 GitHub
               </a>
-              <span>•</span>
-              <span>Lifetime Free</span>
-              <span>•</span>
-              <span>Ads only after Mar 2027</span>
             </div>
           </footer>
         </article>

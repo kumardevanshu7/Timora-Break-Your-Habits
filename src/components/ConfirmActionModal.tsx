@@ -15,6 +15,8 @@ interface ConfirmActionModalProps {
   requirePassword?: boolean;
   busy?: boolean;
   errorMessage?: string | null;
+  forceActionLabel?: string | null;
+  onForceAction?: () => void;
   onCancel: () => void;
   onConfirm: (password?: string) => void;
 }
@@ -30,6 +32,8 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
   requirePassword = false,
   busy = false,
   errorMessage = null,
+  forceActionLabel = null,
+  onForceAction,
   onCancel,
   onConfirm,
 }) => {
@@ -119,9 +123,23 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
         )}
 
         {errorMessage && (
-          <p className="mt-3 text-[12px] font-semibold text-rose-600">
-            {errorMessage}
-          </p>
+          <div className="mt-3 rounded-2xl bg-rose-50 border border-rose-200 px-3 py-2.5 text-left">
+            <p className="text-[12px] font-semibold text-rose-700 leading-snug">
+              {errorMessage}
+            </p>
+            {forceActionLabel && onForceAction && !busy && (
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  onForceAction();
+                }}
+                className="mt-2 w-full h-9 rounded-full bg-rose-600 text-white text-[12px] font-bold active:scale-95 transition"
+              >
+                {forceActionLabel}
+              </button>
+            )}
+          </div>
         )}
 
         <div className="mt-5 flex items-center gap-2.5">

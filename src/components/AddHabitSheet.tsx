@@ -4,7 +4,7 @@ import { PASTEL_COLORS, getPastelColor } from '../config/colors';
 import { HABIT_ICONS, HABIT_PRESETS, getHabitIcon } from '../config/icons';
 import type { Habit, HabitIconId } from '../types';
 import { CloudBallMascot } from './CloudBallMascot';
-import { RulerTimePicker } from './RulerTimePicker';
+import { ModernTimePicker } from './ModernTimePicker';
 import { hapticTap } from '../utils/haptics';
 import { formatTotalHoursTimer, getCompletedDaysFromElapsed } from '../utils/timer';
 import { useSheetDragClose } from '../hooks/useSheetDragClose';
@@ -230,12 +230,12 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
           </div>
         </div>
 
-        {/* Start Time Ruler Picker (Pic 2 & Pic 3!) */}
+        {/* Minimal Smooth Vertical Wheel Time Picker */}
         <div className="px-5 mt-4">
           <label className="text-[12px] font-bold text-neutral-600 block mb-1.5">
             Timer start time
           </label>
-          <RulerTimePicker valueMs={startedAtMs} onChangeMs={setStartedAtMs} />
+          <ModernTimePicker valueMs={startedAtMs} onChangeMs={setStartedAtMs} />
         </div>
 
         {/* 36 Light Pastel Colors Picker */}

@@ -169,6 +169,7 @@ export function App() {
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [signOutForceReady, setSignOutForceReady] = useState(false);
 
   const hydratedForUidRef = useRef<string | null>(null);
   const pullInFlightUidRef = useRef<string | null>(null);
@@ -637,7 +638,7 @@ export function App() {
     }
   };
 
-  const handleConfirmAction = async () => {
+  const handleConfirmAction = async (forceSkipFlush = false) => {
     if (!pendingConfirm) return;
     setConfirmError(null);
 
@@ -677,52 +678,77 @@ export function App() {
       setConfirmBusy(true);
       suppressTimerSyncRef.current = true;
       const oldUid = auth.currentUser?.uid ?? authUser?.uid;
+      let flushFailed = false;
       try {
-        if (oldUid) {
+        if (oldUid && !forceSkipFlush) {
           const pending = readPendingQueue(oldUid);
           if (hasPendingChanges(pending)) {
-            if (pending.clearedAllAtMs > 0) {
-              await tombstoneAllHabitsInCloud(
-                oldUid,
-                Object.values(pending.deletes).map((d) => d.habit),
-                pending.clearedAllAtMs
-              );
+            try {
+              const flushPromise = (async () => {
+                if (pending.clearedAllAtMs > 0) {
+                  await tombstoneAllHabitsInCloud(
+                    oldUid,
+                    Object.values(pending.deletes).map((d) => d.habit),
+                    pending.clearedAllAtMs
+                  );
+                }
+                const upserts = Object.values(pending.upserts);
+                const tombstones = Object.values(pending.deletes).map((d) => d.habit);
+                if (upserts.length > 0 || tombstones.length > 0) {
+                  await pushHabitsDeltaToCloud(oldUid, upserts, tombstones);
+                }
+                if (pending.metaDirty) {
+                  const st = useTimoraStore.getState();
+                  await pushUserMetaToCloud(oldUid, {
+                    displayName: auth.currentUser?.displayName ?? st.userProfile?.name,
+                    reminderEnabled: st.reminderEnabled,
+                    reminderTime: st.reminderTime,
+                    userProfile: st.userProfile,
+                  });
+                }
+              })();
+              await Promise.race([
+                flushPromise,
+                new Promise<never>((_, reject) =>
+                  window.setTimeout(() => reject(new Error('Cloud backup timed out')), 3500)
+                ),
+              ]);
+              clearPendingQueue(oldUid);
+            } catch {
+              flushFailed = true;
             }
-            const upserts = Object.values(pending.upserts);
-            const tombstones = Object.values(pending.deletes).map((d) => d.habit);
-            if (upserts.length > 0 || tombstones.length > 0) {
-              await pushHabitsDeltaToCloud(oldUid, upserts, tombstones);
-            }
-            if (pending.metaDirty) {
-              const st = useTimoraStore.getState();
-              await pushUserMetaToCloud(oldUid, {
-                displayName: auth.currentUser?.displayName ?? st.userProfile?.name,
-                reminderEnabled: st.reminderEnabled,
-                reminderTime: st.reminderTime,
-                userProfile: st.userProfile,
-              });
-            }
-            clearPendingQueue(oldUid);
           }
         }
+
+        if (flushFailed && !forceSkipFlush) {
+          setSignOutForceReady(true);
+          setConfirmError(
+            'Could not reach cloud backup right now. Your unsynced items stay saved privately for this account if you sign out now.'
+          );
+          return;
+        }
+
         await signOutTimora();
-        if (oldUid) {
+        if (oldUid && !forceSkipFlush) {
           deleteAccountLocalCache(oldUid);
           clearPendingQueue(oldUid);
         }
         hydratedForUidRef.current = null;
+        pullInFlightUidRef.current = null;
         prevUidRef.current = null;
         setAuthUser(null);
         setSyncStatus('idle');
         setLastSyncedLabel(null);
         resetLocalAccountSession();
         void syncDailyReminderNotification(false, reminderTime);
+        setSignOutForceReady(false);
         setPendingConfirm(null);
       } catch (err: unknown) {
+        setSignOutForceReady(true);
         setConfirmError(
           err instanceof Error && err.message
-            ? `Could not sign out safely (unsynced data kept): ${mapAuthError(err)}`
-            : 'Unsynced changes could not be backed up. Connect to the internet and try again.'
+            ? `Could not sign out yet: ${mapAuthError(err)}`
+            : 'Something went wrong while signing out. Please try again.'
         );
       } finally {
         suppressTimerSyncRef.current = false;
@@ -1169,10 +1195,12 @@ export function App() {
               onSyncNow={() => void handleManualSync()}
               onRequestSignOut={() => {
                 setConfirmError(null);
+                setSignOutForceReady(false);
                 setPendingConfirm('signOut');
               }}
               onRequestDeleteAccount={() => {
                 setConfirmError(null);
+                setSignOutForceReady(false);
                 setPendingConfirm('deleteAccount');
               }}
               onCheckForUpdate={() => void otaController.openFromToolbar()}
@@ -1290,11 +1318,18 @@ export function App() {
             mascot={confirmModalCopy.mascot}
             busy={confirmBusy}
             errorMessage={confirmError}
+            forceActionLabel={
+              pendingConfirm === 'signOut' && signOutForceReady
+                ? 'Sign out anyway'
+                : null
+            }
+            onForceAction={() => void handleConfirmAction(true)}
             onCancel={() => {
               setPendingConfirm(null);
               setConfirmError(null);
+              setSignOutForceReady(false);
             }}
-            onConfirm={() => void handleConfirmAction()}
+            onConfirm={() => void handleConfirmAction(false)}
           />
         )}
 
