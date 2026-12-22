@@ -18,6 +18,7 @@ import {
   MILESTONE_LADDER,
   type VersionManifest,
 } from '../data/timoraData';
+import { InteractiveHangingMascot } from './InteractiveHangingMascot';
 
 interface StackDeckProps {
   manifest: VersionManifest;
@@ -700,18 +701,12 @@ export const StackDeck: React.FC<StackDeckProps> = ({ manifest, onOpenInstall })
           ref={(el) => {
             slideRefs.current[4] = el;
           }}
-          className="relative z-[5] origin-top rounded-[28px] sm:rounded-[36px] bg-[#090A0D] text-white border border-white/10 shadow-[0_-14px_48px_rgba(0,0,0,0.3),0_32px_90px_rgba(0,0,0,0.4)] px-6 sm:px-10 pt-20 pb-10 text-center overflow-hidden will-change-transform"
+          className="relative z-[5] origin-top rounded-[28px] sm:rounded-[36px] bg-[#090A0D] text-white border border-white/10 shadow-[0_-14px_48px_rgba(0,0,0,0.3),0_32px_90px_rgba(0,0,0,0.4)] px-6 sm:px-10 pt-36 sm:pt-40 pb-10 text-center overflow-hidden will-change-transform"
         >
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none">
-            <div className="w-[2px] h-7 bg-white/25" />
-            <img
-              src="/mascot/flame-hanging.png"
-              alt="Hanging Timora mascot"
-              className="w-20 h-20 -mt-3 object-contain anim-swing drop-shadow-[0_12px_24px_rgba(56,189,248,0.32)]"
-            />
-          </div>
+          {/* Real mouse & touch stretchable spring-pendulum hanging mascot! */}
+          <InteractiveHangingMascot />
 
-          <div className="relative z-10 mt-10 max-w-[600px] mx-auto">
+          <div className="relative z-10 mt-6 max-w-[600px] mx-auto">
             <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#FACC15]">
               Slide 05 / 05 · Start Day 0
             </p>
