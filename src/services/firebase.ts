@@ -53,8 +53,9 @@ const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 let googleAuthInitialized = false;
-async function ensureNativeGoogleAuth() {
-  if (googleAuthInitialized || !Capacitor.isNativePlatform()) return;
+async function ensureNativeGoogleAuth(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  if (googleAuthInitialized) return true;
   try {
     await GoogleAuth.initialize({
       clientId: TIMORA_GOOGLE_WEB_CLIENT_ID,
@@ -62,8 +63,9 @@ async function ensureNativeGoogleAuth() {
       grantOfflineAccess: true,
     });
     googleAuthInitialized = true;
+    return true;
   } catch {
-    // Plugin may already be initialized or unavailable in non-native environments
+    return false;
   }
 }
 
@@ -166,14 +168,20 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, fallbackMsg?: str
 }
 
 export async function signOutTimora(): Promise<void> {
+  // Always sign out of Firebase Auth first so app session ends reliably even if Google plugin fails
+  await withTimeout(signOut(auth), 4000, 'Sign out timed out. Please try again.');
   if (Capacitor.isNativePlatform()) {
     try {
-      await withTimeout(GoogleAuth.signOut(), 2500);
+      // CRITICAL: @codetrix-studio/capacitor-google-auth crashes natively (NullPointerException)
+      // if GoogleAuth.signOut() is called before GoogleAuth.initialize() creates googleSignInClient.
+      const ready = await withTimeout(ensureNativeGoogleAuth(), 2000);
+      if (ready) {
+        await withTimeout(GoogleAuth.signOut(), 2500);
+      }
     } catch {
       // Ignore if not signed in via GoogleAuth plugin or Play Services hangs
     }
   }
-  await withTimeout(signOut(auth), 4000, 'Sign out timed out. Please try again.');
 }
 
 /**
@@ -248,7 +256,10 @@ export async function deleteAccountTimora(options: {
 
   if (Capacitor.isNativePlatform()) {
     try {
-      await GoogleAuth.signOut();
+      const ready = await withTimeout(ensureNativeGoogleAuth(), 2000);
+      if (ready) {
+        await withTimeout(GoogleAuth.signOut(), 2500);
+      }
     } catch {
       // ignore
     }

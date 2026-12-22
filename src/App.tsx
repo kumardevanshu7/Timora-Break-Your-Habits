@@ -3,7 +3,7 @@ import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { format } from 'date-fns';
 import Lenis from 'lenis';
-import { ListFilter, Timer, X } from 'lucide-react';
+import { ListFilter, LogIn, Timer, X } from 'lucide-react';
 import { AddHabitSheet } from './components/AddHabitSheet';
 import { AuthScreen } from './components/AuthScreen';
 import { BottomNav } from './components/BottomNav';
@@ -1018,21 +1018,37 @@ export function App() {
             )}
 
             {activeTab === 'today' ? (
-              <button
-                type="button"
-                aria-label="Filter habits"
-                onClick={() => {
-                  hapticTap();
-                  setShowFilters((prev) => !prev);
-                }}
-                className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 transition active:scale-95 ${
-                  showFilters || filterMode !== 'all'
-                    ? 'bg-[#171717] border-[#171717] text-white'
-                    : 'bg-neutral-50 border-neutral-200/80 text-neutral-700'
-                }`}
-              >
-                <ListFilter className="w-[18px] h-[18px]" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {authReady && !authUser && (
+                  <button
+                    type="button"
+                    aria-label="Login with Google"
+                    onClick={() => {
+                      hapticTap();
+                      setShowAuthModal(true);
+                    }}
+                    className="h-10 px-3.5 rounded-full bg-[#171717] text-white text-[12.5px] font-bold inline-flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    Login
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="Filter habits"
+                  onClick={() => {
+                    hapticTap();
+                    setShowFilters((prev) => !prev);
+                  }}
+                  className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 transition active:scale-95 ${
+                    showFilters || filterMode !== 'all'
+                      ? 'bg-[#171717] border-[#171717] text-white'
+                      : 'bg-neutral-50 border-neutral-200/80 text-neutral-700'
+                  }`}
+                >
+                  <ListFilter className="w-[18px] h-[18px]" />
+                </button>
+              </div>
             ) : (
               <button
                 type="button"

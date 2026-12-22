@@ -1,11 +1,20 @@
 {
-  "versionCode": 13,
-  "versionName": "2.0.12",
+  "versionCode": 14,
+  "versionName": "2.0.13",
   "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "sha256": "de9dc3c285476b69c7c23398ab6c5f75f735edc94ecd826b953f67bfa4a2e8d7",
-  "notes": "Sign Out reliability fix, smooth minimal Wheel Time Pickers, dedicated Guide sheet, live Privacy Policy & legal pages on timora-ari.vercel.app, and Arigato Labs branding.",
-  "updatedAt": "2026-12-22T21:44:14Z",
+  "sha256": "984ac78ca580864aa858b0c31008922e186be643251ca0d2b57991dffa09414b",
+  "notes": "Fixed Android Sign Out crash (GoogleAuth NullPointerException) and added a Login button on the main page header when signed out.",
+  "updatedAt": "2026-12-22T22:02:35Z",
   "releases": [
+    {
+      "versionCode": 14,
+      "versionName": "2.0.13",
+      "updatedAt": "2026-12-22T22:02:35Z",
+      "points": [
+        "Fixed Android app crash ('keeps stopping') on Sign Out / Account Delete by initializing GoogleSignInClient safely before GoogleAuth.signOut() and signing out of Firebase Auth first",
+        "Added a clean Login button directly in the main page (Today) top header whenever signed out so you land right back in the app after logging out"
+      ]
+    },
     {
       "versionCode": 13,
       "versionName": "2.0.12",

@@ -435,7 +435,7 @@ test('archive pauses quit timer (no phantom days) and editing archived habit kee
   const unarchived = store.toggleArchiveHabit(h.id)!;
   assert.equal(unarchived.archived, false);
   assert.equal(unarchived.archivedAtMs, null);
-  const changed = store.syncElapsedTimers(now);
+  const changed = store.syncElapsedTimers(Date.now());
   assert.equal(changed.length, 0);
   const after = useTimoraStore.getState().habits.find((x) => x.id === h.id)!;
   assert.equal(after.days, 5);
