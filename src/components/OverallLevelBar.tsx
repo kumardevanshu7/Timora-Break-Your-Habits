@@ -10,6 +10,7 @@ interface OverallLevelBarProps {
   gender: CharacterGender;
   completedToday: number;
   totalHabits: number;
+  dateLabel?: string;
   onOpen: () => void;
 }
 
@@ -18,6 +19,7 @@ export const OverallLevelBar: React.FC<OverallLevelBarProps> = ({
   gender,
   completedToday,
   totalHabits,
+  dateLabel = 'Today',
   onOpen,
 }) => {
   const pct = Math.round(status.progressRatio * 100);
@@ -44,8 +46,8 @@ export const OverallLevelBar: React.FC<OverallLevelBarProps> = ({
             style={{ width: `${dailyPct}%` }}
           />
         </div>
-        <span className="text-[10.5px] font-bold text-neutral-400 tabular-nums shrink-0">
-          Today {completedToday}/{totalHabits}
+        <span className="text-[10.5px] font-bold text-neutral-500 tabular-nums shrink-0">
+          {dateLabel} {completedToday}/{totalHabits}
         </span>
       </div>
 

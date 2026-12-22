@@ -1,11 +1,26 @@
 {
-  "versionCode": 6,
-  "versionName": "2.0.5",
+  "versionCode": 7,
+  "versionName": "2.0.6",
   "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "sha256": "467de8f2595c245d64a20549a82e395aa3e5366ff3f4c6803034cbb3c14c5099",
-  "notes": "Real scroll-driven onboarding line across all 4 slides, Google-only sign-in with 2x/day reminder nudge, zero sample data, strict per-account isolation, swipeable date header, swipe-to-edit/delete habit rows, clean Girl Stage 7 crest, and top spacing polish.",
-  "updatedAt": "2026-12-22T16:45:00Z",
+  "sha256": "394d9f45f58441c919469487b4708620fc5e4835be4d5a4302955f7e6689a77f",
+  "notes": "Girl Stage 7 artwork (10/10 complete!), extended 0 to 365-day milestone ladder, NoFap/retention Iron Will popup + animated Day 9 Fireball nav tab & Fire Streak screen, hanging mascot restored on Slide 3, clearer Go Today header pill, Lenis smooth scrolling, and OTA cancel-reset fix.",
+  "updatedAt": "2026-12-22T17:36:00Z",
   "releases": [
+    {
+      "versionCode": 7,
+      "versionName": "2.0.6",
+      "updatedAt": "2026-12-22T17:36:00Z",
+      "points": [
+        "Added real transparent Girl Stage 7 Golden Knight artwork (Boy 10/10 & Girl 10/10 complete!)",
+        "Extended cumulative habit milestone ladder all the way from 150d to 365d (170, 190, 210, 217, 240, 270, 300, 330, 365d)",
+        "Added 25+ keyword NoFap / Save Dhatu / retention detector with Iron Will Mode motivational popup",
+        "Unlocked animated Fireball tab in bottom nav at Day 9+ with a dedicated glowing Fire Streak screen & 7-day rolling pill strip",
+        "Restored the swinging hanging mascot above Welcome on Onboarding Slide 3",
+        "Updated past-date navigation pill to 'Go Today' and counter to selected date (no repeated 'Today' label)",
+        "Added snappy Lenis smooth scrolling (smooth wheel, full-speed native Android touch)",
+        "Fixed OTA update edge case where cancelling a download blocked subsequent update checks"
+      ]
+    },
     {
       "versionCode": 6,
       "versionName": "2.0.5",

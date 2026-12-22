@@ -84,7 +84,7 @@ export interface LevelInfo {
   tagline: string;
 }
 
-export type ActiveTab = 'today' | 'calendar' | 'settings';
+export type ActiveTab = 'today' | 'streak' | 'calendar' | 'settings';
 
 export type FilterMode = 'all' | 'pending' | 'done' | 'saiyan' | 'archived';
 

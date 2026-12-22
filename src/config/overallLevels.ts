@@ -25,6 +25,15 @@ export const MILESTONE_XP_BONUS: Record<number, number> = {
   90: 300,
   120: 360,
   150: 450,
+  170: 500,
+  190: 550,
+  210: 600,
+  217: 640,
+  240: 700,
+  270: 780,
+  300: 880,
+  330: 960,
+  365: 1200,
 };
 
 /**
@@ -63,7 +72,7 @@ export interface OverallLevelStatus {
 /**
  * Computes Overall Level 1 -> 100 strictly from live habit progress:
  *  - +12 XP for every clean day logged on active habits
- *  - Milestone bonuses (+30 to +450 XP) every time a habit hits 7,9,11,17,21,37,43,50,70,90,120,150d
+ *  - Milestone bonuses (+30 to +1200 XP) every time a habit hits 7→365d milestones
  *  - +25 XP × 5th-highest habit streak (rewards staying balanced across 5 habits!)
  */
 export function computeOverallLevel(

@@ -226,7 +226,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         formMeta ? formMeta.barClass : ''
                       }`}
                       style={{
-                        width: `${h.days >= 150 ? 100 : h.days === 0 ? 0 : Math.max(8, Math.round(lvl.barRatio * 100))}%`,
+                        width: `${h.days >= 365 ? 100 : h.days === 0 ? 0 : Math.max(8, Math.round(lvl.barRatio * 100))}%`,
                         backgroundColor: formMeta ? undefined : col.fill,
                       }}
                     />

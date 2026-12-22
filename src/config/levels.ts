@@ -12,19 +12,28 @@ export interface LevelStage {
 }
 
 /**
- * Extended cumulative habit progression ladder (same bar expands every tier!):
- * Starter: 0 -> 7d
- * Lv 1:    7 -> 9d   (+2)
- * Lv 2:    9 -> 11d  (+2)
- * Lv 3:   11 -> 17d  (+6)
- * Lv 4:   17 -> 21d  (+4)
- * Lv 5:   21 -> 37d  (+16)
- * Lv 6:   37 -> 43d  (+6)
- * Lv 7:   43 -> 50d  (+7)   -> Super Saiyan 1 (SSJ 1)
- * Lv 8:   50 -> 70d  (+20)  -> Super Saiyan 2 (SSJ 2 — lightning sparks!)
- * Lv 9:   70 -> 90d  (+20)  -> Super Saiyan 3 (SSJ 3 — long golden mane!)
- * Lv 10:  90 -> 120d (+30)  -> Super Saiyan Blue (God Cyan!)
- * Lv 11: 120 -> 150d (+30)  -> Super Saiyan Rosé (Legend Magenta!)
+ * Extended cumulative habit progression ladder (0 -> 365 days full year!):
+ * Starter:  0 ->   7d
+ * Lv 1:     7 ->   9d  (+2)
+ * Lv 2:     9 ->  11d  (+2)
+ * Lv 3:    11 ->  17d  (+6)
+ * Lv 4:    17 ->  21d  (+4)
+ * Lv 5:    21 ->  37d  (+16)
+ * Lv 6:    37 ->  43d  (+6)
+ * Lv 7:    43 ->  50d  (+7)   -> Super Saiyan 1 (SSJ 1)
+ * Lv 8:    50 ->  70d  (+20)  -> Super Saiyan 2 (SSJ 2 — lightning sparks!)
+ * Lv 9:    70 ->  90d  (+20)  -> Super Saiyan 3 (SSJ 3 — long golden mane!)
+ * Lv 10:   90 -> 120d  (+30)  -> Super Saiyan Blue (God Cyan!)
+ * Lv 11:  120 -> 150d  (+30)  -> Super Saiyan Rosé (Legend Magenta!)
+ * Lv 12:  150 -> 170d  (+20)  -> Rosé Ascended
+ * Lv 13:  170 -> 190d  (+20)  -> Iron Discipline
+ * Lv 14:  190 -> 210d  (+20)  -> Unbroken Will
+ * Lv 15:  210 -> 217d  (+7)   -> 31-Week Milestone
+ * Lv 16:  217 -> 240d  (+23)  -> 8-Month Titan
+ * Lv 17:  240 -> 270d  (+30)  -> 9-Month Sovereign
+ * Lv 18:  270 -> 300d  (+30)  -> 300-Day Spartan
+ * Lv 19:  300 -> 330d  (+30)  -> 11-Month Immortal
+ * Lv 20:  330 -> 365d  (+35)  -> Full Year Legend (365d!)
  */
 export const LEVEL_STAGES: LevelStage[] = [
   {
@@ -140,10 +149,100 @@ export const LEVEL_STAGES: LevelStage[] = [
     tagline: 'Day 150 crowns you an unstoppable Rosé legend!',
     saiyanForm: 'rose',
   },
+  {
+    index: 12,
+    label: 'Rosé Ascended',
+    shortLabel: '170d',
+    prevTargetDays: 150,
+    targetDays: 170,
+    addedDays: 20,
+    tagline: '170 days strong — past the 5-month mark with total calm.',
+    saiyanForm: 'rose',
+  },
+  {
+    index: 13,
+    label: 'Iron Discipline',
+    shortLabel: '190d',
+    prevTargetDays: 170,
+    targetDays: 190,
+    addedDays: 20,
+    tagline: '190 days clean — discipline now feels like second nature.',
+    saiyanForm: 'rose',
+  },
+  {
+    index: 14,
+    label: 'Unbroken Will',
+    shortLabel: '210d',
+    prevTargetDays: 190,
+    targetDays: 210,
+    addedDays: 20,
+    tagline: '210 days (7 months!) of unshakable self-control.',
+    saiyanForm: 'rose',
+  },
+  {
+    index: 15,
+    label: '31-Week Milestone',
+    shortLabel: '217d',
+    prevTargetDays: 210,
+    targetDays: 217,
+    addedDays: 7,
+    tagline: '217 days — 31 full weeks of choosing your future self.',
+    saiyanForm: 'rose',
+  },
+  {
+    index: 16,
+    label: '8-Month Titan',
+    shortLabel: '240d',
+    prevTargetDays: 217,
+    targetDays: 240,
+    addedDays: 23,
+    tagline: '240 days — your old habit no longer defines you.',
+    saiyanForm: 'rose',
+  },
+  {
+    index: 17,
+    label: '9-Month Sovereign',
+    shortLabel: '270d',
+    prevTargetDays: 240,
+    targetDays: 270,
+    addedDays: 30,
+    tagline: '270 days clean — three full seasons of pure consistency.',
+    saiyanForm: 'rose',
+  },
+  {
+    index: 18,
+    label: '300-Day Spartan',
+    shortLabel: '300d',
+    prevTargetDays: 270,
+    targetDays: 300,
+    addedDays: 30,
+    tagline: '300 days — elite focus few people ever reach.',
+    saiyanForm: 'rose',
+  },
+  {
+    index: 19,
+    label: '11-Month Immortal',
+    shortLabel: '330d',
+    prevTargetDays: 300,
+    targetDays: 330,
+    addedDays: 30,
+    tagline: '330 days — one final month before the full-year crown!',
+    saiyanForm: 'rose',
+  },
+  {
+    index: 20,
+    label: 'Year Legend',
+    shortLabel: '365d',
+    prevTargetDays: 330,
+    targetDays: 365,
+    addedDays: 35,
+    tagline: '365 clean days — a full year of legendary transformation!',
+    saiyanForm: 'rose',
+  },
 ];
 
 export const SUPER_SAIYAN_DAY = 50;
-export const MAX_FORM_DAY = 150;
+export const MAX_FORM_DAY = 365;
 
 export const HABIT_MILESTONES = LEVEL_STAGES.map((s) => s.targetDays);
 
@@ -155,8 +254,8 @@ export function getLevelInfo(days: number): LevelInfo {
     const last = LEVEL_STAGES[LEVEL_STAGES.length - 1];
     return {
       index: last.index,
-      label: 'Rosé Legend',
-      shortLabel: 'Rosé ⚡',
+      label: 'Year Legend',
+      shortLabel: '365d ⚡',
       targetDays: MAX_FORM_DAY,
       prevTargetDays: last.prevTargetDays,
       addedDays: last.addedDays,
@@ -165,7 +264,7 @@ export function getLevelInfo(days: number): LevelInfo {
       segmentRatio: 1,
       daysLeft: 0,
       nextTargetDays: null,
-      tagline: `Maximum form achieved — ${safeDays} days of pure mastery.`,
+      tagline: `Full-year crown achieved — ${safeDays} days of pure mastery.`,
     };
   }
 

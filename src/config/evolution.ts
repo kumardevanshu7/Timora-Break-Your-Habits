@@ -30,7 +30,7 @@ export interface EvolutionStage {
  * Live Boy & Girl Evolution PNGs enabled!
  * Optimized 640px true-alpha transparent artwork lives in:
  *   public/evolution/boy/boy-01.png ... boy-10.png   (10/10 ready)
- *   public/evolution/girl/girl-01.png ... girl-10.png (9/10 ready; girl-07 pending)
+ *   public/evolution/girl/girl-01.png ... girl-10.png (10/10 ready)
  */
 export const USE_EVOLUTION_IMAGES = true;
 
@@ -172,7 +172,7 @@ export const EVOLUTION_STAGES: EvolutionStage[] = [
     boyFile: './evolution/boy/boy-07.png',
     girlFile: './evolution/girl/girl-07.png',
     hasBoyImage: true,
-    hasGirlImage: false,
+    hasGirlImage: true,
     aura: 'ssj2',
     fallbackVariant: 'ssj2',
     accentColor: '#EAB308',

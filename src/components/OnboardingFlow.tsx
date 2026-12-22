@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Lenis from 'lenis';
 import { ArrowDown, ArrowRight, Check, Sparkles, User } from 'lucide-react';
 import { getEvolutionStageByNumber, type CharacterGender } from '../config/evolution';
 import { MIN_USER_AGE } from '../config/legal';
@@ -36,6 +37,15 @@ const MILESTONE_CHIPS = [
   { day: '90d', form: 'orange' },
   { day: '120d', form: 'blue' },
   { day: '150d', form: 'rose' },
+  { day: '170d', form: 'rose' },
+  { day: '190d', form: 'rose' },
+  { day: '210d', form: 'rose' },
+  { day: '217d', form: 'rose' },
+  { day: '240d', form: 'rose' },
+  { day: '270d', form: 'rose' },
+  { day: '300d', form: 'rose' },
+  { day: '330d', form: 'rose' },
+  { day: '365d', form: 'legend' },
 ];
 
 /**
@@ -197,15 +207,48 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     return () => window.clearInterval(id);
   }, [activeAct, phase]);
 
+  // Real scroll-driven Lenis smooth scroll wrapper (fast, snappy, never sluggish on touch!)
+  const lenisRef = useRef<Lenis | null>(null);
+  useEffect(() => {
+    if (phase !== 'story') return;
+    const wrapper = scrollRef.current;
+    const content = trackRef.current;
+    if (!wrapper || !content) return;
+
+    const lenis = new Lenis({
+      wrapper,
+      content,
+      lerp: 0.16,
+      smoothWheel: true,
+      syncTouch: false,
+      wheelMultiplier: 1.0,
+    });
+    lenisRef.current = lenis;
+
+    let rafId = 0;
+    const loop = (time: number) => {
+      lenis.raf(time);
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, [phase]);
+
   const scrollToAct = (targetAct: number) => {
     const scroller = scrollRef.current;
     if (!scroller) return;
     hapticTap();
-    const slideHeight = scroller.clientHeight;
-    scroller.scrollTo({
-      top: Math.max(0, Math.min(3, targetAct)) * slideHeight,
-      behavior: 'smooth',
-    });
+    const targetY = Math.max(0, Math.min(3, targetAct)) * scroller.clientHeight;
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(targetY, { duration: 0.72 });
+    } else {
+      scroller.scrollTo({ top: targetY, behavior: 'smooth' });
+    }
   };
 
   const handleProfileSubmit = (e: React.FormEvent) => {
@@ -573,60 +616,70 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             </p>
           </section>
 
-          {/* SLIDE 3: Clean, Balanced, Executive-Grade Welcome Hero */}
+          {/* SLIDE 3: Clean, Balanced, Executive-Grade Welcome Hero with Hanging Mascot! */}
           <section
-            className="relative w-full min-h-[100dvh] flex flex-col items-center justify-center gap-5 px-6 z-10"
+            className="relative w-full min-h-[100dvh] flex flex-col items-center justify-center gap-4 px-6 z-10"
             style={{
-              paddingTop: 'calc(max(var(--sat), 16px) + 74px)',
-              paddingBottom: 'calc(var(--sab) + 32px)',
+              paddingTop: 'calc(max(var(--sat), 16px) + 86px)',
+              paddingBottom: 'calc(var(--sab) + 28px)',
             }}
           >
             <div className="absolute top-24 right-4 w-44 h-44 rounded-full bg-sky-100/75 blur-3xl pointer-events-none" />
             <div className="absolute bottom-24 left-4 w-48 h-48 rounded-full bg-emerald-100/60 blur-3xl pointer-events-none" />
 
+            {/* Hanging Mascot swinging gently from the end of the blue ribbon dot! (Pic 4 fix) */}
+            <div className="relative -mt-12 -mb-2 z-20 flex flex-col items-center pointer-events-none">
+              <div className="w-[2.5px] h-5 bg-gradient-to-b from-[#5EB5FF] to-[#38BDF8] rounded-full -mt-2" />
+              <div className="animate-hang-swing -mt-2">
+                <CloudBallMascot variant="hanging" size={82} />
+              </div>
+            </div>
+
             <div className="text-center z-10 w-full max-w-[360px]">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 border border-neutral-200/80 shadow-sm text-[11px] font-bold uppercase tracking-wider text-sky-700 mb-3">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 border border-neutral-200/80 shadow-sm text-[11px] font-bold uppercase tracking-wider text-sky-700 mb-2">
                 <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
                 Welcome, {displayName}
               </div>
-              <h1 className="font-serif text-[52px] leading-[1.02] tracking-[-0.03em] text-[#171717]">
+              <h1 className="font-serif text-[48px] leading-[1.02] tracking-[-0.03em] text-[#171717]">
                 Timora
               </h1>
-              <p className="text-[14px] font-semibold tracking-wide text-neutral-600 mt-1.5">
+              <p className="text-[13.5px] font-semibold tracking-wide text-neutral-600 mt-1">
                 Break Your Habits • Level 1 → 100
               </p>
             </div>
 
             {/* Clean Mascot Showcase */}
             <div className="flex items-end justify-center gap-2 z-10 w-full max-w-[330px]">
-              <CloudBallMascot variant="cheer" size={86} />
-              <CloudBallMascot variant="sleepy" size={108} />
-              <CloudBallMascot variant="happy" size={88} />
+              <CloudBallMascot variant="cheer" size={78} />
+              <CloudBallMascot variant="sleepy" size={96} />
+              <CloudBallMascot variant="happy" size={80} />
             </div>
 
-            {/* Sleek Progression Card */}
-            <div className="w-full max-w-[350px] bg-white/95 backdrop-blur border border-neutral-200/80 rounded-[24px] p-3.5 shadow-card z-10">
-              <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-neutral-500 text-center mb-2.5">
-                Your Cumulative Progression Ladder
+            {/* Sleek Progression Card (Full 7d -> 365d Year Ladder!) */}
+            <div className="w-full max-w-[356px] bg-white/95 backdrop-blur border border-neutral-200/80 rounded-[24px] p-3.5 shadow-card z-10">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-500 text-center mb-2">
+                Cumulative Ladder • 7d → 365d Full Year
               </p>
-              <div className="flex flex-wrap justify-center gap-1.5">
+              <div className="flex flex-wrap justify-center gap-1">
                 {MILESTONE_CHIPS.map((chip, idx) => {
                   const isActive = idx === activeChipIdx;
                   const tone =
-                    chip.form === 'rose'
-                      ? 'bg-pink-100 text-pink-800 border-pink-300'
-                      : chip.form === 'blue'
-                        ? 'bg-cyan-100 text-cyan-900 border-cyan-300'
-                        : chip.form === 'orange'
-                          ? 'bg-orange-100 text-orange-900 border-orange-300'
-                          : chip.form === 'gold'
-                            ? 'bg-amber-100 text-amber-900 border-amber-300'
-                            : 'bg-[#F4F9FF] text-[#0F2540] border-sky-200/70';
+                    chip.form === 'legend'
+                      ? 'bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 text-[#171717] border-amber-400'
+                      : chip.form === 'rose'
+                        ? 'bg-pink-100 text-pink-800 border-pink-300'
+                        : chip.form === 'blue'
+                          ? 'bg-cyan-100 text-cyan-900 border-cyan-300'
+                          : chip.form === 'orange'
+                            ? 'bg-orange-100 text-orange-900 border-orange-300'
+                            : chip.form === 'gold'
+                              ? 'bg-amber-100 text-amber-900 border-amber-300'
+                              : 'bg-[#F4F9FF] text-[#0F2540] border-sky-200/70';
 
                   return (
                     <span
                       key={chip.day}
-                      className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border transition-all duration-300 tabular-nums ${tone} ${
+                      className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-bold border transition-all duration-300 tabular-nums ${tone} ${
                         isActive ? 'scale-110 ring-2 ring-[#171717]/20 shadow-sm' : 'opacity-90'
                       }`}
                     >

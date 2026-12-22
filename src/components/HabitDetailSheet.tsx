@@ -167,8 +167,8 @@ export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
                   </span>
                 </p>
                 <p className="text-[12.5px] font-medium text-neutral-600 mt-1">
-                  {habit.days >= 150
-                    ? 'Maximum Rosé Legend form reached ⚡ Keep going!'
+                  {habit.days >= 365
+                    ? 'Full-Year 365d Legend reached ⚡ Unstoppable!'
                     : level.index === 0
                       ? `${level.daysLeft} day(s) until Level 1 (9 days total)`
                       : formMeta
@@ -191,7 +191,7 @@ export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
                   formMeta ? formMeta.barClass : ''
                 }`}
                 style={{
-                  width: `${habit.days >= 150 ? 100 : habit.days === 0 ? 0 : Math.max(8, Math.round(level.barRatio * 100))}%`,
+                  width: `${habit.days >= 365 ? 100 : habit.days === 0 ? 0 : Math.max(8, Math.round(level.barRatio * 100))}%`,
                   backgroundColor: formMeta ? undefined : color.fill,
                 }}
               />
@@ -251,7 +251,7 @@ export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
           </div>
         </div>
 
-        {/* Cumulative Milestone Ladder: 7 -> 9 -> 11 -> 17 -> 21 -> 37 -> 43 -> 50 */}
+        {/* Cumulative Milestone Ladder: 7 -> 9 -> ... -> 150 -> 217 -> 365d */}
         <div className="px-5 mt-5">
           <div className="flex items-center justify-between mb-2.5">
             <h4 className="text-[12.5px] font-extrabold uppercase tracking-wider text-neutral-500">

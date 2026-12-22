@@ -5,6 +5,11 @@ import {
   sanitizeHabitFromCloud,
 } from '../src/services/cloudSanitize.ts';
 import { useTimoraStore } from '../src/store/useTimoraStore.ts';
+import { HABIT_MILESTONES, MAX_FORM_DAY, getLevelInfo } from '../src/config/levels.ts';
+import {
+  hasUnlockedFireStreakTab,
+  isNoFapHabitText,
+} from '../src/utils/nofapDetector.ts';
 import { shouldShowLoginNudgePure, type LoginNudgeState } from '../src/utils/loginNudge.ts';
 import type { Habit } from '../src/types.ts';
 
@@ -167,5 +172,65 @@ test('completeOnboarding records versionCode and resetLocalAccountSession wipes 
   const state = useTimoraStore.getState();
   assert.equal(state.hasSeenOnboarding, true);
   assert.equal(state.showOnboardingOverlay, false);
-  assert.equal(state.lastSeenAppVersionCode, 6);
+  assert.equal(state.lastSeenAppVersionCode, 7);
+});
+
+test('milestone ladder extends smoothly from 7d through 150, 170, 190, 210, 217 up to 365d', () => {
+  assert.equal(MAX_FORM_DAY, 365);
+  for (const m of [7, 9, 11, 17, 21, 37, 43, 50, 70, 90, 120, 150, 170, 190, 210, 217, 240, 270, 300, 330, 365]) {
+    assert.ok(HABIT_MILESTONES.includes(m), `missing milestone ${m}`);
+  }
+  assert.equal(getLevelInfo(150).targetDays, 170);
+  assert.equal(getLevelInfo(210).targetDays, 217);
+  assert.equal(getLevelInfo(365).label, 'Year Legend');
+  assert.equal(getLevelInfo(365).barRatio, 1);
+});
+
+test('nofapDetector matches 20+ English & Hinglish variations and unlocks Fire Streak at Day 9', () => {
+  const positives = [
+    'NoFap',
+    'No fap challenge',
+    'Quit fapping',
+    'Stop masturbation',
+    'No masturbate',
+    'Quit porn',
+    'No pornography',
+    'No p0rn',
+    'Block XXX sites',
+    'No NSFW',
+    'No hentai',
+    'Save dhatu',
+    'Save daatu',
+    'Semen retention',
+    'Brahmacharya',
+    'No nut November',
+    'No self-pleasure',
+    'Quit hand practice',
+    'Stop jerking off',
+    'No gooning',
+    'Control lust',
+    'No adult sites',
+    'Celibacy',
+  ];
+  for (const phrase of positives) {
+    assert.equal(isNoFapHabitText(phrase), true, `Expected positive match for "${phrase}"`);
+  }
+  assert.equal(isNoFapHabitText('No Added Sugar'), false);
+  assert.equal(isNoFapHabitText('No Doomscrolling'), false);
+  assert.equal(isNoFapHabitText('No Smoking'), false);
+
+  const day8: Habit = {
+    id: 'nf1',
+    title: 'NoFap',
+    note: '',
+    icon: 'flame',
+    colorId: 'sky-breeze',
+    days: 8,
+    bestDays: 8,
+    slips: 0,
+    createdAt: '2026-12-10',
+    checkedDates: [],
+  };
+  assert.equal(hasUnlockedFireStreakTab([day8]), false);
+  assert.equal(hasUnlockedFireStreakTab([{ ...day8, days: 9 }]), true);
 });

@@ -418,6 +418,37 @@ body,
 
 .animate-sleepy-breathe { animation: sleepyBreathe 3.2s ease-in-out infinite; }
 .animate-zen-levitate { animation: zenLevitate 3.8s ease-in-out infinite; }
+
+@keyframes fireFlicker {
+  0%, 100% { transform: scale(1, 1) rotate(-1.5deg); }
+  25% { transform: scale(1.06, 0.96) rotate(1.5deg); }
+  50% { transform: scale(0.97, 1.07) rotate(-1deg); }
+  75% { transform: scale(1.04, 1.02) rotate(1deg); }
+}
+
+@keyframes fireGlow {
+  0%, 100% { transform: scale(0.94); opacity: 0.55; }
+  50% { transform: scale(1.14); opacity: 0.95; }
+}
+
+@keyframes hangSwing {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+
+.animate-fire-flicker {
+  transform-origin: center bottom;
+  animation: fireFlicker 1.35s ease-in-out infinite;
+}
+
+.animate-fire-glow {
+  animation: fireGlow 1.9s ease-in-out infinite;
+}
+
+.animate-hang-swing {
+  transform-origin: top center;
+  animation: hangSwing 3.4s ease-in-out infinite;
+}
 .animate-cheer-hop { animation: cheerHop 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
 .animate-bell-jingle { transform-origin: top center; animation: bellJingle 2.8s ease-in-out infinite; }
 .animate-bucket-shake { animation: bucketShake 2.6s ease-in-out infinite; }

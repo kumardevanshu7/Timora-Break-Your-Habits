@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { addDays, format } from 'date-fns';
-import { ChevronLeft, ChevronRight, ListFilter, X } from 'lucide-react';
+import Lenis from 'lenis';
+import { ChevronLeft, ChevronRight, ListFilter, RotateCcw, X } from 'lucide-react';
 import { AddHabitSheet } from './components/AddHabitSheet';
 import { AuthScreen } from './components/AuthScreen';
 import { BottomNav } from './components/BottomNav';
@@ -14,12 +15,14 @@ import { HabitBarCard } from './components/HabitBarCard';
 import { HabitDetailSheet } from './components/HabitDetailSheet';
 import { LevelCelebrationModal } from './components/LevelCelebrationModal';
 import { LoginNudgeModal } from './components/LoginNudgeModal';
+import { NoFapStartModal } from './components/NoFapStartModal';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { OtaFloatingPopup } from './components/OtaFloatingPopup';
 import { OtaUpdateDialog } from './components/OtaUpdateDialog';
 import { OverallLevelBar } from './components/OverallLevelBar';
 import { OverallLevelSheet } from './components/OverallLevelSheet';
 import { SettingsView } from './components/SettingsView';
+import { StreakView } from './components/StreakView';
 import { IS_PLAY_BUILD } from './config/legal';
 import { computeOverallLevel } from './config/overallLevels';
 import { useCurrentDateKey } from './hooks/useCurrentDateKey';
@@ -49,7 +52,7 @@ import {
   useTimoraStore,
   type UserProfile,
 } from './store/useTimoraStore';
-import type { FilterMode, Habit } from './types';
+import type { ActiveTab, FilterMode, Habit } from './types';
 import { hapticSuccess, hapticTap } from './utils/haptics';
 import {
   getNextLoginNudgeDelayMs,
@@ -57,6 +60,10 @@ import {
   resetLoginNudge,
   shouldShowLoginNudgeNow,
 } from './utils/loginNudge';
+import {
+  getUnlockedFireStreakHabits,
+  isNoFapHabitText,
+} from './utils/nofapDetector';
 
 const FILTER_OPTIONS: Array<{ id: FilterMode; label: string }> = [
   { id: 'all', label: 'All' },
@@ -105,7 +112,7 @@ export function App() {
     clearAllHabits,
   } = useTimoraStore();
 
-  const { currentDate } = useCurrentDateKey();
+  const { currentDate, todayISO } = useCurrentDateKey();
   // Day offset relative to today (0 = today, -1 = yesterday, never positive/future)
   const [selectedDayOffset, setSelectedDayOffset] = useState(0);
   const selectedDate = useMemo(
@@ -131,6 +138,7 @@ export function App() {
   const [authUser, setAuthUser] = useState<FirebaseUser | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showLoginNudge, setShowLoginNudge] = useState(false);
+  const [nofapPromptTitle, setNofapPromptTitle] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
   const [lastSyncedLabel, setLastSyncedLabel] = useState<string | null>(null);
   const [reminderNotice, setReminderNotice] = useState<string | null>(null);
@@ -160,6 +168,29 @@ export function App() {
       reminderTime,
     });
   }, [authUser, habits, userProfile, reminderEnabled, reminderTime]);
+
+  // Snappy Lenis smooth scroll (crisp on wheel/desktop without slowing down Android touch!)
+  useEffect(() => {
+    if (showOnboardingOverlay) return;
+    const lenis = new Lenis({
+      lerp: 0.18,
+      smoothWheel: true,
+      syncTouch: false,
+      wheelMultiplier: 1.0,
+      prevent: (node) =>
+        Boolean(node.closest('[role="dialog"], .overflow-y-auto, [data-lenis-prevent]')),
+    });
+    let rafId = 0;
+    const raf = (time: number) => {
+      lenis.raf(time);
+      rafId = requestAnimationFrame(raf);
+    };
+    rafId = requestAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(rafId);
+      lenis.destroy();
+    };
+  }, [showOnboardingOverlay]);
 
   // OTA lifecycle (sideload builds only — disabled in Play Store flavor!)
   useEffect(() => {
@@ -358,13 +389,14 @@ export function App() {
     deleteOpen: false,
     confirmOpen: false,
     nudgeOpen: false,
+    nofapOpen: false,
     celebrationOpen: false,
     authModalOpen: false,
     addOpen: false,
     overallOpen: false,
     detailOpen: false,
     replayOpen: false,
-    activeTab: 'today' as 'today' | 'calendar' | 'settings',
+    activeTab: 'today' as ActiveTab,
   });
   backStateRef.current = {
     otaDialogOpen: !IS_PLAY_BUILD && ota.uiState.kind !== 'hidden',
@@ -372,6 +404,7 @@ export function App() {
     deleteOpen: Boolean(deleteCandidate),
     confirmOpen: Boolean(pendingConfirm) && !confirmBusy,
     nudgeOpen: showLoginNudge,
+    nofapOpen: Boolean(nofapPromptTitle),
     celebrationOpen: Boolean(celebration),
     authModalOpen: showAuthModal,
     addOpen: showAddSheet,
@@ -396,6 +429,8 @@ export function App() {
         setDeleteCandidate(null);
       } else if (s.nudgeOpen) {
         setShowLoginNudge(false);
+      } else if (s.nofapOpen) {
+        setNofapPromptTitle(null);
       } else if (s.celebrationOpen) {
         clearCelebration();
       } else if (s.authModalOpen) {
@@ -474,6 +509,9 @@ export function App() {
     const fresh = useTimoraStore.getState();
     syncMetaIfSignedIn(fresh.userProfile);
     if (fresh.habits[0]) syncSingleHabit(fresh.habits[0]);
+    if (profile.biggestHabit && isNoFapHabitText(profile.biggestHabit)) {
+      setNofapPromptTitle(fresh.habits[0]?.title ?? profile.biggestHabit);
+    }
   };
 
   const handleConfirmAction = async () => {
@@ -551,6 +589,19 @@ export function App() {
 
   const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
   const archivedHabits = useMemo(() => habits.filter((h) => h.archived), [habits]);
+  const unlockedFireHabits = useMemo(
+    () => getUnlockedFireStreakHabits(activeHabits),
+    [activeHabits]
+  );
+  const showFireTab = unlockedFireHabits.length > 0;
+  const topFireStreakDays = unlockedFireHabits[0]?.days ?? 0;
+
+  // If user deletes/resets the only 9+ day NoFap habit while on streak tab, return to Today cleanly
+  useEffect(() => {
+    if (activeTab === 'streak' && !showFireTab) {
+      setActiveTab('today');
+    }
+  }, [activeTab, showFireTab, setActiveTab]);
 
   const selectedHabit = useMemo(
     () => habits.find((h) => h.id === selectedHabitId) ?? null,
@@ -634,6 +685,9 @@ export function App() {
       setFilterMode('all');
       setActiveTab('today');
       syncSingleHabit(created);
+      if (isNoFapHabitText(`${data.title} ${data.note}`)) {
+        setNofapPromptTitle(created?.title ?? data.title);
+      }
     }
     setEditingHabit(null);
   };
@@ -748,9 +802,10 @@ export function App() {
                         hapticTap();
                         setSelectedDayOffset(0);
                       }}
-                      className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10.5px] font-extrabold shrink-0"
+                      className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10.5px] font-extrabold shrink-0 inline-flex items-center gap-1"
                     >
-                      Today
+                      <RotateCcw className="w-2.5 h-2.5" />
+                      Go Today
                     </button>
                   )}
                 </div>
@@ -769,7 +824,11 @@ export function App() {
               </div>
             ) : (
               <h1 className="text-[27px] font-bold tracking-[-0.025em] text-[#171717] leading-tight">
-                {activeTab === 'calendar' ? 'Calendar' : 'Settings'}
+                {activeTab === 'calendar'
+                  ? 'Calendar'
+                  : activeTab === 'streak'
+                    ? 'Fire Streak'
+                    : 'Settings'}
               </h1>
             )}
 
@@ -809,6 +868,7 @@ export function App() {
               gender={userProfile?.gender ?? 'boy'}
               completedToday={completedSelectedCount}
               totalHabits={activeHabits.length}
+              dateLabel={selectedDayOffset === 0 ? 'Today' : format(selectedDate, 'MMM d')}
               onOpen={() => setShowOverallSheet(true)}
             />
           )}
@@ -918,10 +978,30 @@ export function App() {
                   <span>•</span>
                   <span className="whitespace-nowrap">Swipe left: Delete</span>
                   <span>•</span>
-                  <span className="whitespace-nowrap">50→150d forms ⚡</span>
+                  <span className="whitespace-nowrap">50→365d forms ⚡</span>
                 </div>
               )}
             </div>
+          )}
+
+          {activeTab === 'streak' && (
+            <StreakView
+              habits={unlockedFireHabits}
+              todayDate={currentDate}
+              todayISO={todayISO}
+              onToggleCheck={(h) => {
+                if (h.archived) return;
+                const wasChecked = h.checkedDates.includes(todayISO);
+                const result = toggleTodayCheckIn(h.id, todayISO);
+                if (!wasChecked) {
+                  if (!result.didLevelUp) hapticSuccess();
+                } else {
+                  hapticTap();
+                }
+                syncSingleHabit(result.updated);
+              }}
+              onOpenDetail={(h) => setSelectedHabitId(h.id)}
+            />
           )}
 
           {activeTab === 'calendar' && (
@@ -976,6 +1056,8 @@ export function App() {
         <BottomNav
           activeTab={activeTab}
           hasUpdateDot={!IS_PLAY_BUILD && ota.hasAvailableUpdate}
+          showFireTab={showFireTab}
+          fireStreakDays={topFireStreakDays}
           onChangeTab={setActiveTab}
           onAdd={() => {
             setEditingHabit(null);
@@ -1133,6 +1215,13 @@ export function App() {
             setShowLoginNudge(false);
           }}
           onDismiss={() => setShowLoginNudge(false)}
+        />
+
+        {/* NoFap / Retention encouragement modal */}
+        <NoFapStartModal
+          open={Boolean(nofapPromptTitle) && !showOnboardingOverlay}
+          habitTitle={nofapPromptTitle ?? ''}
+          onClose={() => setNofapPromptTitle(null)}
         />
 
         {/* Google-only modal sign-in triggered from Settings */}

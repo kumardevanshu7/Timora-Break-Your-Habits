@@ -109,15 +109,15 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
   };
 
   const fillPercent =
-    habit.days >= 150
+    habit.days >= 365
       ? 100
       : habit.days === 0
         ? 0
         : Math.max(8, Math.round(level.barRatio * 1000) / 10);
 
   const subLabel = formMeta
-    ? habit.days >= 150
-      ? `${formMeta.label} • Day ${habit.days}`
+    ? habit.days >= 365
+      ? `Year Legend • Day ${habit.days}`
       : `${formMeta.shortLabel} • Next at ${level.targetDays}d`
     : level.index === 0
       ? `First 7 days • ${level.daysLeft} left`
@@ -300,7 +300,7 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
                     : 'rgba(64,64,64,0.58)',
                 }}
               >
-                /{habit.days >= 150 ? '150+' : level.targetDays}
+                /{habit.days >= 365 ? '365+' : level.targetDays}
               </span>
             </button>
 

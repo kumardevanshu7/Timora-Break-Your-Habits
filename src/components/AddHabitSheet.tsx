@@ -101,7 +101,7 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
                 {editingHabit ? 'Edit habit' : 'Break a habit'}
               </h3>
               <p className="text-[12.5px] font-medium text-neutral-500">
-                7d → 9 → 11 → 17 → 21 → 37 → 43 → 50 → 150d ⚡
+                7d → 9 → 11 → 21 → 50 → 150 → 217 → 365d ⚡
               </p>
             </div>
             <button
