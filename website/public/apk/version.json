@@ -1,11 +1,43 @@
 {
-  "versionCode": 14,
-  "versionName": "2.0.13",
+  "versionCode": 17,
+  "versionName": "2.0.16",
   "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "sha256": "984ac78ca580864aa858b0c31008922e186be643251ca0d2b57991dffa09414b",
-  "notes": "Fixed Android Sign Out crash (GoogleAuth NullPointerException) and added a Login button on the main page header when signed out.",
-  "updatedAt": "2026-12-22T22:02:35Z",
+  "sha256": "3d1e25706a857cae1a1945dded7df73f823643121fc9e4e92661a0127e461651",
+  "notes": "Alarm Engine polish & bug fixes: single non-overlapping alarm audio, instant Dismiss sync, clean WakeLock, locked-screen unlock launch fix, Android 14+ settings check, and guest launch alarm re-sync.",
+  "updatedAt": "2026-12-22T22:30:07Z",
   "releases": [
+    {
+      "versionCode": 17,
+      "versionName": "2.0.16",
+      "updatedAt": "2026-12-22T22:30:07Z",
+      "points": [
+        "Fixed double-overlapping alarm ringtone by using the single FLAG_INSISTENT alarm notification as audio/vibration owner (45s safety auto-silence)",
+        "Fixed notification Dismiss action to immediately close both sound and the full-screen TimoraAlarmActivity overlay",
+        "Removed deprecated ACQUIRE_CAUSES_WAKEUP WakeLock flag (screen wake handled cleanly via showWhenLocked/turnScreenOn)",
+        "Fixed locked-screen Open Timora race using KeyguardDismissCallback.onDismissSucceeded() so Timora opens cleanly after unlock",
+        "Fixed Android 14+ permission settings order (checks full-screen intent before exact alarm) and added launch-time re-registration for guest/local daily alarms"
+      ]
+    },
+    {
+      "versionCode": 16,
+      "versionName": "2.0.15",
+      "updatedAt": "2026-12-22T22:20:14Z",
+      "points": [
+        "Replaced silent notification reminder with a real native Android Alarm Overlay Engine (AlarmManager.setAlarmClock + full-screen TimoraAlarmActivity with alarm sound, vibration, Open Timora & Dismiss buttons)",
+        "Fixed notification channel importance (now IMPORTANCE_HIGH timora-daily-alarm-v2) and monochrome vector notification icon (ic_stat_timora)",
+        "Added Boot/Time/Update receiver so daily alarms stay scheduled across phone restarts and app updates",
+        "Added 'Test 5s' alarm button and one-tap 'Allow overlay permission' helper inside Settings -> Daily Reminder"
+      ]
+    },
+    {
+      "versionCode": 15,
+      "versionName": "2.0.14",
+      "updatedAt": "2026-12-22T22:09:49Z",
+      "points": [
+        "Fixed transparent overlapping update popup (replaced invalid Tailwind v3 bg-white/96 with solid crisp bg-white) and refined compact layout so version & Update button never truncate or bleed over the header",
+        "Fixed invalid bg-white/92 opacity class on Onboarding Skip pill button"
+      ]
+    },
     {
       "versionCode": 14,
       "versionName": "2.0.13",

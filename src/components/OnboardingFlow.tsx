@@ -496,7 +496,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             onComplete();
           }}
           style={{ top: 'calc(max(var(--sat), 16px) + 12px)' }}
-          className="fixed right-4 z-40 h-10 px-4 rounded-full text-xs font-bold text-neutral-700 bg-white/92 backdrop-blur border border-neutral-200/80 shadow-sm active:scale-95 transition flex items-center"
+          className="fixed right-4 z-40 h-10 px-4 rounded-full text-xs font-bold text-neutral-700 bg-white/95 backdrop-blur border border-neutral-200/80 shadow-sm active:scale-95 transition flex items-center"
         >
           Skip
         </button>

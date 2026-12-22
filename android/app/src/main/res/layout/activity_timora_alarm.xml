@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0B1120"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingLeft="28dp"
+    android:paddingTop="68dp"
+    android:paddingRight="28dp"
+    android:paddingBottom="48dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:letterSpacing="0.16"
+        android:text="TIMORA DAILY ALARM"
+        android:textColor="#94F2AE"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/alarmClockTime"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:fontFamily="sans-serif-light"
+        android:text="20:30"
+        android:textColor="#FFFFFF"
+        android:textSize="62sp" />
+
+    <View
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <ImageView
+        android:layout_width="116dp"
+        android:layout_height="116dp"
+        android:contentDescription="Timora"
+        android:src="@mipmap/ic_launcher_round" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:gravity="center"
+        android:text="Time to protect\nyour streak!"
+        android:textColor="#FFFFFF"
+        android:textSize="29sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/alarmSubtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center"
+        android:lineSpacingExtra="4dp"
+        android:text="Open Timora once to check your live 24h timers and keep your evolution growing."
+        android:textColor="#CBD5E1"
+        android:textSize="15sp" />
+
+    <View
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <Button
+        android:id="@+id/btnOpenTimora"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="@drawable/alarm_btn_primary"
+        android:stateListAnimator="@null"
+        android:text="Open Timora"
+        android:textAllCaps="false"
+        android:textColor="#111113"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <Button
+        android:id="@+id/btnDismissAlarm"
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/alarm_btn_secondary"
+        android:stateListAnimator="@null"
+        android:text="Dismiss"
+        android:textAllCaps="false"
+        android:textColor="#E2E8F0"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+</LinearLayout>

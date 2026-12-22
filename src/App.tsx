@@ -231,6 +231,16 @@ export function App() {
     return () => otaController.dispose();
   }, []);
 
+  // Ensure existing guest/local daily alarms re-register cleanly on native launch (e.g. after app update)
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const st = useTimoraStore.getState();
+    if (!st.reminderEnabled) return;
+    void syncDailyReminderNotification(true, st.reminderTime).then((res) => {
+      if (res.message) setReminderNotice(res.message);
+    });
+  }, []);
+
   // Twice-daily random Google login reminder popup (strictly >= 5-6 hours apart!) while signed out
   useEffect(() => {
     if (showOnboardingOverlay || authUser || showAuthModal) {

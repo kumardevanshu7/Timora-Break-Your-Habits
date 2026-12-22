@@ -35,6 +35,10 @@ import { EvolutionCharacter } from './EvolutionCharacter';
 import { GuideModal } from './GuideModal';
 import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 import { ReminderTimeModal, formatReminderTimeLabel } from './ReminderTimeModal';
+import {
+  openAlarmOverlaySettings,
+  triggerTestAlarmIn5Seconds,
+} from '../services/reminders';
 import { hapticTap } from '../utils/haptics';
 
 interface SettingsViewProps {
@@ -100,6 +104,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showAboutArigato, setShowAboutArigato] = useState(false);
   const [footerLogoFailed, setFooterLogoFailed] = useState(false);
+  const [alarmTestMsg, setAlarmTestMsg] = useState<string | null>(null);
+  const [showOverlayBtn, setShowOverlayBtn] = useState(false);
 
   useEffect(() => {
     if (highlightOtaSignal <= 0) return;
@@ -343,26 +349,57 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             Gentle check-in nudge to protect your streak.
           </p>
           {reminderEnabled && (
-            <button
-              type="button"
-              aria-label={`Change daily reminder time, currently ${formatReminderTimeLabel(reminderTime)}`}
-              onClick={() => {
-                hapticTap();
-                setShowReminderPicker(true);
-              }}
-              className="mt-2.5 h-8 inline-flex items-center gap-1.5 bg-white border border-amber-200/90 hover:border-amber-300 rounded-full px-3 shadow-sm active:scale-95 transition"
-            >
-              <Clock className="w-3.5 h-3.5 text-amber-600" />
-              <span className="text-[12px] font-bold text-[#171717] tabular-nums">
-                {formatReminderTimeLabel(reminderTime)}
-              </span>
-              <ChevronRight className="w-3 h-3 text-neutral-400" />
-            </button>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-label={`Change daily reminder time, currently ${formatReminderTimeLabel(reminderTime)}`}
+                onClick={() => {
+                  hapticTap();
+                  setShowReminderPicker(true);
+                }}
+                className="h-8 inline-flex items-center gap-1.5 bg-white border border-amber-200/90 hover:border-amber-300 rounded-full px-3 shadow-sm active:scale-95 transition"
+              >
+                <Clock className="w-3.5 h-3.5 text-amber-600" />
+                <span className="text-[12px] font-bold text-[#171717] tabular-nums">
+                  {formatReminderTimeLabel(reminderTime)}
+                </span>
+                <ChevronRight className="w-3 h-3 text-neutral-400" />
+              </button>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  hapticTap();
+                  const res = await triggerTestAlarmIn5Seconds();
+                  setAlarmTestMsg(res.message);
+                  setShowOverlayBtn(Boolean(res.needsOverlayPermission));
+                }}
+                className="h-8 inline-flex items-center gap-1 bg-[#171717] text-white rounded-full px-3 text-[11px] font-bold shadow-sm active:scale-95 transition"
+              >
+                Test 5s
+              </button>
+            </div>
           )}
-          {reminderNotice && (
-            <p className="mt-1.5 text-[11px] font-semibold text-amber-800 leading-snug">
-              {reminderNotice}
-            </p>
+          {(alarmTestMsg || reminderNotice) && (
+            <div className="mt-2 space-y-1.5">
+              <p className="text-[11px] font-semibold text-amber-800 leading-snug">
+                {alarmTestMsg || reminderNotice}
+              </p>
+              {(showOverlayBtn ||
+                Boolean(reminderNotice?.toLowerCase().includes('full-screen')) ||
+                Boolean(reminderNotice?.toLowerCase().includes('alarms & reminders'))) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    void openAlarmOverlaySettings();
+                  }}
+                  className="h-7 px-3 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold active:scale-95 transition"
+                >
+                  Allow overlay permission
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>

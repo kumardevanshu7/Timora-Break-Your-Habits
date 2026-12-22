@@ -7,6 +7,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(OtaUpdatePlugin.class);
+        registerPlugin(TimoraAlarmPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
