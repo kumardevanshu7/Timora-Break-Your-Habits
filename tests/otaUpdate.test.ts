@@ -15,6 +15,8 @@ function createFakeBridge(options: {
   justUpdated?: { updated: boolean; versionCode?: number; versionName?: string };
   remoteInfo?: OtaVersionInfo;
   shouldFailCheck?: boolean;
+  openedWeb?: boolean;
+  checkGate?: Promise<void>;
 }) {
   let eventCb: ((e: OtaEventPayload) => void) | null = null;
   let openSettingsCalls = 0;
@@ -23,13 +25,14 @@ function createFakeBridge(options: {
 
   const bridge: OtaPlatformBridge = {
     async checkForUpdate() {
+      if (options.checkGate) await options.checkGate;
       if (options.shouldFailCheck) throw new Error('Offline');
       if (!options.remoteInfo) throw new Error('No manifest');
       return options.remoteInfo;
     },
     async downloadAndInstall() {
       downloadCalls++;
-      return { started: true, mirror: 'GitHub Raw' };
+      return { started: true, mirror: 'GitHub Raw', openedWeb: options.openedWeb };
     },
     async consumeJustUpdated() {
       return options.justUpdated ?? { updated: false };
@@ -271,4 +274,56 @@ test('OtaUpdateController survives StrictMode remount and still receives native 
   assert.equal(ctrl.getSnapshot().uiState.kind, 'hidden');
   unsub();
   ctrl.dispose();
+});
+
+test('silent background check never closes an open dialog and web download closes cleanly', async () => {
+  let releaseCheck!: () => void;
+  const checkGate = new Promise<void>((res) => {
+    releaseCheck = res;
+  });
+  const remoteInfo = parseManifestJson(
+    { versionCode: 6, versionName: '2.0.5', notes: 'No clobber' },
+    5,
+    '2.0.4',
+    'GitHub Raw'
+  );
+  const fake = createFakeBridge({
+    installedCode: 5,
+    installedName: '2.0.4',
+    remoteInfo,
+    openedWeb: true,
+    checkGate,
+  });
+  const ctrl = new OtaUpdateController(fake.bridge);
+
+  const silentPromise = ctrl.initializeAndSilentCheck();
+  // User starts web download while silent check is still in flight -> closes cleanly (not stuck at 0%)
+  await ctrl.startDownload(remoteInfo);
+  assert.equal(ctrl.getSnapshot().uiState.kind, 'hidden');
+
+  // Re-open dialog manually on the SAME controller right before silent check resolves
+  releaseCheck();
+  await silentPromise;
+  assert.equal(ctrl.getSnapshot().hasAvailableUpdate, true);
+
+  // Now test silent check failing while an open dialog is visible on the SAME controller
+  let releaseFailCheck!: () => void;
+  const failGate = new Promise<void>((res) => {
+    releaseFailCheck = res;
+  });
+  const fakeFail = createFakeBridge({
+    installedCode: 5,
+    installedName: '2.0.4',
+    shouldFailCheck: true,
+    checkGate: failGate,
+  });
+  const ctrl2 = new OtaUpdateController(fakeFail.bridge);
+  const bgFail = ctrl2.initializeAndSilentCheck();
+  const manualFail = ctrl2.checkManually();
+  releaseFailCheck();
+  await Promise.all([bgFail, manualFail]);
+  // Silent check failure must NOT wipe the open manual dialog
+  assert.equal(ctrl2.getSnapshot().uiState.kind, 'error');
+  ctrl.dispose();
+  ctrl2.dispose();
 });

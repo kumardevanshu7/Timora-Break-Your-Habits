@@ -34,6 +34,18 @@ function migrateHabit(h: Habit, nowMs = Date.now()): Habit {
       ? h.startedAtMs
       : nowMs - days * MS_PER_DAY;
   const fallLogs = Array.isArray(h.fallLogs) ? h.fallLogs : [];
+  const updatedAtMs =
+    typeof h.updatedAtMs === 'number' && Number.isFinite(h.updatedAtMs) && h.updatedAtMs > 0
+      ? Math.floor(h.updatedAtMs)
+      : undefined;
+  const archivedAtMs =
+    typeof h.archivedAtMs === 'number' && Number.isFinite(h.archivedAtMs) && h.archivedAtMs > 0
+      ? Math.floor(h.archivedAtMs)
+      : null;
+  const deletedAtMs =
+    typeof h.deletedAtMs === 'number' && Number.isFinite(h.deletedAtMs) && h.deletedAtMs > 0
+      ? Math.floor(h.deletedAtMs)
+      : null;
   return {
     ...h,
     days,
@@ -41,8 +53,15 @@ function migrateHabit(h: Habit, nowMs = Date.now()): Habit {
     slips: typeof h.slips === 'number' && Number.isFinite(h.slips) && h.slips >= 0 ? Math.floor(h.slips) : 0,
     startedAtMs,
     fallLogs,
+    archivedAtMs,
+    updatedAtMs,
+    deletedAtMs,
     checkedDates: Array.isArray(h.checkedDates) ? h.checkedDates : [],
   };
+}
+
+function mergeCheckedDates(existing: string[], added: string[]): string[] {
+  return Array.from(new Set([...existing, ...added])).sort().slice(-4000);
 }
 
 export function getTodayISO(): string {
@@ -329,7 +348,7 @@ export const useTimoraStore = create<TimoraState>()(
             (h) => h.title.toLowerCase() === formattedTitle.toLowerCase()
           );
           if (existingIdx >= 0) {
-            const existing = state.habits[existingIdx];
+            const existing = { ...state.habits[existingIdx], updatedAtMs: Date.now() };
             const rest = state.habits.filter((_, idx) => idx !== existingIdx);
             return {
               userProfile: nextProfile,
@@ -350,6 +369,9 @@ export const useTimoraStore = create<TimoraState>()(
             slips: 0,
             bestDays: 0,
             createdAt: getTodayISO(),
+            updatedAtMs: nowMs,
+            archivedAtMs: null,
+            deletedAtMs: null,
           };
           return {
             userProfile: nextProfile,
@@ -397,6 +419,7 @@ export const useTimoraStore = create<TimoraState>()(
           filterMode: 'all',
           activeTab: 'today',
           reminderEnabled: false,
+          reminderTime: '20:30',
           celebrationQueue: [],
           lastSlipHabitTitle: null,
           prevBestBeforeToday: {},
@@ -416,10 +439,36 @@ export const useTimoraStore = create<TimoraState>()(
 
       toggleArchiveHabit: (id) => {
         let updated: Habit | null = null;
+        const nowMs = Date.now();
         set((state) => ({
           habits: state.habits.map((h) => {
             if (h.id !== id) return h;
-            updated = { ...h, archived: !h.archived };
+            if (!h.archived) {
+              // Pause quit timer cleanly while archived
+              updated = {
+                ...h,
+                archived: true,
+                archivedAtMs: nowMs,
+                updatedAtMs: nowMs,
+              };
+            } else {
+              // Shift startedAtMs forward by paused duration so archived time never inflates streak
+              const pausedMs =
+                typeof h.archivedAtMs === 'number' && Number.isFinite(h.archivedAtMs) && h.archivedAtMs > 0
+                  ? Math.max(0, nowMs - h.archivedAtMs)
+                  : Math.max(0, nowMs - h.startedAtMs - h.days * MS_PER_DAY);
+              const baseStart =
+                typeof h.startedAtMs === 'number' && Number.isFinite(h.startedAtMs) && h.startedAtMs > 0
+                  ? h.startedAtMs
+                  : nowMs - h.days * MS_PER_DAY;
+              updated = {
+                ...h,
+                archived: false,
+                archivedAtMs: null,
+                startedAtMs: Math.min(nowMs, baseStart + pausedMs),
+                updatedAtMs: nowMs,
+              };
+            }
             return updated;
           }),
         }));
@@ -455,6 +504,9 @@ export const useTimoraStore = create<TimoraState>()(
           slips: 0,
           bestDays: initialDays,
           createdAt: getTodayISO(),
+          updatedAtMs: nowMs,
+          archivedAtMs: null,
+          deletedAtMs: null,
         };
         set((state) => ({ habits: [habit, ...state.habits] }));
         return habit;
@@ -467,6 +519,7 @@ export const useTimoraStore = create<TimoraState>()(
           habits: state.habits.map((h) => {
             if (h.id !== id) return h;
             if (
+              !h.archived &&
               typeof patch.startedAtMs === 'number' &&
               Number.isFinite(patch.startedAtMs) &&
               patch.startedAtMs > 0
@@ -479,10 +532,17 @@ export const useTimoraStore = create<TimoraState>()(
                 startedAtMs: safeStart,
                 days: computedDays,
                 bestDays: Math.max(h.bestDays, computedDays),
-                checkedDates: buildCleanDateList(safeStart, nowMs),
+                checkedDates: mergeCheckedDates(h.checkedDates, buildCleanDateList(safeStart, nowMs)),
+                updatedAtMs: nowMs,
               };
             } else {
-              updated = { ...h, ...patch };
+              // Archived habits keep frozen days/startedAtMs when edited
+              const { startedAtMs: _ignoredStart, ...safePatch } = patch;
+              updated = {
+                ...h,
+                ...(h.archived ? safePatch : patch),
+                updatedAtMs: nowMs,
+              };
             }
             return updated;
           }),
@@ -528,6 +588,7 @@ export const useTimoraStore = create<TimoraState>()(
                   days: nextDays,
                   bestDays: restoredBest,
                   checkedDates: h.checkedDates.filter((d) => d !== targetDate),
+                  updatedAtMs: Date.now(),
                 };
                 return updated;
               }),
@@ -549,6 +610,7 @@ export const useTimoraStore = create<TimoraState>()(
             days: newDays,
             bestDays: Math.max(h.bestDays, newDays),
             checkedDates: [...h.checkedDates, targetDate],
+            updatedAtMs: Date.now(),
           };
           return updated;
         });
@@ -592,12 +654,13 @@ export const useTimoraStore = create<TimoraState>()(
           const elapsed = getHabitElapsedMs(h, nowMs);
           const computedDays = getCompletedDaysFromElapsed(elapsed);
           if (computedDays === h.days) return h;
-          const nextDates = buildCleanDateList(h.startedAtMs, nowMs);
+          const nextDates = mergeCheckedDates(h.checkedDates, buildCleanDateList(h.startedAtMs, nowMs));
           const updatedHabit: Habit = {
             ...h,
             days: computedDays,
             bestDays: Math.max(h.bestDays, computedDays),
             checkedDates: nextDates,
+            updatedAtMs: nowMs,
           };
           changed.push(updatedHabit);
           if (computedDays > h.days) {
@@ -657,7 +720,10 @@ export const useTimoraStore = create<TimoraState>()(
         const newDays = getCompletedDaysFromElapsed(nowMs - nextStart);
         const prevDays = existing.days;
         const prevOverall = computeOverallLevel(get().habits.filter((h) => !h.archived)).level;
-        const nextChecked = buildCleanDateList(nextStart, nowMs);
+        const nextChecked = mergeCheckedDates(
+          existing.checkedDates,
+          buildCleanDateList(nextStart, nowMs)
+        );
         if (todayOverride && !nextChecked.includes(todayOverride)) {
           nextChecked.push(todayOverride);
         }
@@ -672,6 +738,7 @@ export const useTimoraStore = create<TimoraState>()(
             bestDays: Math.max(h.bestDays, newDays),
             checkedDates: nextChecked,
             lastSimulatedDate: new Date(nowMs).toISOString(),
+            updatedAtMs: nowMs,
           };
           return updated;
         });
@@ -727,9 +794,9 @@ export const useTimoraStore = create<TimoraState>()(
                 ...h,
                 days: 0,
                 startedAtMs: nowMs,
-                checkedDates: [],
                 slips: h.slips + 1,
                 fallLogs: [entry, ...(Array.isArray(h.fallLogs) ? h.fallLogs : [])].slice(0, 100),
+                updatedAtMs: nowMs,
               };
               return updated;
             }),
@@ -766,7 +833,8 @@ export const useTimoraStore = create<TimoraState>()(
             startedAtMs: nextStart,
             days: newDays,
             bestDays: Math.max(h.bestDays, newDays),
-            checkedDates: buildCleanDateList(nextStart, nowMs),
+            checkedDates: mergeCheckedDates(h.checkedDates, buildCleanDateList(nextStart, nowMs)),
+            updatedAtMs: nowMs,
           };
           changed.push(updatedHabit);
           return updatedHabit;
@@ -809,6 +877,7 @@ export const useTimoraStore = create<TimoraState>()(
                 days: 0,
                 slips: h.slips + 1,
                 checkedDates: h.checkedDates.filter((d) => d !== today),
+                updatedAtMs: Date.now(),
               };
               return updated;
             }),

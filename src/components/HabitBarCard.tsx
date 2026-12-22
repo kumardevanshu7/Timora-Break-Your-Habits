@@ -366,7 +366,7 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
               }
               onOpenDetail(habit);
             }}
-            className="relative z-10 w-full flex items-center justify-between gap-3 px-3.5 py-3 min-h-[76px] text-left active:scale-[0.99] transition-transform"
+            className="relative z-10 w-full flex items-center justify-between gap-3 px-4 py-3 min-h-[76px] text-left active:scale-[0.99] transition-transform"
           >
             {/* Left: icon + title + concise tier */}
             <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -424,20 +424,20 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
               </div>
             </div>
 
-            {/* Right: Beautiful editorial medium-bold HH:MM:SS timer + X/Y underneath */}
-            <div className="text-right shrink-0 pl-1">
+            {/* Right: Crisp modern geometric HH:MM:SS timer + X/Y underneath */}
+            <div className="text-right shrink-0 pl-1 pr-0.5">
               <p
-                className="font-serif font-medium text-[20px] leading-none tracking-[-0.02em] tabular-nums"
+                className="font-sans font-semibold text-[18.5px] leading-none tracking-[0.01em] tabular-nums"
                 style={{ color: isSaiyan ? '#451A03' : '#171717' }}
               >
                 {timerText}
               </p>
               <p
-                className="text-[11.5px] font-semibold leading-none tabular-nums mt-1.5"
+                className="text-[11px] font-semibold leading-none tabular-nums mt-1.5"
                 style={{
                   color: isSaiyan
                     ? 'rgba(69,26,3,0.72)'
-                    : 'rgba(64,64,64,0.68)',
+                    : 'rgba(64,64,64,0.62)',
                 }}
               >
                 {liveDays}

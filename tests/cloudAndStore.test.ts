@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  mergeHabitsWithTombstones,
   mergeLocalAndCloudHabits,
   sanitizeHabitFromCloud,
 } from '../src/services/cloudSanitize.ts';
 import { useTimoraStore } from '../src/store/useTimoraStore.ts';
 import { isDemoAdminEmail } from '../src/config/legal.ts';
+import { OTA_CONFIG } from '../src/config/otaConfig.ts';
 import { HABIT_MILESTONES, MAX_FORM_DAY, getLevelInfo } from '../src/config/levels.ts';
 import { computeOverallLevel } from '../src/config/overallLevels.ts';
 import {
@@ -43,7 +45,7 @@ test('sanitizeHabitFromCloud neutralizes malformed numbers, invalid icons, and b
   assert.match(h.createdAt, /^\d{4}-\d{2}-\d{2}$/);
 });
 
-test('mergeLocalAndCloudHabits keeps guest habits and unions checkedDates without data loss', () => {
+test('mergeLocalAndCloudHabits keeps newer updatedAtMs (Fall wins) and preserves guest habits', () => {
   const remote: Habit[] = [
     {
       id: 'shared-1',
@@ -56,8 +58,24 @@ test('mergeLocalAndCloudHabits keeps guest habits and unions checkedDates withou
       slips: 0,
       createdAt: '2026-12-01',
       startedAtMs: 1796000000000,
+      updatedAtMs: 1000,
       fallLogs: [],
       checkedDates: ['2026-12-10', '2026-12-11'],
+    },
+    {
+      id: 'shared-fall',
+      title: 'No Sugar',
+      note: '',
+      icon: 'candy-off',
+      colorId: 'mint-pop',
+      days: 8,
+      bestDays: 8,
+      slips: 0,
+      createdAt: '2026-12-01',
+      startedAtMs: 1796000000000,
+      updatedAtMs: 1000,
+      fallLogs: [],
+      checkedDates: ['2026-12-10'],
     },
   ];
   const local: Habit[] = [
@@ -72,8 +90,24 @@ test('mergeLocalAndCloudHabits keeps guest habits and unions checkedDates withou
       slips: 0,
       createdAt: '2026-12-01',
       startedAtMs: 1795999000000,
+      updatedAtMs: 2000,
       fallLogs: [],
-      checkedDates: ['2026-12-11', '2026-12-12'],
+      checkedDates: ['2026-12-10', '2026-12-11', '2026-12-12'],
+    },
+    {
+      id: 'shared-fall',
+      title: 'No Sugar',
+      note: '',
+      icon: 'candy-off',
+      colorId: 'mint-pop',
+      days: 0,
+      bestDays: 8,
+      slips: 1,
+      createdAt: '2026-12-01',
+      startedAtMs: 1797700000000,
+      updatedAtMs: 3000,
+      fallLogs: [],
+      checkedDates: ['2026-12-10'],
     },
     {
       id: 'guest-only-2',
@@ -86,17 +120,35 @@ test('mergeLocalAndCloudHabits keeps guest habits and unions checkedDates withou
       slips: 0,
       createdAt: '2026-12-20',
       startedAtMs: 1797700000000,
+      updatedAtMs: 2500,
       fallLogs: [],
       checkedDates: ['2026-12-20', '2026-12-21'],
     },
   ];
 
   const merged = mergeLocalAndCloudHabits(local, remote);
-  assert.equal(merged.length, 2);
+  assert.equal(merged.length, 3);
   const shared = merged.find((h) => h.id === 'shared-1')!;
   assert.equal(shared.days, 11);
   assert.deepEqual(shared.checkedDates, ['2026-12-10', '2026-12-11', '2026-12-12']);
+  // Crucial regression check: newer Fall (days: 0, updatedAtMs: 3000) MUST NOT resurrect stale cloud days: 8!
+  const fell = merged.find((h) => h.id === 'shared-fall')!;
+  assert.equal(fell.days, 0);
+  assert.equal(fell.slips, 1);
   assert.ok(merged.some((h) => h.id === 'guest-only-2'));
+
+  // Tombstone suppresses older active doc while allowing newer recreation after clearAll
+  const withTombstones = mergeHabitsWithTombstones(
+    local,
+    remote,
+    { 'shared-1': 5000 },
+    {},
+    2200
+  );
+  assert.equal(withTombstones.merged.some((h) => h.id === 'shared-1'), false);
+  assert.equal(withTombstones.merged.some((h) => h.id === 'shared-fall'), true);
+  assert.equal(withTombstones.merged.some((h) => h.id === 'guest-only-2'), true);
+  assert.equal(withTombstones.tombstonesToPush.length, 0);
 });
 
 test('store starts clean, undoes bestDays accurately, and blocks check-in on archived habits', () => {
@@ -187,7 +239,13 @@ test('completeOnboarding records versionCode and resetLocalAccountSession wipes 
   const state = useTimoraStore.getState();
   assert.equal(state.hasSeenOnboarding, true);
   assert.equal(state.showOnboardingOverlay, false);
-  assert.equal(state.lastSeenAppVersionCode, 10);
+  assert.equal(state.lastSeenAppVersionCode, OTA_CONFIG.currentVersionCode);
+
+  // Also ensure resetLocalAccountSession resets reminderTime to default
+  store.setReminder(true, '07:15');
+  store.resetLocalAccountSession();
+  assert.equal(useTimoraStore.getState().reminderEnabled, false);
+  assert.equal(useTimoraStore.getState().reminderTime, '20:30');
 });
 
 test('isDemoAdminEmail strictly allows only kumardevanshu3001@gmail.com and addHabit honors custom start time', () => {
@@ -341,4 +399,63 @@ test('nofapDetector matches 20+ English & Hinglish variations and unlocks Fire S
   };
   assert.equal(hasUnlockedFireStreakTab([day8]), false);
   assert.equal(hasUnlockedFireStreakTab([{ ...day8, days: 9 }]), true);
+});
+
+test('archive pauses quit timer (no phantom days) and editing archived habit keeps days frozen', () => {
+  const store = useTimoraStore.getState();
+  store.resetLocalAccountSession();
+  const now = Date.now();
+  const h = store.addHabit({
+    title: 'No Gaming',
+    note: '',
+    icon: 'gamepad-2',
+    colorId: 'sky-breeze',
+    startedAtMs: now - 5 * MS_PER_DAY,
+  })!;
+  assert.equal(h.days, 5);
+
+  // Archive and simulate 30 days passing while archived
+  const archived = store.toggleArchiveHabit(h.id)!;
+  assert.equal(archived.archived, true);
+  assert.ok(typeof archived.archivedAtMs === 'number' && archived.archivedAtMs > 0);
+  useTimoraStore.setState((s) => ({
+    habits: s.habits.map((x) =>
+      x.id === h.id
+        ? { ...x, archivedAtMs: (x.archivedAtMs ?? now) - 30 * MS_PER_DAY, startedAtMs: x.startedAtMs - 30 * MS_PER_DAY }
+        : x
+    ),
+  }));
+
+  // Editing an archived habit with a new startedAtMs must NOT alter days
+  const edited = store.updateHabit(h.id, { title: 'No Late Gaming', startedAtMs: now - 20 * MS_PER_DAY })!;
+  assert.equal(edited.title, 'No Late Gaming');
+  assert.equal(edited.days, 5);
+
+  // Unarchiving shifts startedAtMs forward by paused 30d so streak stays 5 days (not 35!)
+  const unarchived = store.toggleArchiveHabit(h.id)!;
+  assert.equal(unarchived.archived, false);
+  assert.equal(unarchived.archivedAtMs, null);
+  const changed = store.syncElapsedTimers(now);
+  assert.equal(changed.length, 0);
+  const after = useTimoraStore.getState().habits.find((x) => x.id === h.id)!;
+  assert.equal(after.days, 5);
+});
+
+test('recordFall preserves historical checkedDates while resetting streak days to 0', () => {
+  const store = useTimoraStore.getState();
+  store.resetLocalAccountSession();
+  const now = Date.now();
+  const h = store.addHabit({
+    title: 'No Coffee',
+    note: '',
+    icon: 'coffee',
+    colorId: 'mint-pop',
+    startedAtMs: now - 3 * MS_PER_DAY,
+  })!;
+  const beforeDates = [...h.checkedDates];
+  assert.equal(beforeDates.length, 3);
+  const fell = store.recordFall(h.id, 'Tired morning', 35, 3 * MS_PER_DAY, now)!;
+  assert.equal(fell.days, 0);
+  assert.equal(fell.slips, 1);
+  assert.deepEqual(fell.checkedDates, beforeDates);
 });

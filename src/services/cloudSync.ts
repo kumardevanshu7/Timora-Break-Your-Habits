@@ -15,8 +15,10 @@ import type { UserProfile } from '../store/useTimoraStore';
 import type { Habit, SaiyanForm } from '../types';
 import {
   ISO_DATE_RE,
+  mergeHabitsWithTombstones,
   mergeLocalAndCloudHabits,
   safeNonNegativeInt,
+  safeOptionalPositiveInt,
   sanitizeFallLogs,
   sanitizeHabitFromCloud,
   sanitizeUserProfileFromCloud,
@@ -25,6 +27,7 @@ import {
 import { db } from './firebase';
 
 export {
+  mergeHabitsWithTombstones,
   mergeLocalAndCloudHabits,
   safeNonNegativeInt,
   sanitizeHabitFromCloud,
@@ -43,6 +46,7 @@ export interface CloudUserMeta {
 
 export interface CloudUserSnapshot {
   habits: Habit[];
+  deletedHabits: Record<string, number>;
   meta: {
     userProfile: UserProfile | null;
     reminderEnabled?: boolean;
@@ -51,6 +55,8 @@ export interface CloudUserSnapshot {
 }
 
 function serializeHabitPayload(h: Habit) {
+  const archivedAtMs = safeOptionalPositiveInt(h.archivedAtMs);
+  const deletedAtMs = safeOptionalPositiveInt(h.deletedAtMs);
   return {
     title: (h.title.trim() || 'Habit').slice(0, 80),
     note: (h.note || '').slice(0, 200),
@@ -65,6 +71,9 @@ function serializeHabitPayload(h: Habit) {
       ? h.createdAt
       : new Date().toISOString().slice(0, 10),
     archived: Boolean(h.archived),
+    archivedAtMs,
+    updatedAtMs: safeNonNegativeInt(h.updatedAtMs),
+    deletedAtMs,
     checkedDates: Array.from(
       new Set(h.checkedDates.filter((s) => ISO_DATE_RE.test(s)))
     ).slice(0, 4000),
@@ -87,18 +96,27 @@ function serializeUserMetaPayload(meta: CloudUserMeta) {
       }
     : null;
 
-  return {
+  const payload: Record<string, unknown> = {
     displayName: (meta.displayName || safeProfile?.name || 'Timora User').slice(0, 80),
     reminderEnabled: Boolean(meta.reminderEnabled),
     reminderTime: (meta.reminderTime || '20:30').slice(0, 10),
     previewSaiyanForm: meta.previewSaiyanForm ?? 'none',
-    userProfile: safeProfile,
     updatedAt: serverTimestamp(),
   };
+
+  // Never overwrite an existing cloud userProfile with null on partial/empty merges.
+  if (safeProfile !== null) {
+    payload.userProfile = safeProfile;
+  }
+
+  return payload;
 }
 
 async function commitChunked(
-  ops: Array<{ type: 'set'; ref: DocumentReference; data: Record<string, unknown> } | { type: 'delete'; ref: DocumentReference }>
+  ops: Array<
+    | { type: 'set'; ref: DocumentReference; data: Record<string, unknown> }
+    | { type: 'delete'; ref: DocumentReference }
+  >
 ): Promise<void> {
   for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
     const slice = ops.slice(i, i + BATCH_LIMIT);
@@ -122,52 +140,110 @@ export async function pushUserMetaToCloud(uid: string, meta: CloudUserMeta): Pro
 }
 
 /**
- * Full sync: saves `users/{uid}`, upserts all current local habits, and optionally
- * deletes remote habit docs that no longer exist locally (prevents zombie resurrection).
+ * Pushes only merged habit upserts and deletion tombstones (never prunes unknown remote docs!).
  */
-export async function pushAllToCloud(
+export async function pushHabitsDeltaToCloud(
   uid: string,
-  habits: Habit[],
-  meta: CloudUserMeta,
-  options?: { pruneRemoteDeletions?: boolean }
+  upserts: Habit[],
+  tombstones: Habit[] = []
 ): Promise<void> {
-  await pushUserMetaToCloud(uid, meta);
-
-  const ops: Array<
-    | { type: 'set'; ref: DocumentReference; data: Record<string, unknown> }
-    | { type: 'delete'; ref: DocumentReference }
-  > = [];
-
-  const localIds = new Set(habits.map((h) => h.id));
-  if (options?.pruneRemoteDeletions) {
-    const snap = await getDocs(collection(db, 'users', uid, 'habits'));
-    snap.forEach((docSnap) => {
-      if (!localIds.has(docSnap.id)) {
-        ops.push({ type: 'delete', ref: docSnap.ref });
-      }
-    });
-  }
-
-  for (const h of habits) {
+  const ops: Array<{ type: 'set'; ref: DocumentReference; data: Record<string, unknown> }> = [];
+  for (const h of upserts) {
     ops.push({
       type: 'set',
       ref: doc(db, 'users', uid, 'habits', h.id),
-      data: serializeHabitPayload(h),
+      data: serializeHabitPayload({ ...h, deletedAtMs: null }),
     });
   }
-
+  for (const t of tombstones) {
+    const delMs = safeNonNegativeInt(t.deletedAtMs) || Date.now();
+    ops.push({
+      type: 'set',
+      ref: doc(db, 'users', uid, 'habits', t.id),
+      data: serializeHabitPayload({
+        ...t,
+        updatedAtMs: Math.max(delMs, safeNonNegativeInt(t.updatedAtMs)),
+        deletedAtMs: delMs,
+      }),
+    });
+  }
   if (ops.length > 0) {
     await commitChunked(ops);
   }
 }
 
+/**
+ * Saves `users/{uid}` and upserts the provided habits (non-destructive: never deletes remote docs).
+ */
+export async function pushAllToCloud(
+  uid: string,
+  habits: Habit[],
+  meta: CloudUserMeta
+): Promise<void> {
+  await pushUserMetaToCloud(uid, meta);
+  await pushHabitsDeltaToCloud(uid, habits, []);
+}
+
 export async function upsertHabitToCloud(uid: string, habit: Habit): Promise<void> {
   const habitRef = doc(db, 'users', uid, 'habits', habit.id);
-  await setDoc(habitRef, serializeHabitPayload(habit));
+  await setDoc(habitRef, serializeHabitPayload({ ...habit, deletedAtMs: null }));
+}
+
+export async function writeHabitTombstoneToCloud(
+  uid: string,
+  habit: Habit,
+  deletedAtMs = Date.now()
+): Promise<void> {
+  const habitRef = doc(db, 'users', uid, 'habits', habit.id);
+  await setDoc(
+    habitRef,
+    serializeHabitPayload({
+      ...habit,
+      updatedAtMs: deletedAtMs,
+      deletedAtMs,
+    })
+  );
 }
 
 export async function deleteHabitFromCloud(uid: string, habitId: string): Promise<void> {
   await deleteDoc(doc(db, 'users', uid, 'habits', habitId));
+}
+
+/**
+ * Marks all current remote (and local) habits as deleted with a `deletedAtMs` tombstone
+ * so offline devices cannot resurrect cleared habits during future merges.
+ */
+export async function tombstoneAllHabitsInCloud(
+  uid: string,
+  localVictims: Habit[] = [],
+  deletedAtMs = Date.now()
+): Promise<void> {
+  const snap = await getDocs(collection(db, 'users', uid, 'habits'));
+  const byId = new Map<string, Habit>();
+  for (const h of localVictims) {
+    byId.set(h.id, h);
+  }
+  snap.forEach((docSnap) => {
+    const existing = sanitizeHabitFromCloud(
+      docSnap.id,
+      docSnap.data() as Record<string, unknown>
+    );
+    byId.set(docSnap.id, existing);
+  });
+
+  const ops = Array.from(byId.values()).map((h) => ({
+    type: 'set' as const,
+    ref: doc(db, 'users', uid, 'habits', h.id),
+    data: serializeHabitPayload({
+      ...h,
+      updatedAtMs: deletedAtMs,
+      deletedAtMs,
+    }),
+  }));
+
+  if (ops.length > 0) {
+    await commitChunked(ops);
+  }
 }
 
 export async function deleteAllHabitsFromCloud(uid: string): Promise<void> {
@@ -195,7 +271,7 @@ export async function deleteAllUserCloudData(uid: string): Promise<void> {
 }
 
 /**
- * Pulls both habits and user metadata (`userProfile`, `reminderEnabled`, `reminderTime`).
+ * Pulls active habits, soft-delete tombstones, and user metadata (`userProfile`, reminders).
  */
 export async function pullUserSnapshotFromCloud(uid: string): Promise<CloudUserSnapshot> {
   const [userDoc, habitsSnap] = await Promise.all([
@@ -204,13 +280,23 @@ export async function pullUserSnapshotFromCloud(uid: string): Promise<CloudUserS
   ]);
 
   const habits: Habit[] = [];
+  const deletedHabits: Record<string, number> = {};
+
   habitsSnap.forEach((docSnap) => {
-    habits.push(sanitizeHabitFromCloud(docSnap.id, docSnap.data() as Record<string, unknown>));
+    const h = sanitizeHabitFromCloud(docSnap.id, docSnap.data() as Record<string, unknown>);
+    const delMs = h.deletedAtMs ?? 0;
+    const updMs = h.updatedAtMs ?? 0;
+    if (delMs > 0 && delMs >= updMs) {
+      deletedHabits[docSnap.id] = delMs;
+    } else {
+      habits.push(h);
+    }
   });
 
   const userData = userDoc.exists() ? (userDoc.data() as Record<string, unknown>) : {};
   return {
     habits,
+    deletedHabits,
     meta: {
       userProfile: sanitizeUserProfileFromCloud(userData.userProfile),
       reminderEnabled:

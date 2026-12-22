@@ -160,7 +160,7 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
                 </div>
               </div>
               <div className="text-right shrink-0">
-                <p className="font-serif font-medium text-[18px] leading-none tracking-[-0.02em] text-[#171717] tabular-nums">
+                <p className="font-sans font-semibold text-[18px] leading-none tracking-[0.01em] text-[#171717] tabular-nums">
                   {formatTotalHoursTimer(Math.max(0, Date.now() - startedAtMs))}
                 </p>
                 <p className="text-[11px] font-semibold text-neutral-600 tabular-nums mt-1 leading-none">

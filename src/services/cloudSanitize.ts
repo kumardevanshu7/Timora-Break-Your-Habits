@@ -13,6 +13,12 @@ export function safeNonNegativeInt(val: unknown): number {
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
 }
 
+export function safeOptionalPositiveInt(val: unknown): number | null {
+  if (val === null || val === undefined || val === '') return null;
+  const n = Number(val);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+}
+
 export function sanitizeFallLogs(raw: unknown): FallLogEntry[] {
   if (!Array.isArray(raw)) return [];
   const out: FallLogEntry[] = [];
@@ -59,6 +65,9 @@ export function sanitizeHabitFromCloud(id: string, d: Record<string, unknown>): 
   const createdAt = ISO_DATE_RE.test(rawCreated)
     ? rawCreated
     : new Date().toISOString().slice(0, 10);
+  const updatedAtMs = safeNonNegativeInt(d.updatedAtMs);
+  const archivedAtMs = safeOptionalPositiveInt(d.archivedAtMs);
+  const deletedAtMs = safeOptionalPositiveInt(d.deletedAtMs);
 
   return {
     id,
@@ -73,6 +82,9 @@ export function sanitizeHabitFromCloud(id: string, d: Record<string, unknown>): 
     bestDays,
     createdAt,
     archived: Boolean(d.archived),
+    archivedAtMs,
+    updatedAtMs,
+    deletedAtMs,
     checkedDates,
   };
 }
@@ -100,41 +112,124 @@ export function sanitizeUserProfileFromCloud(raw: unknown): UserProfile | null {
   };
 }
 
+export interface MergeHabitsResult {
+  merged: Habit[];
+  upsertsToPush: Habit[];
+  tombstonesToPush: Habit[];
+}
+
+function getHabitRevision(h: Habit): number {
+  return typeof h.updatedAtMs === 'number' && Number.isFinite(h.updatedAtMs) && h.updatedAtMs > 0
+    ? Math.floor(h.updatedAtMs)
+    : 0;
+}
+
 /**
- * Merges local guest habits with remote cloud habits by ID so signing into
- * an existing account never destroys habits created offline / as guest.
+ * Conflict-safe last-write-wins merge keyed on `updatedAtMs` + `deletedAtMs` tombstones.
+ * NEVER uses max(days) or min(startedAtMs), so a recent Fall/reset or delete
+ * is never overwritten by a stale cloud or local snapshot!
  */
-export function mergeLocalAndCloudHabits(local: Habit[], remote: Habit[]): Habit[] {
-  const byId = new Map<string, Habit>();
+export function mergeHabitsWithTombstones(
+  local: Habit[],
+  remote: Habit[],
+  remoteDeletedAtMs: Record<string, number> = {},
+  localDeletes: Record<string, { deletedAtMs: number; habit: Habit }> = {},
+  clearedAllAtMs = 0
+): MergeHabitsResult {
+  const remoteById = new Map<string, Habit>();
   for (const r of remote) {
-    byId.set(r.id, r);
+    if (!r.id.startsWith('seed-')) remoteById.set(r.id, r);
   }
+
+  const localById = new Map<string, Habit>();
   for (const l of local) {
-    const existing = byId.get(l.id);
-    if (!existing) {
-      byId.set(l.id, l);
-    } else {
-      const mergedDates = Array.from(
-        new Set([...existing.checkedDates, ...l.checkedDates])
-      ).sort();
-      const days = Math.max(existing.days, l.days);
-      const mergedLogsMap = new Map<string, FallLogEntry>();
-      for (const entry of [...(existing.fallLogs ?? []), ...(l.fallLogs ?? [])]) {
-        mergedLogsMap.set(entry.id, entry);
-      }
-      const mergedLogs = Array.from(mergedLogsMap.values())
-        .sort((a, b) => b.atMs - a.atMs)
-        .slice(0, 100);
-      const startedAtMs = Math.min(existing.startedAtMs || Date.now(), l.startedAtMs || Date.now());
-      byId.set(l.id, {
-        ...existing,
-        days,
-        startedAtMs,
-        fallLogs: mergedLogs,
-        bestDays: Math.max(existing.bestDays, l.bestDays, days),
-        checkedDates: mergedDates,
-      });
+    if (l.id.startsWith('seed-')) continue;
+    const prev = localById.get(l.id);
+    if (!prev || getHabitRevision(l) >= getHabitRevision(prev)) {
+      localById.set(l.id, l);
     }
   }
-  return Array.from(byId.values());
+
+  const allIds = new Set<string>([
+    ...remoteById.keys(),
+    ...localById.keys(),
+    ...Object.keys(localDeletes),
+  ]);
+
+  const merged: Habit[] = [];
+  const upsertsToPush: Habit[] = [];
+  const tombstonesToPush: Habit[] = [];
+
+  for (const id of allIds) {
+    const r = remoteById.get(id);
+    const l = localById.get(id);
+    const localDel = localDeletes[id];
+    const tombstoneMs = Math.max(
+      remoteDeletedAtMs[id] ?? 0,
+      localDel?.deletedAtMs ?? 0,
+      clearedAllAtMs
+    );
+
+    const rTs = r ? getHabitRevision(r) : -1;
+    const lTs = l ? getHabitRevision(l) : -1;
+
+    // Pick newest active record (strictly newer local wins; exact tie keeps remote)
+    let winner: Habit | null = null;
+    let winnerFromLocal = false;
+    if (r && l) {
+      if (lTs > rTs) {
+        winner = l;
+        winnerFromLocal = true;
+      } else {
+        winner = r;
+        winnerFromLocal = false;
+      }
+    } else if (l) {
+      winner = l;
+      winnerFromLocal = true;
+    } else if (r) {
+      winner = r;
+      winnerFromLocal = false;
+    }
+
+    const winnerTs = winner ? getHabitRevision(winner) : -1;
+
+    // Check if tombstone / clearAll suppresses the active winner
+    if (tombstoneMs > 0 && winnerTs <= tombstoneMs) {
+      const remoteDelMs = remoteDeletedAtMs[id] ?? 0;
+      // Push tombstone only if Firestore does not already have a tombstone >= tombstoneMs
+      if (tombstoneMs > remoteDelMs && ((r && (localDel || clearedAllAtMs >= rTs)) || localDel)) {
+        const seed = localDel?.habit ?? r;
+        if (seed) {
+          tombstonesToPush.push({
+            ...seed,
+            updatedAtMs: tombstoneMs,
+            deletedAtMs: tombstoneMs,
+          });
+        }
+      }
+      continue;
+    }
+
+    if (winner) {
+      merged.push(winner);
+      if (winnerFromLocal) {
+        upsertsToPush.push({
+          ...winner,
+          updatedAtMs: winnerTs > 0 ? winnerTs : Date.now(),
+          deletedAtMs: null,
+        });
+      }
+    }
+  }
+
+  return { merged, upsertsToPush, tombstonesToPush };
+}
+
+/**
+ * Convenience wrapper for merging local + cloud habits by `updatedAtMs`.
+ * Keeps newer revision cleanly (Fall / edit wins) and preserves unique guest habits.
+ */
+export function mergeLocalAndCloudHabits(local: Habit[], remote: Habit[]): Habit[] {
+  return mergeHabitsWithTombstones(local, remote).merged;
 }

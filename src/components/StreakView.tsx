@@ -37,10 +37,14 @@ export const StreakView: React.FC<StreakViewProps> = ({
   const weekStrip = useMemo(() => {
     if (!habit) return [];
     const set = new Set(habit.checkedDates);
+    const startDayISO =
+      typeof habit.startedAtMs === 'number' && Number.isFinite(habit.startedAtMs) && habit.startedAtMs > 0
+        ? format(new Date(habit.startedAtMs), 'yyyy-MM-dd')
+        : '';
     return Array.from({ length: 7 }, (_, i) => {
       const d = addDays(todayDate, i - 6);
       const iso = format(d, 'yyyy-MM-dd');
-      const checked = set.has(iso);
+      const checked = set.has(iso) && (!startDayISO || iso >= startDayISO);
       return {
         iso,
         label: format(d, 'EEEEEE'), // Sa Su Mo Tu We Th Fr
@@ -161,7 +165,7 @@ export const StreakView: React.FC<StreakViewProps> = ({
         <p className="text-[21px] font-extrabold tracking-tight text-[#FF8A00] -mt-0.5">
           day streak
         </p>
-        <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 border border-orange-200/80 font-serif font-medium text-[14px] text-orange-700 tabular-nums">
+        <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 border border-orange-200/80 font-sans font-bold text-[13.5px] text-orange-700 tabular-nums tracking-[0.01em]">
           <Timer className="w-3.5 h-3.5" />
           {formatLiveTimer(elapsedMs)}
         </div>

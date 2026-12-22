@@ -178,7 +178,7 @@ export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
                         ? 'Year Legend Running'
                         : `${formMeta ? formMeta.label : level.label} • Live`}
                   </p>
-                  <p className="font-serif font-semibold text-[32px] leading-tight text-[#171717] tabular-nums mt-0.5 tracking-[-0.02em]">
+                  <p className="font-sans font-bold text-[30px] leading-tight text-[#171717] tabular-nums mt-0.5 tracking-[-0.015em]">
                     {formatLiveTimer(elapsedMs)}
                   </p>
                   <p className="text-[12px] font-semibold text-neutral-600 mt-1">

@@ -28,13 +28,14 @@ import { IS_PLAY_BUILD, isDemoAdminEmail } from './config/legal';
 import { computeOverallLevel } from './config/overallLevels';
 import { useCurrentDateKey } from './hooks/useCurrentDateKey';
 import {
-  deleteAllHabitsFromCloud,
   deleteAllUserCloudData,
-  deleteHabitFromCloud,
+  mergeHabitsWithTombstones,
   pullUserSnapshotFromCloud,
-  pushAllToCloud,
+  pushHabitsDeltaToCloud,
   pushUserMetaToCloud,
+  tombstoneAllHabitsInCloud,
   upsertHabitToCloud,
+  writeHabitTombstoneToCloud,
 } from './services/cloudSync';
 import {
   auth,
@@ -61,6 +62,15 @@ import {
   resetLoginNudge,
   shouldShowLoginNudgeNow,
 } from './utils/loginNudge';
+import {
+  clearPendingQueue,
+  enqueuePendingClearAll,
+  enqueuePendingDelete,
+  enqueuePendingMeta,
+  enqueuePendingUpsert,
+  hasPendingChanges,
+  readPendingQueue,
+} from './utils/pendingSyncQueue';
 import {
   getUnlockedFireStreakHabits,
   isNoFapHabitText,
@@ -121,14 +131,23 @@ export function App() {
       const t = Date.now();
       setNowMs(t);
       const changed = syncElapsedTimers(t);
-      if (changed.length > 0 && authUser && hydratedForUidRef.current === authUser.uid) {
-        for (const h of changed) {
-          void upsertHabitToCloud(authUser.uid, h).catch(() => {});
+      const currentUid = auth.currentUser?.uid;
+      if (changed.length > 0 && currentUid && !suppressTimerSyncRef.current) {
+        if (hydratedForUidRef.current === currentUid) {
+          for (const h of changed) {
+            void upsertHabitToCloud(currentUid, h).catch(() => {
+              enqueuePendingUpsert(currentUid, h);
+              setSyncStatus('error');
+            });
+          }
+        } else {
+          for (const h of changed) {
+            enqueuePendingUpsert(currentUid, h);
+          }
         }
       }
     }, 1000);
     return () => window.clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [syncElapsedTimers]);
 
   const [showAddSheet, setShowAddSheet] = useState(false);
@@ -140,6 +159,7 @@ export function App() {
   const [showOverallSheet, setShowOverallSheet] = useState(false);
   const [highlightOtaSignal, setHighlightOtaSignal] = useState(0);
   const [authUser, setAuthUser] = useState<FirebaseUser | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showLoginNudge, setShowLoginNudge] = useState(false);
   const [nofapPromptTitle, setNofapPromptTitle] = useState<string | null>(null);
@@ -153,6 +173,13 @@ export function App() {
   const hydratedForUidRef = useRef<string | null>(null);
   const pullInFlightUidRef = useRef<string | null>(null);
   const prevUidRef = useRef<string | null>(null);
+  const suppressTimerSyncRef = useRef(false);
+  const hydrateAccountRef = useRef<
+    (
+      user: FirebaseUser,
+      options?: { isFromGuest?: boolean; guestHabits?: Habit[]; guestProfile?: UserProfile | null }
+    ) => Promise<void>
+  >(async () => {});
 
   const celebration = celebrationQueue[0] ?? null;
 
@@ -211,16 +238,20 @@ export function App() {
     }
 
     let timer: number | null = null;
-    const checkOrSchedule = () => {
-      if (shouldShowLoginNudgeNow(false)) {
-        markLoginNudgeShown();
-        setShowLoginNudge(true);
-        return;
-      }
+    const scheduleNext = () => {
+      if (timer !== null) window.clearTimeout(timer);
       const delay = getNextLoginNudgeDelayMs(false);
       if (delay !== null && delay <= 24 * 60 * 60 * 1000) {
         timer = window.setTimeout(checkOrSchedule, Math.max(2000, delay));
       }
+    };
+
+    const checkOrSchedule = () => {
+      if (shouldShowLoginNudgeNow(false)) {
+        markLoginNudgeShown();
+        setShowLoginNudge(true);
+      }
+      scheduleNext();
     };
 
     // Short polite grace period after onboarding closes so app feels smooth first
@@ -232,6 +263,7 @@ export function App() {
           markLoginNudgeShown();
           setShowLoginNudge(true);
         }
+        scheduleNext();
       }
     };
     document.addEventListener('visibilitychange', onVisible);
@@ -242,16 +274,143 @@ export function App() {
     };
   }, [showOnboardingOverlay, authUser, showAuthModal]);
 
+  const hydrateAccount = async (
+    user: FirebaseUser,
+    options?: {
+      isFromGuest?: boolean;
+      guestHabits?: Habit[];
+      guestProfile?: UserProfile | null;
+    }
+  ): Promise<void> => {
+    if (pullInFlightUidRef.current === user.uid) return;
+    pullInFlightUidRef.current = user.uid;
+    setSyncStatus('syncing');
+
+    try {
+      const snapshot = await pullUserSnapshotFromCloud(user.uid);
+      if (auth.currentUser?.uid !== user.uid) return;
+
+      const pending = readPendingQueue(user.uid);
+      const currentState = useTimoraStore.getState();
+
+      // Build candidate local habits without losing offline mutations or guest habits.
+      const localCandidates: Habit[] = options?.isFromGuest
+        ? [...(options.guestHabits ?? []), ...Object.values(pending.upserts)]
+        : [...currentState.habits, ...Object.values(pending.upserts)];
+
+      const { merged, upsertsToPush, tombstonesToPush } = mergeHabitsWithTombstones(
+        localCandidates,
+        snapshot.habits,
+        snapshot.deletedHabits,
+        pending.deletes,
+        pending.clearedAllAtMs
+      );
+
+      replaceHabitsFromCloud(merged);
+
+      // Merge meta safely — never overwrite cloud userProfile with null!
+      const mergedProfile = pending.metaDirty
+        ? currentState.userProfile ?? options?.guestProfile ?? snapshot.meta.userProfile
+        : snapshot.meta.userProfile ?? options?.guestProfile ?? currentState.userProfile;
+
+      const mergedReminderEnabled = pending.metaDirty
+        ? currentState.reminderEnabled
+        : snapshot.meta.reminderEnabled ?? currentState.reminderEnabled;
+
+      const mergedReminderTime = pending.metaDirty
+        ? currentState.reminderTime
+        : snapshot.meta.reminderTime ?? currentState.reminderTime;
+
+      applyCloudMeta({
+        userProfile: mergedProfile,
+        reminderEnabled: mergedReminderEnabled,
+        reminderTime: mergedReminderTime,
+      });
+
+      const needsMetaPush =
+        pending.metaDirty ||
+        Boolean(options?.isFromGuest && !snapshot.meta.userProfile && mergedProfile);
+
+      if (needsMetaPush) {
+        await pushUserMetaToCloud(user.uid, {
+          displayName: user.displayName ?? mergedProfile?.name,
+          reminderEnabled: mergedReminderEnabled,
+          reminderTime: mergedReminderTime,
+          userProfile: mergedProfile,
+        });
+        if (auth.currentUser?.uid !== user.uid) return;
+      }
+
+      if (upsertsToPush.length > 0 || tombstonesToPush.length > 0) {
+        await pushHabitsDeltaToCloud(user.uid, upsertsToPush, tombstonesToPush);
+        if (auth.currentUser?.uid !== user.uid) return;
+      }
+
+      clearPendingQueue(user.uid);
+
+      const postState = useTimoraStore.getState();
+      saveAccountLocalCache(user.uid, {
+        habits: postState.habits,
+        userProfile: postState.userProfile,
+        reminderEnabled: postState.reminderEnabled,
+        reminderTime: postState.reminderTime,
+      });
+
+      hydratedForUidRef.current = user.uid;
+      setSyncStatus('synced');
+      setLastSyncedLabel(format(new Date(), 'h:mm a'));
+
+      // Re-schedule local daily reminder notification after cloud hydration / new-device login!
+      const rem = await syncDailyReminderNotification(
+        postState.reminderEnabled,
+        postState.reminderTime
+      );
+      if (auth.currentUser?.uid !== user.uid) return;
+      if (rem.enabled !== postState.reminderEnabled) {
+        setReminder(rem.enabled, postState.reminderTime);
+      }
+      if (rem.message) {
+        setReminderNotice(rem.message);
+      }
+    } catch {
+      if (auth.currentUser?.uid === user.uid) {
+        setSyncStatus('error');
+      }
+    } finally {
+      if (pullInFlightUidRef.current === user.uid) {
+        pullInFlightUidRef.current = null;
+      }
+    }
+  };
+  hydrateAccountRef.current = hydrateAccount;
+
+  // Automatically retry hydration / flush queued offline edits when internet reconnects
+  useEffect(() => {
+    const onOnline = () => {
+      const user = auth.currentUser;
+      if (!user) return;
+      const pending = readPendingQueue(user.uid);
+      if (hydratedForUidRef.current !== user.uid || hasPendingChanges(pending)) {
+        void hydrateAccountRef.current(user);
+      }
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, []);
+
   // Strict per-account Firebase Auth hydration (ZERO cross-account data bleed!)
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
       const previousUid = prevUidRef.current;
       prevUidRef.current = user?.uid ?? null;
       setAuthUser(user);
+      setAuthReady(true);
 
       if (!user) {
         hydratedForUidRef.current = null;
-        pullInFlightUidRef.current = null;
+        if (previousUid && pullInFlightUidRef.current === previousUid) {
+          pullInFlightUidRef.current = null;
+        }
         setSyncStatus('idle');
         if (previousUid) {
           // Account signed out -> strictly isolate by wiping active session
@@ -271,12 +430,13 @@ export function App() {
       }
 
       // Immediately isolate: if switching between two accounts, wipe previous account's UI state first!
-      const guestHabitsBeforeSwitch = previousUid
-        ? []
-        : useTimoraStore.getState().habits.filter((h) => !h.id.startsWith('seed-'));
-      const guestProfileBeforeSwitch = previousUid
-        ? null
-        : useTimoraStore.getState().userProfile;
+      const isFromGuest = !previousUid;
+      const guestHabitsBeforeSwitch = isFromGuest
+        ? useTimoraStore.getState().habits.filter((h) => !h.id.startsWith('seed-'))
+        : [];
+      const guestProfileBeforeSwitch = isFromGuest
+        ? useTimoraStore.getState().userProfile
+        : null;
 
       if (previousUid && previousUid !== user.uid) {
         resetLocalAccountSession();
@@ -295,58 +455,11 @@ export function App() {
         replaceHabitsFromCloud([]);
       }
 
-      pullInFlightUidRef.current = user.uid;
-      setSyncStatus('syncing');
-
-      try {
-        const snapshot = await pullUserSnapshotFromCloud(user.uid);
-
-        if (snapshot.habits.length > 0) {
-          // Account already has cloud habits -> strictly use this account's own cloud data!
-          replaceHabitsFromCloud(snapshot.habits);
-          applyCloudMeta(snapshot.meta);
-        } else if (!previousUid && guestHabitsBeforeSwitch.length > 0) {
-          // First-time sign-in from guest session into a brand-new empty account -> safely save guest habits!
-          replaceHabitsFromCloud(guestHabitsBeforeSwitch);
-          const fresh = useTimoraStore.getState();
-          await pushAllToCloud(user.uid, guestHabitsBeforeSwitch, {
-            displayName: user.displayName ?? guestProfileBeforeSwitch?.name ?? fresh.userProfile?.name,
-            reminderEnabled: fresh.reminderEnabled,
-            reminderTime: fresh.reminderTime,
-            userProfile: snapshot.meta.userProfile ?? guestProfileBeforeSwitch ?? fresh.userProfile,
-          });
-          if (snapshot.meta.userProfile) applyCloudMeta(snapshot.meta);
-        } else {
-          // Brand-new empty account (or switching into empty Account B) -> strictly EMPTY (zero bleed!)
-          replaceHabitsFromCloud([]);
-          applyCloudMeta(snapshot.meta);
-          if (!snapshot.meta.userProfile && guestProfileBeforeSwitch) {
-            const fresh = useTimoraStore.getState();
-            await pushUserMetaToCloud(user.uid, {
-              displayName: user.displayName ?? guestProfileBeforeSwitch.name,
-              reminderEnabled: fresh.reminderEnabled,
-              reminderTime: fresh.reminderTime,
-              userProfile: guestProfileBeforeSwitch,
-            });
-          }
-        }
-
-        const postState = useTimoraStore.getState();
-        saveAccountLocalCache(user.uid, {
-          habits: postState.habits,
-          userProfile: postState.userProfile,
-          reminderEnabled: postState.reminderEnabled,
-          reminderTime: postState.reminderTime,
-        });
-
-        hydratedForUidRef.current = user.uid;
-        setSyncStatus('synced');
-        setLastSyncedLabel(format(new Date(), 'h:mm a'));
-      } catch {
-        setSyncStatus('error');
-      } finally {
-        pullInFlightUidRef.current = null;
-      }
+      await hydrateAccountRef.current(user, {
+        isFromGuest,
+        guestHabits: guestHabitsBeforeSwitch,
+        guestProfile: guestProfileBeforeSwitch,
+      });
     });
     return () => unsub();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -357,12 +470,16 @@ export function App() {
     nextReminderEnabled?: boolean,
     nextReminderTime?: string
   ) => {
-    const uid = authUser?.uid;
-    if (!uid || hydratedForUidRef.current !== uid) return;
+    const uid = auth.currentUser?.uid ?? authUser?.uid;
+    if (!uid) return;
+    if (hydratedForUidRef.current !== uid) {
+      enqueuePendingMeta(uid);
+      return;
+    }
     const state = useTimoraStore.getState();
     setSyncStatus('syncing');
     pushUserMetaToCloud(uid, {
-      displayName: authUser?.displayName ?? state.userProfile?.name,
+      displayName: auth.currentUser?.displayName ?? authUser?.displayName ?? state.userProfile?.name,
       reminderEnabled: nextReminderEnabled ?? state.reminderEnabled,
       reminderTime: nextReminderTime ?? state.reminderTime,
       userProfile: patchUserProfile !== undefined ? patchUserProfile : state.userProfile,
@@ -371,19 +488,29 @@ export function App() {
         setSyncStatus('synced');
         setLastSyncedLabel(format(new Date(), 'h:mm a'));
       })
-      .catch(() => setSyncStatus('error'));
+      .catch(() => {
+        enqueuePendingMeta(uid);
+        setSyncStatus('error');
+      });
   };
 
   const syncSingleHabit = (habit: Habit | null) => {
-    const uid = authUser?.uid;
-    if (!habit || !uid || hydratedForUidRef.current !== uid) return;
+    const uid = auth.currentUser?.uid ?? authUser?.uid;
+    if (!habit || !uid || suppressTimerSyncRef.current) return;
+    if (hydratedForUidRef.current !== uid) {
+      enqueuePendingUpsert(uid, habit);
+      return;
+    }
     setSyncStatus('syncing');
     upsertHabitToCloud(uid, habit)
       .then(() => {
         setSyncStatus('synced');
         setLastSyncedLabel(format(new Date(), 'h:mm a'));
       })
-      .catch(() => setSyncStatus('error'));
+      .catch(() => {
+        enqueuePendingUpsert(uid, habit);
+        setSyncStatus('error');
+      });
   };
 
   // Android Hardware Back Button hierarchy
@@ -422,6 +549,7 @@ export function App() {
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
+    let cancelled = false;
     let removeHandle: (() => void) | null = null;
 
     CapApp.addListener('backButton', () => {
@@ -459,6 +587,10 @@ export function App() {
       }
     })
       .then((h) => {
+        if (cancelled) {
+          h.remove().catch(() => {});
+          return;
+        }
         removeHandle = () => {
           h.remove().catch(() => {});
         };
@@ -466,6 +598,7 @@ export function App() {
       .catch(() => {});
 
     return () => {
+      cancelled = true;
       if (removeHandle) removeHandle();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -476,26 +609,8 @@ export function App() {
       setShowAuthModal(true);
       return;
     }
-    setSyncStatus('syncing');
-    try {
-      const fresh = useTimoraStore.getState();
-      await pushAllToCloud(
-        authUser.uid,
-        fresh.habits,
-        {
-          displayName: authUser.displayName ?? fresh.userProfile?.name,
-          reminderEnabled: fresh.reminderEnabled,
-          reminderTime: fresh.reminderTime,
-          userProfile: fresh.userProfile,
-        },
-        { pruneRemoteDeletions: true }
-      );
-      hydratedForUidRef.current = authUser.uid;
-      setSyncStatus('synced');
-      setLastSyncedLabel(format(new Date(), 'h:mm a'));
-    } catch {
-      setSyncStatus('error');
-    }
+    // Always pull -> merge -> push (never prune remote docs or push if pull fails!)
+    await hydrateAccountRef.current(authUser);
   };
 
   const handleChangeReminder = async (enabled: boolean, time?: string) => {
@@ -527,26 +642,74 @@ export function App() {
     setConfirmError(null);
 
     if (pendingConfirm === 'clearAll') {
+      const victims = useTimoraStore.getState().habits;
+      const clearedAtMs = Date.now();
+      const uid = auth.currentUser?.uid ?? authUser?.uid;
+      suppressTimerSyncRef.current = true;
       clearAllHabits();
       setPendingConfirm(null);
-      if (authUser && hydratedForUidRef.current === authUser.uid) {
-        setSyncStatus('syncing');
-        deleteAllHabitsFromCloud(authUser.uid)
-          .then(() => {
-            setSyncStatus('synced');
-            setLastSyncedLabel(format(new Date(), 'h:mm a'));
-          })
-          .catch(() => setSyncStatus('error'));
+      if (uid) {
+        if (hydratedForUidRef.current === uid) {
+          setSyncStatus('syncing');
+          tombstoneAllHabitsInCloud(uid, victims, clearedAtMs)
+            .then(() => {
+              setSyncStatus('synced');
+              setLastSyncedLabel(format(new Date(), 'h:mm a'));
+            })
+            .catch(() => {
+              enqueuePendingClearAll(uid, victims, clearedAtMs);
+              setSyncStatus('error');
+            })
+            .finally(() => {
+              suppressTimerSyncRef.current = false;
+            });
+        } else {
+          enqueuePendingClearAll(uid, victims, clearedAtMs);
+          suppressTimerSyncRef.current = false;
+        }
+      } else {
+        suppressTimerSyncRef.current = false;
       }
       return;
     }
 
     if (pendingConfirm === 'signOut') {
       setConfirmBusy(true);
-      const oldUid = authUser?.uid;
+      suppressTimerSyncRef.current = true;
+      const oldUid = auth.currentUser?.uid ?? authUser?.uid;
       try {
-        await signOutTimora().catch(() => {});
-        if (oldUid) deleteAccountLocalCache(oldUid);
+        if (oldUid) {
+          const pending = readPendingQueue(oldUid);
+          if (hasPendingChanges(pending)) {
+            if (pending.clearedAllAtMs > 0) {
+              await tombstoneAllHabitsInCloud(
+                oldUid,
+                Object.values(pending.deletes).map((d) => d.habit),
+                pending.clearedAllAtMs
+              );
+            }
+            const upserts = Object.values(pending.upserts);
+            const tombstones = Object.values(pending.deletes).map((d) => d.habit);
+            if (upserts.length > 0 || tombstones.length > 0) {
+              await pushHabitsDeltaToCloud(oldUid, upserts, tombstones);
+            }
+            if (pending.metaDirty) {
+              const st = useTimoraStore.getState();
+              await pushUserMetaToCloud(oldUid, {
+                displayName: auth.currentUser?.displayName ?? st.userProfile?.name,
+                reminderEnabled: st.reminderEnabled,
+                reminderTime: st.reminderTime,
+                userProfile: st.userProfile,
+              });
+            }
+            clearPendingQueue(oldUid);
+          }
+        }
+        await signOutTimora();
+        if (oldUid) {
+          deleteAccountLocalCache(oldUid);
+          clearPendingQueue(oldUid);
+        }
         hydratedForUidRef.current = null;
         prevUidRef.current = null;
         setAuthUser(null);
@@ -555,7 +718,14 @@ export function App() {
         resetLocalAccountSession();
         void syncDailyReminderNotification(false, reminderTime);
         setPendingConfirm(null);
+      } catch (err: unknown) {
+        setConfirmError(
+          err instanceof Error && err.message
+            ? `Could not sign out safely (unsynced data kept): ${mapAuthError(err)}`
+            : 'Unsynced changes could not be backed up. Connect to the internet and try again.'
+        );
       } finally {
+        suppressTimerSyncRef.current = false;
         setConfirmBusy(false);
       }
       return;
@@ -568,11 +738,13 @@ export function App() {
       }
       const oldUid = authUser.uid;
       setConfirmBusy(true);
+      suppressTimerSyncRef.current = true;
       try {
         await deleteAccountTimora({
           wipeCloudData: deleteAllUserCloudData,
         });
         deleteAccountLocalCache(oldUid);
+        clearPendingQueue(oldUid);
         hydratedForUidRef.current = null;
         prevUidRef.current = null;
         setAuthUser(null);
@@ -584,6 +756,7 @@ export function App() {
       } catch (err: unknown) {
         setConfirmError(mapAuthError(err));
       } finally {
+        suppressTimerSyncRef.current = false;
         setConfirmBusy(false);
       }
     }
@@ -656,12 +829,12 @@ export function App() {
   );
   const effectiveDemoMode = isDemoAdmin && demoMode;
 
-  // Strictly turn Demo Mode OFF for guests & every non-admin account
+  // Strictly turn Demo Mode OFF for guests & every non-admin account (only after auth resolves!)
   useEffect(() => {
-    if (!isDemoAdmin && demoMode) {
+    if (authReady && !isDemoAdmin && demoMode) {
       setDemoMode(false);
     }
-  }, [isDemoAdmin, demoMode, setDemoMode]);
+  }, [authReady, isDemoAdmin, demoMode, setDemoMode]);
 
   const handleAdvanceDemo = (habit: Habit) => {
     if (!isDemoAdmin || habit.archived) return;
@@ -730,18 +903,27 @@ export function App() {
 
   const handleDeleteHabitConfirmed = () => {
     if (!deleteCandidate) return;
-    const id = deleteCandidate.id;
-    deleteHabit(id);
+    const victim = deleteCandidate;
+    const deletedAtMs = Date.now();
+    const uid = auth.currentUser?.uid ?? authUser?.uid;
+    deleteHabit(victim.id);
     setSelectedHabitId(null);
     setDeleteCandidate(null);
-    if (authUser && hydratedForUidRef.current === authUser.uid) {
-      setSyncStatus('syncing');
-      deleteHabitFromCloud(authUser.uid, id)
-        .then(() => {
-          setSyncStatus('synced');
-          setLastSyncedLabel(format(new Date(), 'h:mm a'));
-        })
-        .catch(() => setSyncStatus('error'));
+    if (uid) {
+      if (hydratedForUidRef.current === uid) {
+        setSyncStatus('syncing');
+        writeHabitTombstoneToCloud(uid, victim, deletedAtMs)
+          .then(() => {
+            setSyncStatus('synced');
+            setLastSyncedLabel(format(new Date(), 'h:mm a'));
+          })
+          .catch(() => {
+            enqueuePendingDelete(uid, victim, deletedAtMs);
+            setSyncStatus('error');
+          });
+      } else {
+        enqueuePendingDelete(uid, victim, deletedAtMs);
+      }
     }
   };
 

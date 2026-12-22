@@ -1,11 +1,34 @@
 {
-  "versionCode": 10,
-  "versionName": "2.0.9",
+  "versionCode": 12,
+  "versionName": "2.0.11",
   "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "sha256": "4be9ab8b34ab28426bd4a7aeda8227e0d665d363b9fa233d588c8d64865c3732",
-  "notes": "Demo Mode locked strictly to admin Google account (kumardevanshu3001@gmail.com), gorgeous horizontal tick-ruler clock picker for custom habit start time inside Break a habit sheet, and updated live serif preview card.",
-  "updatedAt": "2026-12-22T18:39:00Z",
+  "sha256": "a51a1f6a1c34f09f0d7b5a26315fb910fb98ae1ae312a630051eedca95a426f3",
+  "notes": "Reliability & Cloud Sync v2: fixed pull-merge-push sync (zero remote deletion loss), tombstone deletes, offline pending queue, live 24h timer cloud sync, archive timer pause, reminder re-sync, admin auth-ready guard, and OTA dialog guards.",
+  "updatedAt": "2026-12-22T19:04:00Z",
   "releases": [
+    {
+      "versionCode": 12,
+      "versionName": "2.0.11",
+      "updatedAt": "2026-12-22T19:04:00Z",
+      "points": [
+        "Manual Sync now safely runs pull -> merge -> push (removed destructive remote pruning and null profile overwrites)",
+        "Added conflict-safe updatedAtMs merge & deletedAtMs tombstones so Fall resets and deletes never resurrect across devices",
+        "Added per-account offline pending sync queue with automatic online retry and safe Sign Out flush checks",
+        "Fixed live 24h timer auto-complete cloud sync (no stale auth closure) and guarded uploads during Clear All / Account Delete",
+        "Fixed Archive to pause quit timers (archivedAtMs) so unarchiving never adds phantom days, and preserved Calendar history on Fall",
+        "Re-scheduled local Daily Reminder notifications after cloud hydration and fixed Demo Mode auth-ready check, Back/Date listeners, login nudge scheduling, sheet drag reset, and OTA silent-check/web download handling"
+      ]
+    },
+    {
+      "versionCode": 11,
+      "versionName": "2.0.10",
+      "updatedAt": "2026-12-22T18:49:00Z",
+      "points": [
+        "Split Ruler Time Picker into 3 independent horizontal tracks (Hour 00-23, Min 00-59, Sec 00-59) so each moves freely without affecting the others",
+        "Fixed midnight clamping bug — picking a time ahead of Now automatically shifts to Yesterday so sliders never snap back or freeze",
+        "Switched all live timer digits (HH:MM:SS) from serif to crisp geometric Plus Jakarta Sans with tabular numerals"
+      ]
+    },
     {
       "versionCode": 10,
       "versionName": "2.0.9",

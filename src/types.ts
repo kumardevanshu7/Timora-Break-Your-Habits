@@ -79,6 +79,12 @@ export interface Habit {
   createdAt: string;
   /** True when moved to Archived tab */
   archived?: boolean;
+  /** Unix ms timestamp when habit was archived (freezes quit timer until unarchived) */
+  archivedAtMs?: number | null;
+  /** Last local modification Unix ms timestamp (conflict-safe cloud merge) */
+  updatedAtMs?: number;
+  /** Soft-delete tombstone Unix ms timestamp for cross-device deletion sync */
+  deletedAtMs?: number | null;
   /** Demo simulated day offset */
   lastSimulatedDate?: string;
 }

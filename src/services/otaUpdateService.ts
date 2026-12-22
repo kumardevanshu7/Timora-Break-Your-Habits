@@ -80,7 +80,7 @@ export interface OtaPlatformBridge {
     infoMap: OtaVersionInfo;
     githubRepo: string;
     liveSiteBaseUrl: string;
-  }): Promise<{ started?: boolean; mirror?: string; archiveVersionCode?: number }>;
+  }): Promise<{ started?: boolean; mirror?: string; archiveVersionCode?: number; openedWeb?: boolean }>;
   cancelDownload?(): Promise<void>;
   consumeJustUpdated(): Promise<OtaJustUpdatedResult>;
   openInstallPermissionSettings(): Promise<{ opened: boolean }>;
@@ -206,7 +206,7 @@ interface NativeOtaPlugin {
     infoMap: OtaVersionInfo;
     githubRepo: string;
     liveSiteBaseUrl: string;
-  }): Promise<{ started?: boolean; mirror?: string; archiveVersionCode?: number }>;
+  }): Promise<{ started?: boolean; mirror?: string; archiveVersionCode?: number; openedWeb?: boolean }>;
   cancelDownload(): Promise<{ cancelled: boolean }>;
   consumeJustUpdated(): Promise<OtaJustUpdatedResult>;
   openInstallPermissionSettings(): Promise<{ opened: boolean }>;
@@ -301,12 +301,14 @@ export class CapacitorOtaBridge implements OtaPlatformBridge {
     if (this.isNativeAndroid) {
       return NativeOta.downloadAndInstall(args);
     }
-    if (args.infoMap.apkUrl && isAllowedApkUrl(args.infoMap.apkUrl, args.liveSiteBaseUrl)) {
-      window.open(args.infoMap.apkUrl, '_blank', 'noopener,noreferrer');
-    } else if (args.infoMap.apkUrl) {
+    if (!args.infoMap.apkUrl) {
+      throw new Error('Update download link is unavailable right now.');
+    }
+    if (!isAllowedApkUrl(args.infoMap.apkUrl, args.liveSiteBaseUrl)) {
       throw new Error('Blocked untrusted update URL.');
     }
-    return { started: true, mirror: args.infoMap.mirror };
+    window.open(args.infoMap.apkUrl, '_blank', 'noopener,noreferrer');
+    return { started: true, mirror: args.infoMap.mirror, openedWeb: true };
   }
 
   async cancelDownload(): Promise<void> {
@@ -492,7 +494,7 @@ export class OtaUpdateController {
       // Proceed silently to check
     }
 
-    // 2. Silent check — keep modal hidden, only expose floating popup & dot
+    // 2. Silent check — NEVER clobber `uiState` in case user opened manual check or download dialog
     try {
       const info = await this.bridge.checkForUpdate({
         githubRepo: this.githubRepo,
@@ -504,18 +506,15 @@ export class OtaUpdateController {
           availableUpdate: info,
           hasAvailableUpdate: true,
           popupDismissed: false,
-          uiState: { kind: 'hidden' },
         });
       } else {
         this.emit({
           availableUpdate: null,
           hasAvailableUpdate: false,
-          uiState: { kind: 'hidden' },
         });
       }
     } catch {
       // Stay completely silent on background check failure (e.g. offline launch)
-      this.emit({ uiState: { kind: 'hidden' } });
     }
   }
 
@@ -587,11 +586,15 @@ export class OtaUpdateController {
       },
     });
     try {
-      await this.bridge.downloadAndInstall({
+      const res = await this.bridge.downloadAndInstall({
         infoMap: target,
         githubRepo: this.githubRepo,
         liveSiteBaseUrl: this.liveSiteBaseUrl,
       });
+      // On web preview there are no native progress events, so close cleanly instead of hanging at 0%
+      if (res?.openedWeb) {
+        this.emit({ uiState: { kind: 'hidden' } });
+      }
     } catch (e) {
       this.emit({
         uiState: {

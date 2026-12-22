@@ -57,6 +57,7 @@ export function useCurrentDateKey(): { todayISO: string; currentDate: Date } {
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', onFocus);
 
+    let cancelled = false;
     let capListenerRemove: (() => void) | null = null;
     if (Capacitor.isNativePlatform()) {
       CapApp.addListener('appStateChange', ({ isActive }) => {
@@ -66,6 +67,10 @@ export function useCurrentDateKey(): { todayISO: string; currentDate: Date } {
         }
       })
         .then((h) => {
+          if (cancelled) {
+            h.remove().catch(() => {});
+            return;
+          }
           capListenerRemove = () => {
             h.remove().catch(() => {});
           };
@@ -74,6 +79,7 @@ export function useCurrentDateKey(): { todayISO: string; currentDate: Date } {
     }
 
     return () => {
+      cancelled = true;
       if (midnightTimer !== null) window.clearTimeout(midnightTimer);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', onFocus);

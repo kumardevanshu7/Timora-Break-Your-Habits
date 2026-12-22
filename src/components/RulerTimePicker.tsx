@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { addDays, format } from 'date-fns';
 import { Calendar } from 'lucide-react';
 import { hapticTap } from '../utils/haptics';
@@ -9,135 +9,247 @@ interface RulerTimePickerProps {
   onChangeMs: (nextMs: number) => void;
 }
 
-const STEP_MINUTES = 15;
-const TOTAL_STEPS = (24 * 60) / STEP_MINUTES; // 96 ticks (00:00 -> 23:45)
-const TICK_SPACING_PX = 18; // spacing between consecutive 15-min ticks
+interface SingleRulerProps {
+  label: string;
+  count: number;
+  value: number;
+  accent?: string;
+  spacingPx?: number;
+  onChange: (nextVal: number) => void;
+  formatTick?: (v: number) => string;
+  majorEvery?: number;
+}
 
-function to12HourParts(totalMinutes: number): { label: string; hour24: number; min: number } {
-  const clamped = ((totalMinutes % 1440) + 1440) % 1440;
-  const h24 = Math.floor(clamped / 60);
-  const m = clamped % 60;
-  const period = h24 >= 12 ? 'PM' : 'AM';
-  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  return {
-    label: `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`,
-    hour24: h24,
-    min: m,
+const SingleHorizontalRuler: React.FC<SingleRulerProps> = ({
+  label,
+  count,
+  value,
+  accent = '#0A84FF',
+  spacingPx = 30,
+  onChange,
+  formatTick = (v) => String(v).padStart(2, '0'),
+  majorEvery = 5,
+}) => {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const debounceRef = useRef<number | null>(null);
+  const isUserScrollingRef = useRef(false);
+  const scrollIdleRef = useRef<number | null>(null);
+  const lastHapticRef = useRef(value);
+
+  // Sync ruler scroll position when value changes externally (e.g. "Now" / "Yesterday" / tap)
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || isUserScrollingRef.current) return;
+    const targetLeft = value * spacingPx;
+    if (Math.abs(el.scrollLeft - targetLeft) > 3) {
+      el.scrollTo({ left: targetLeft, behavior: 'smooth' });
+    }
+    lastHapticRef.current = value;
+  }, [value, spacingPx]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
+      if (scrollIdleRef.current !== null) window.clearTimeout(scrollIdleRef.current);
+    };
+  }, []);
+
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    isUserScrollingRef.current = true;
+
+    const raw = Math.round(el.scrollLeft / spacingPx);
+    const next = Math.max(0, Math.min(count - 1, raw));
+
+    if (next !== lastHapticRef.current) {
+      lastHapticRef.current = next;
+      hapticTap();
+    }
+
+    if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
+    debounceRef.current = window.setTimeout(() => {
+      onChange(next);
+    }, 20);
+
+    if (scrollIdleRef.current !== null) window.clearTimeout(scrollIdleRef.current);
+    scrollIdleRef.current = window.setTimeout(() => {
+      isUserScrollingRef.current = false;
+    }, 180);
   };
-}
 
-function formatHour12Short(h24: number): string {
-  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  return String(h12).padStart(2, '0');
-}
+  return (
+    <div className="flex items-center gap-2">
+      {/* Compact axis badge */}
+      <div className="w-10 shrink-0 text-left">
+        <span className="text-[9.5px] font-extrabold uppercase tracking-wider text-neutral-500 block leading-none">
+          {label}
+        </span>
+        <span
+          className="text-[14px] font-bold tabular-nums leading-tight block mt-0.5"
+          style={{ color: accent }}
+        >
+          {formatTick(value)}
+        </span>
+      </div>
+
+      {/* Independent Horizontal Tick Track */}
+      <div className="relative flex-1 h-[50px] rounded-2xl bg-white border border-neutral-200/75 overflow-hidden select-none">
+        {/* Soft left/right fade masks */}
+        <div className="absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-white to-transparent z-20 pointer-events-none" />
+        <div className="absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-white to-transparent z-20 pointer-events-none" />
+
+        {/* Fixed Elevated Center Capsule + Needle */}
+        <div
+          aria-hidden="true"
+          className="absolute left-1/2 -translate-x-1/2 top-1 bottom-1 w-[34px] rounded-xl bg-sky-50/75 border border-sky-200/80 shadow-sm z-10 pointer-events-none flex flex-col items-center justify-end pb-1"
+        >
+          <div
+            className="w-[2.5px] h-3.5 rounded-full"
+            style={{ backgroundColor: accent, boxShadow: `0 0 8px ${accent}66` }}
+          />
+        </div>
+
+        <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          className="relative z-20 h-full overflow-x-auto no-scrollbar flex items-center snap-x snap-mandatory"
+          style={{
+            WebkitOverflowScrolling: 'touch',
+            paddingLeft: `calc(50% - ${spacingPx / 2}px)`,
+            paddingRight: `calc(50% - ${spacingPx / 2}px)`,
+          }}
+        >
+          {Array.from({ length: count }, (_, idx) => {
+            const isSelected = idx === value;
+            const isMajor = idx % majorEvery === 0;
+            return (
+              <button
+                key={idx}
+                type="button"
+                aria-label={`${label} ${formatTick(idx)}`}
+                onClick={() => {
+                  hapticTap();
+                  isUserScrollingRef.current = false;
+                  onChange(idx);
+                }}
+                style={{ width: spacingPx }}
+                className="shrink-0 h-full flex flex-col items-center justify-between pt-1.5 pb-1.5 snap-center"
+              >
+                <span
+                  className={`text-[11px] tabular-nums leading-none transition-colors ${
+                    isSelected
+                      ? 'font-bold'
+                      : isMajor
+                        ? 'font-semibold text-neutral-500'
+                        : 'font-medium text-neutral-400'
+                  }`}
+                  style={isSelected ? { color: accent } : undefined}
+                >
+                  {formatTick(idx)}
+                </span>
+                <span
+                  className={`block rounded-full transition-opacity ${
+                    isSelected
+                      ? 'opacity-0 w-[2px] h-3'
+                      : isMajor
+                        ? 'w-[1.8px] h-3.5 bg-neutral-400/80'
+                        : 'w-[1.2px] h-2 bg-neutral-300'
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 /**
- * Horizontal tick-ruler clock picker inspired by Pic 3:
- * - Sky-blue date pill + crisp selected time readout
- * - Scrollable horizontal ruler with major hour ticks & 15m minor ticks
- * - Elevated frosted center capsule with blue vertical needle indicator
- * - Supports quick Today / Yesterday / custom date + fine -5m/+5m/Now adjustments
+ * Independent Multi-Track Horizontal Ruler Clock Picker:
+ * - Separate HOUR (00-23), MINUTE (00-59), and SECOND (00-59) sliders — NEVER locked together!
+ * - Smoothly shifts Today -> Yesterday automatically if chosen time is ahead of current clock,
+ *   so sliders never fight or clamp back while dragging!
  */
 export const RulerTimePicker: React.FC<RulerTimePickerProps> = ({
   valueMs,
   onChangeMs,
 }) => {
-  const nowRef = useRef(Date.now());
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const scrollTimerRef = useRef<number | null>(null);
-  const isProgrammaticRef = useRef(false);
-  const lastHourRef = useRef<number>(-1);
+  const [dateISO, setDateISO] = useState(() => format(new Date(valueMs), 'yyyy-MM-dd'));
+  const [hour, setHour] = useState(() => new Date(valueMs).getHours());
+  const [minute, setMinute] = useState(() => new Date(valueMs).getMinutes());
+  const [second, setSecond] = useState(() => new Date(valueMs).getSeconds());
+  const [autoShiftedYesterday, setAutoShiftedYesterday] = useState(false);
 
-  const selectedDateObj = useMemo(() => new Date(valueMs), [valueMs]);
-  const dateISO = format(selectedDateObj, 'yyyy-MM-dd');
-  const todayISO = format(new Date(nowRef.current), 'yyyy-MM-dd');
-  const yesterdayISO = format(addDays(new Date(nowRef.current), -1), 'yyyy-MM-dd');
+  const lastExternalMsRef = useRef(valueMs);
 
-  const selectedMinutes =
-    selectedDateObj.getHours() * 60 + selectedDateObj.getMinutes();
-
-  const [isClampedNotice, setIsClampedNotice] = useState(false);
-
-  const emitDateTime = (targetDateISO: string, minutesInDay: number) => {
-    const [y, m, d] = targetDateISO.split('-').map(Number);
-    const h = Math.floor(minutesInDay / 60);
-    const min = minutesInDay % 60;
-    const candidate = new Date(y, m - 1, d, h, min, 0, 0).getTime();
-    const now = Date.now();
-    nowRef.current = now;
-    if (candidate > now) {
-      setIsClampedNotice(true);
-      onChangeMs(now);
-    } else {
-      setIsClampedNotice(false);
-      onChangeMs(candidate);
+  // Sync local axes only when parent pushes a genuinely different habit (e.g. opening Edit sheet)
+  useEffect(() => {
+    if (Math.abs(valueMs - lastExternalMsRef.current) > 2000) {
+      const d = new Date(valueMs);
+      setDateISO(format(d, 'yyyy-MM-dd'));
+      setHour(d.getHours());
+      setMinute(d.getMinutes());
+      setSecond(d.getSeconds());
+      setAutoShiftedYesterday(false);
+      lastExternalMsRef.current = valueMs;
     }
+  }, [valueMs]);
+
+  const nowDate = new Date();
+  const todayISO = format(nowDate, 'yyyy-MM-dd');
+  const yesterdayISO = format(addDays(nowDate, -1), 'yyyy-MM-dd');
+
+  const commit = (nextDateISO: string, h: number, m: number, s: number) => {
+    const [y, mo, d] = nextDateISO.split('-').map(Number);
+    let effectiveDateISO = nextDateISO;
+    let candidate = new Date(y, mo - 1, d, h, m, s, 0).getTime();
+    const nowMs = Date.now();
+    let shifted = false;
+
+    // Never freeze/clamp the user's sliders! If they pick a time ahead of Now on Today,
+    // gracefully shift the effective start date to Yesterday so the sliders move freely!
+    if (candidate > nowMs && nextDateISO === format(new Date(nowMs), 'yyyy-MM-dd')) {
+      const prev = new Date(y, mo - 1, d - 1, h, m, s, 0);
+      candidate = prev.getTime();
+      effectiveDateISO = format(prev, 'yyyy-MM-dd');
+      shifted = true;
+    } else if (candidate > nowMs) {
+      candidate = nowMs;
+    }
+
+    setDateISO(effectiveDateISO);
+    setHour(h);
+    setMinute(m);
+    setSecond(s);
+    setAutoShiftedYesterday(shifted);
+    lastExternalMsRef.current = candidate;
+    onChangeMs(candidate);
   };
 
-  // Sync ruler scroll position whenever valueMs changes from date/preset buttons
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const targetScrollLeft = (selectedMinutes / STEP_MINUTES) * TICK_SPACING_PX;
-    if (Math.abs(el.scrollLeft - targetScrollLeft) > 8) {
-      isProgrammaticRef.current = true;
-      el.scrollLeft = targetScrollLeft;
-      window.setTimeout(() => {
-        isProgrammaticRef.current = false;
-      }, 80);
-    }
-    lastHourRef.current = Math.floor(selectedMinutes / 60);
-  }, [selectedMinutes, dateISO]);
-
-  const handleRulerScroll = () => {
-    const el = scrollRef.current;
-    if (!el || isProgrammaticRef.current) return;
-
-    const rawStep = Math.round(el.scrollLeft / TICK_SPACING_PX);
-    const clampedStep = Math.max(0, Math.min(TOTAL_STEPS - 1, rawStep));
-    const nextMinutes = clampedStep * STEP_MINUTES;
-    const nextHour = Math.floor(nextMinutes / 60);
-
-    if (nextHour !== lastHourRef.current) {
-      lastHourRef.current = nextHour;
-      hapticTap();
-    }
-
-    if (scrollTimerRef.current !== null) {
-      window.clearTimeout(scrollTimerRef.current);
-    }
-    scrollTimerRef.current = window.setTimeout(() => {
-      emitDateTime(dateISO, nextMinutes);
-    }, 35);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (scrollTimerRef.current !== null) {
-        window.clearTimeout(scrollTimerRef.current);
-      }
-    };
-  }, []);
-
-  const currentParts = to12HourParts(selectedMinutes);
+  const period = hour >= 12 ? 'PM' : 'AM';
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  const display12 = `${String(h12).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')} ${period}`;
   const elapsedPreviewMs = Math.max(0, Date.now() - valueMs);
+
   const pillLabel =
     dateISO === todayISO
       ? 'Today'
       : dateISO === yesterdayISO
         ? 'Yesterday'
-        : format(selectedDateObj, 'MMM d, yyyy');
+        : format(new Date(`${dateISO}T00:00:00`), 'MMM d, yyyy');
 
   return (
     <div
-      className="rounded-[26px] bg-gradient-to-b from-[#F8FAFC] to-[#FFFFFF] border border-neutral-200/80 p-3.5 shadow-card overflow-hidden"
+      className="rounded-[26px] bg-gradient-to-b from-[#F8FAFC] to-[#FFFFFF] border border-neutral-200/80 p-3.5 shadow-card overflow-hidden space-y-2.5"
       onTouchStart={(e) => e.stopPropagation()}
       onTouchMove={(e) => e.stopPropagation()}
       onTouchEnd={(e) => e.stopPropagation()}
       data-lenis-prevent
     >
       {/* Quick Date Row */}
-      <div className="flex items-center justify-between gap-2 mb-3">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           {[
             { label: 'Today', iso: todayISO },
@@ -150,7 +262,7 @@ export const RulerTimePicker: React.FC<RulerTimePickerProps> = ({
                 type="button"
                 onClick={() => {
                   hapticTap();
-                  emitDateTime(btn.iso, selectedMinutes);
+                  commit(btn.iso, hour, minute, second);
                 }}
                 className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition active:scale-95 ${
                   active
@@ -175,7 +287,7 @@ export const RulerTimePicker: React.FC<RulerTimePickerProps> = ({
             onChange={(e) => {
               if (e.target.value) {
                 hapticTap();
-                emitDateTime(e.target.value, selectedMinutes);
+                commit(e.target.value, hour, minute, second);
               }
             }}
             className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
@@ -183,159 +295,71 @@ export const RulerTimePicker: React.FC<RulerTimePickerProps> = ({
         </label>
       </div>
 
-      {/* Header Pill + Crisp Blue Time Readout (Pic 3 style!) */}
-      <div className="relative text-center pt-1 pb-2">
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-0 -top-1 text-[44px] font-black tracking-[0.14em] text-neutral-200/50 select-none pointer-events-none leading-none"
-        >
-          CLOCK
-        </span>
-        <div className="relative z-10 inline-flex items-center px-3.5 py-1 rounded-full bg-[#0A84FF] text-white text-[11.5px] font-extrabold shadow-[0_6px_16px_rgba(10,132,255,0.3)]">
-          {pillLabel}
-        </div>
-        <p className="relative z-10 mt-1.5 text-[18px] font-extrabold text-[#0A84FF] tracking-tight tabular-nums">
-          {currentParts.label}
-        </p>
-      </div>
-
-      {/* Horizontal Tick Ruler with Frosted Center Capsule & Blue Needle */}
-      <div className="relative h-[106px] my-1 select-none">
-        {/* Left & Right edge fades */}
-        <div className="absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-[#FAFBFD] to-transparent z-20 pointer-events-none" />
-        <div className="absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#FAFBFD] to-transparent z-20 pointer-events-none" />
-
-        {/* Fixed Elevated Center Capsule + Blue Needle (Pic 3 centerpiece!) */}
-        <div
-          aria-hidden="true"
-          className="absolute left-1/2 -translate-x-1/2 top-0.5 bottom-0.5 w-[50px] rounded-[18px] bg-white border border-sky-100/90 shadow-[0_8px_24px_rgba(15,23,42,0.1)] z-10 pointer-events-none flex flex-col items-center justify-center"
-        >
-          <div className="w-[2.5px] h-10 rounded-full bg-[#0A84FF] shadow-[0_0_8px_rgba(10,132,255,0.5)]" />
-        </div>
-
-        {/* Scrollable Ruler Track */}
-        <div
-          ref={scrollRef}
-          onScroll={handleRulerScroll}
-          className="relative z-20 h-full overflow-x-auto no-scrollbar flex items-center snap-x snap-mandatory"
-          style={{
-            WebkitOverflowScrolling: 'touch',
-            paddingLeft: 'calc(50% - 9px)',
-            paddingRight: 'calc(50% - 9px)',
-          }}
-        >
-          {Array.from({ length: TOTAL_STEPS }, (_, idx) => {
-            const mins = idx * STEP_MINUTES;
-            const isMajor = mins % 60 === 0;
-            const h24 = Math.floor(mins / 60);
-            const isNearSelected = Math.abs(mins - selectedMinutes) < STEP_MINUTES;
-
-            return (
-              <button
-                key={idx}
-                type="button"
-                aria-label={`Select ${to12HourParts(mins).label}`}
-                onClick={() => {
-                  hapticTap();
-                  emitDateTime(dateISO, mins);
-                }}
-                style={{ width: TICK_SPACING_PX }}
-                className="shrink-0 h-full flex flex-col items-center justify-between py-2.5 snap-center"
-              >
-                {/* Top 24h Hour Label */}
-                <span
-                  className={`text-[12px] font-bold tabular-nums leading-none h-3.5 transition-colors ${
-                    isMajor
-                      ? isNearSelected
-                        ? 'text-[#0A84FF]'
-                        : 'text-neutral-500'
-                      : 'opacity-0'
-                  }`}
-                >
-                  {isMajor ? String(h24).padStart(2, '0') : '00'}
-                </span>
-
-                {/* Tick Line */}
-                <span
-                  className={`block rounded-full transition-colors ${
-                    isNearSelected
-                      ? 'w-[2px] h-8 opacity-0'
-                      : isMajor
-                        ? 'w-[2px] h-9 bg-neutral-400/75'
-                        : 'w-[1.5px] h-4 bg-neutral-300/90'
-                  }`}
-                />
-
-                {/* Bottom 12h Label */}
-                <span
-                  className={`text-[12px] font-semibold tabular-nums leading-none h-3.5 transition-colors ${
-                    isMajor
-                      ? isNearSelected
-                        ? 'text-neutral-700'
-                        : 'text-neutral-400'
-                      : 'opacity-0'
-                  }`}
-                >
-                  {isMajor ? formatHour12Short(h24) : '00'}
-                </span>
-              </button>
-            );
-          })}
+      {/* Selected Time Readout Pill */}
+      <div className="text-center pt-0.5 pb-1">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#0A84FF] text-white text-[11.5px] font-bold shadow-[0_6px_14px_rgba(10,132,255,0.28)]">
+          <span>{pillLabel}</span>
+          <span className="opacity-65">•</span>
+          <span className="tabular-nums tracking-wide">{display12}</span>
         </div>
       </div>
 
-      {/* Bottom Summary + Fine Minute Adjusters */}
-      <div className="mt-2 pt-2.5 border-t border-neutral-100 flex items-center justify-between gap-2">
+      {/* 3 Completely Independent Rulers: HOUR, MIN, SEC */}
+      <div className="space-y-2">
+        <SingleHorizontalRuler
+          label="Hour"
+          count={24}
+          value={hour}
+          accent="#0A84FF"
+          spacingPx={34}
+          majorEvery={3}
+          onChange={(h) => commit(dateISO, h, minute, second)}
+        />
+        <SingleHorizontalRuler
+          label="Min"
+          count={60}
+          value={minute}
+          accent="#0EA5E9"
+          spacingPx={30}
+          majorEvery={5}
+          onChange={(m) => commit(dateISO, hour, m, second)}
+        />
+        <SingleHorizontalRuler
+          label="Sec"
+          count={60}
+          value={second}
+          accent="#10B981"
+          spacingPx={30}
+          majorEvery={10}
+          onChange={(s) => commit(dateISO, hour, minute, s)}
+        />
+      </div>
+
+      {/* Footer Live Preview + Reset Now */}
+      <div className="pt-2 border-t border-neutral-100 flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[13.5px] font-extrabold text-[#171717] tabular-nums leading-tight">
-            {currentParts.label}
-          </p>
-          <p className="text-[10.5px] font-semibold text-neutral-500 tabular-nums mt-0.5 truncate">
-            {isClampedNotice
-              ? 'Clamped to current time'
+          <p className="text-[11px] font-semibold text-neutral-500 tabular-nums truncate">
+            {autoShiftedYesterday
+              ? `Auto-set Yesterday • Running ${formatTotalHoursTimer(elapsedPreviewMs)}`
               : `Timer starts at ${formatTotalHoursTimer(elapsedPreviewMs)}`}
           </p>
         </div>
-
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              hapticTap();
-              const next = Math.max(0, valueMs - 5 * 60 * 1000);
-              setIsClampedNotice(false);
-              onChangeMs(next);
-            }}
-            className="h-7 px-2 rounded-full bg-white border border-neutral-200 text-[10.5px] font-bold text-neutral-700 active:scale-95 transition"
-          >
-            −5m
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              hapticTap();
-              const next = Math.min(Date.now(), valueMs + 5 * 60 * 1000);
-              setIsClampedNotice(false);
-              onChangeMs(next);
-            }}
-            className="h-7 px-2 rounded-full bg-white border border-neutral-200 text-[10.5px] font-bold text-neutral-700 active:scale-95 transition"
-          >
-            +5m
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              hapticTap();
-              const now = Date.now();
-              nowRef.current = now;
-              setIsClampedNotice(false);
-              onChangeMs(now);
-            }}
-            className="h-7 px-2.5 rounded-full bg-[#0A84FF]/10 text-[#0A84FF] text-[10.5px] font-extrabold active:scale-95 transition"
-          >
-            Now
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            const n = new Date();
+            commit(
+              format(n, 'yyyy-MM-dd'),
+              n.getHours(),
+              n.getMinutes(),
+              n.getSeconds()
+            );
+          }}
+          className="h-7 px-3 rounded-full bg-[#0A84FF]/10 text-[#0A84FF] text-[11px] font-extrabold active:scale-95 transition shrink-0"
+        >
+          Reset Now
+        </button>
       </div>
     </div>
   );

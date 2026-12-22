@@ -94,6 +94,9 @@ export function useSheetDragClose({
       if (dy > 6) {
         setIsDragging(true);
         updateDragY(dy);
+      } else {
+        setIsDragging(false);
+        updateDragY(0);
       }
     },
     onTouchEnd,
