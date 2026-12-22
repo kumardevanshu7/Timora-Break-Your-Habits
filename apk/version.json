@@ -1,11 +1,26 @@
 {
-  "versionCode": 5,
-  "versionName": "2.0.4",
+  "versionCode": 6,
+  "versionName": "2.0.5",
   "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "sha256": "20088368fc563263442cb8d21634511bba4d03b4eb02a54b7f972252d7241c40",
-  "notes": "Major security, cloud sync, reliability, and Play-readiness audit release: safe cloud merge & delete sync, in-app account deletion, OTA SHA-256 + signing cert check, Play vs sideload flavors, real local notifications, Android back button, ErrorBoundary, celebration queue, midnight rollover, and Calendar month history.",
-  "updatedAt": "2026-12-22T15:50:00Z",
+  "sha256": "467de8f2595c245d64a20549a82e395aa3e5366ff3f4c6803034cbb3c14c5099",
+  "notes": "Real scroll-driven onboarding line across all 4 slides, Google-only sign-in with 2x/day reminder nudge, zero sample data, strict per-account isolation, swipeable date header, swipe-to-edit/delete habit rows, clean Girl Stage 7 crest, and top spacing polish.",
+  "updatedAt": "2026-12-22T16:45:00Z",
   "releases": [
+    {
+      "versionCode": 6,
+      "versionName": "2.0.5",
+      "updatedAt": "2026-12-22T16:45:00Z",
+      "points": [
+        "Real scroll-driven onboarding line (no auto-slide) with continuous SVG path across all 4 slides and Scroll down button",
+        "Google-only Sign-In (Email auth removed) with direct launch into clean app and smart 2x/day login reminder (5-6h gap)",
+        "Removed all pre-filled sample data and Restore Sample Habits; strict per-account local & cloud isolation",
+        "Swipe left/right on date header (plus < / > arrows and Today pill) to check or update previous days",
+        "Swipe left on a habit bar for Delete (right) and swipe right for Edit (left)",
+        "Replaced missing Girl Stage 7 chibi placeholder with clean mystery '?' crest until artwork is added",
+        "Re-triggers the intro scroll story once after app update while preserving existing user habits",
+        "Added generous top status-bar spacing and crisp active highlight for Stage 1-10 preview pills"
+      ]
+    },
     {
       "versionCode": 5,
       "versionName": "2.0.4",

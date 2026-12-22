@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { HelpCircle } from 'lucide-react';
 import {
   getEvolutionImageSrc,
   hasEvolutionImage,
@@ -6,7 +7,6 @@ import {
   type EvolutionAura,
   type EvolutionStage,
 } from '../config/evolution';
-import { CloudBallMascot } from './CloudBallMascot';
 
 interface EvolutionCharacterProps {
   stage: EvolutionStage;
@@ -51,9 +51,9 @@ function getAuraPalette(aura: EvolutionAura): { inner: string; outer: string; sp
 }
 
 /**
- * Renders the user's real Boy/Girl Level 1-100 Evolution PNG artwork
- * with stage-matched physics motion, live aura effects, crackling lightning,
- * locked Pokédex silhouettes, and graceful fallback for missing art slots.
+ * Renders the user's real Boy/Girl Level 1-100 Evolution PNG artwork.
+ * When an artwork file hasn't been uploaded yet (e.g. girl-07.png), displays
+ * a clean mystery "?" evolution crest instead of a mismatched chibi flame!
  */
 export const EvolutionCharacter: React.FC<EvolutionCharacterProps> = ({
   stage,
@@ -71,6 +71,7 @@ export const EvolutionCharacter: React.FC<EvolutionCharacterProps> = ({
   useEffect(() => {
     setImgFailed(false);
   }, [imgSrc]);
+
   const palette = !lockedSilhouette && !compact ? getAuraPalette(stage.aura) : null;
   const isStrongAura =
     stage.aura === 'ssj1' ||
@@ -85,25 +86,14 @@ export const EvolutionCharacter: React.FC<EvolutionCharacterProps> = ({
   if (!canUseImage) {
     return (
       <div
-        className={`relative inline-flex items-center justify-center ${
-          lockedSilhouette ? 'brightness-0 opacity-20' : ''
+        className={`relative inline-flex items-center justify-center rounded-full border-2 border-dashed select-none ${
+          lockedSilhouette ? 'border-neutral-300 bg-neutral-100 text-neutral-400' : 'border-amber-300 bg-amber-50/90 text-amber-600'
         } ${className}`}
-        style={{ width: size, height: size }}
+        style={{ width: size * 0.84, height: size * 0.84 }}
+        aria-label={`Stage ${stage.stage} artwork pending`}
       >
-        <CloudBallMascot
-          variant={stage.fallbackVariant}
-          size={size}
-          staticPose={staticPose || lockedSilhouette || compact}
-          saiyanForm={
-            stage.aura === 'ssj1' ||
-            stage.aura === 'ssj2' ||
-            stage.aura === 'ssj3' ||
-            stage.aura === 'blue' ||
-            stage.aura === 'rose'
-              ? stage.aura
-              : 'none'
-          }
-          radiantBlue={stage.aura === 'sky'}
+        <HelpCircle
+          style={{ width: Math.max(18, size * 0.36), height: Math.max(18, size * 0.36) }}
         />
       </div>
     );
@@ -115,7 +105,6 @@ export const EvolutionCharacter: React.FC<EvolutionCharacterProps> = ({
       style={{ width: size, height: size }}
       aria-label={`${gender === 'girl' ? stage.girlTitle : stage.boyTitle} (Stage ${stage.stage})`}
     >
-      {/* Live aura layers behind high-DPI transparent evolution artwork */}
       {palette && (
         <>
           <div

@@ -9,6 +9,7 @@ import {
 } from '../config/levels';
 import { getEvolutionStageForLevel, type CharacterGender } from '../config/evolution';
 import { MIN_USER_AGE } from '../config/legal';
+import { OTA_CONFIG } from '../config/otaConfig';
 import { computeOverallLevel, MAX_OVERALL_LEVEL } from '../config/overallLevels';
 import { getPastelColor } from '../config/colors';
 import type {
@@ -23,99 +24,6 @@ export function getTodayISO(): string {
   return format(new Date(), 'yyyy-MM-dd');
 }
 
-function daysAgoISO(n: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return format(d, 'yyyy-MM-dd');
-}
-
-function buildRecentDates(count: number, includeToday: boolean): string[] {
-  const cap = Math.min(count, 60);
-  const dates: string[] = [];
-  const startOffset = includeToday ? 0 : 1;
-  for (let i = startOffset; i < startOffset + cap; i++) {
-    dates.push(daysAgoISO(i));
-  }
-  return dates;
-}
-
-function buildSeedHabits(): Habit[] {
-  return [
-    {
-      id: 'seed-doomscroll',
-      title: 'No Doomscrolling',
-      note: 'First 30 minutes of the morning stay phone-free.',
-      icon: 'smartphone-off',
-      colorId: 'butter-yellow',
-      days: 7,
-      checkedDates: buildRecentDates(7, true),
-      slips: 0,
-      bestDays: 7,
-      createdAt: daysAgoISO(7),
-    },
-    {
-      id: 'seed-sugar',
-      title: 'No Added Sugar',
-      note: 'Swap sweet drinks for chilled lime water.',
-      icon: 'candy-off',
-      colorId: 'sky-breeze',
-      days: 5,
-      checkedDates: buildRecentDates(5, false),
-      slips: 1,
-      bestDays: 5,
-      createdAt: daysAgoISO(6),
-    },
-    {
-      id: 'seed-reels',
-      title: 'No Late-Night Reels',
-      note: 'Charging dock stays outside the bedroom after 11 PM.',
-      icon: 'moon',
-      colorId: 'coral-blush',
-      days: 10,
-      checkedDates: buildRecentDates(10, true),
-      slips: 0,
-      bestDays: 10,
-      createdAt: daysAgoISO(10),
-    },
-    {
-      id: 'seed-junk',
-      title: 'No Junk Food',
-      note: 'Real home meals over late-night delivery apps.',
-      icon: 'pizza',
-      colorId: 'lavender-silk',
-      days: 15,
-      checkedDates: buildRecentDates(15, true),
-      slips: 0,
-      bestDays: 15,
-      createdAt: daysAgoISO(15),
-    },
-    {
-      id: 'seed-snooze',
-      title: 'No Snooze Button',
-      note: 'One alarm, straight up — almost Super Saiyan!',
-      icon: 'alarm-clock',
-      colorId: 'apricot-milk',
-      days: 49,
-      checkedDates: buildRecentDates(49, false),
-      slips: 0,
-      bestDays: 49,
-      createdAt: daysAgoISO(50),
-    },
-    {
-      id: 'seed-smoking',
-      title: 'No Smoking',
-      note: 'Every craving fades in 5 deep breaths.',
-      icon: 'cigarette-off',
-      colorId: 'mint-pop',
-      days: 0,
-      checkedDates: [],
-      slips: 0,
-      bestDays: 0,
-      createdAt: getTodayISO(),
-    },
-  ];
-}
-
 export interface UserProfile {
   name: string;
   age: number | null;
@@ -126,6 +34,42 @@ export interface UserProfile {
 interface PrevBestEntry {
   date: string;
   bestDays: number;
+}
+
+/** Per-account isolated local cache key so Account A, Account B, and Guest never collide. */
+export function getAccountCacheKey(uid: string): string {
+  return `timora-acct-${uid}`;
+}
+
+export function saveAccountLocalCache(
+  uid: string,
+  payload: { habits: Habit[]; userProfile: UserProfile | null; reminderEnabled: boolean; reminderTime: string }
+): void {
+  try {
+    localStorage.setItem(getAccountCacheKey(uid), JSON.stringify(payload));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function readAccountLocalCache(
+  uid: string
+): { habits: Habit[]; userProfile: UserProfile | null; reminderEnabled?: boolean; reminderTime?: string } | null {
+  try {
+    const raw = localStorage.getItem(getAccountCacheKey(uid));
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function deleteAccountLocalCache(uid: string): void {
+  try {
+    localStorage.removeItem(getAccountCacheKey(uid));
+  } catch {
+    // ignore
+  }
 }
 
 function buildCelebrationsForDelta(
@@ -144,7 +88,6 @@ function buildCelebrationsForDelta(
   const newForm = getHabitSaiyanForm(newDays);
   const unlockedNewForm = newForm !== 'none' && newForm !== prevForm;
 
-  // 1. Habit milestone celebration (never overwritten by overall evolution!)
   if (didUnlockSSJ || unlockedNewForm) {
     queue.push({
       habitId: habit.id,
@@ -175,7 +118,6 @@ function buildCelebrationsForDelta(
     });
   }
 
-  // 2. Evolution celebration: compare actual evolution stage numbers (fixes duplicate Stage 10 at Lv 100!)
   const prevStage = getEvolutionStageForLevel(prevOverall);
   const nextStage = getEvolutionStageForLevel(nextOverall);
   if (nextStage.stage > prevStage.stage) {
@@ -205,7 +147,6 @@ function buildCelebrationsForDelta(
     });
   }
 
-  // 3. Distinct Level 100 Max Legend celebration!
   if (prevOverall < MAX_OVERALL_LEVEL && nextOverall >= MAX_OVERALL_LEVEL) {
     queue.push({
       habitId: 'evo-max-100',
@@ -229,8 +170,8 @@ interface TimoraState {
   habits: Habit[];
   userProfile: UserProfile | null;
   hasSeenOnboarding: boolean;
+  lastSeenAppVersionCode: number;
   showOnboardingOverlay: boolean;
-  hasChosenGuest: boolean;
   activeTab: ActiveTab;
   filterMode: FilterMode;
   demoMode: boolean;
@@ -244,7 +185,6 @@ interface TimoraState {
   saveUserProfile: (profile: UserProfile) => void;
   setGender: (gender: CharacterGender) => void;
   replayOnboarding: () => void;
-  setChosenGuest: () => void;
   replaceHabitsFromCloud: (habits: Habit[]) => void;
   applyCloudMeta: (meta: {
     userProfile?: UserProfile | null;
@@ -274,7 +214,7 @@ interface TimoraState {
 
   toggleTodayCheckIn: (
     id: string,
-    todayOverride?: string
+    dateOverride?: string
   ) => { didLevelUp: boolean; didUnlockSSJ: boolean; updated: Habit | null };
   advanceDemoDay: (
     id: string,
@@ -282,19 +222,17 @@ interface TimoraState {
   ) => { didLevelUp: boolean; didUnlockSSJ: boolean; updated: Habit | null };
   boostTop5DemoDay: (todayOverride?: string) => Habit[];
   recordSlipReset: (id: string, todayOverride?: string) => Habit | null;
-  resetToSamples: () => Habit[];
   clearAllHabits: () => void;
 }
 
 export const useTimoraStore = create<TimoraState>()(
   persist(
     (set, get) => ({
-      // Clean production defaults (AUD-010 & AUD-009):
       habits: [],
       userProfile: null,
       hasSeenOnboarding: false,
+      lastSeenAppVersionCode: 0,
       showOnboardingOverlay: true,
-      hasChosenGuest: false,
       activeTab: 'today',
       filterMode: 'all',
       demoMode: false,
@@ -305,7 +243,11 @@ export const useTimoraStore = create<TimoraState>()(
       prevBestBeforeToday: {},
 
       completeOnboarding: () =>
-        set({ hasSeenOnboarding: true, showOnboardingOverlay: false }),
+        set({
+          hasSeenOnboarding: true,
+          lastSeenAppVersionCode: OTA_CONFIG.currentVersionCode,
+          showOnboardingOverlay: false,
+        }),
 
       saveUserProfile: (profile) =>
         set((state) => {
@@ -370,16 +312,18 @@ export const useTimoraStore = create<TimoraState>()(
 
       replayOnboarding: () => set({ showOnboardingOverlay: true }),
 
-      setChosenGuest: () => set({ hasChosenGuest: true }),
-
       replaceHabitsFromCloud: (cloudHabits) =>
-        set({ habits: cloudHabits, filterMode: 'all' }),
+        set({
+          habits: cloudHabits.filter((h) => !h.id.startsWith('seed-')),
+          filterMode: 'all',
+        }),
 
       applyCloudMeta: (meta) =>
         set((state) => ({
-          userProfile: meta.userProfile !== undefined && meta.userProfile !== null
-            ? meta.userProfile
-            : state.userProfile,
+          userProfile:
+            meta.userProfile !== undefined && meta.userProfile !== null
+              ? meta.userProfile
+              : state.userProfile,
           reminderEnabled:
             typeof meta.reminderEnabled === 'boolean'
               ? meta.reminderEnabled
@@ -400,7 +344,6 @@ export const useTimoraStore = create<TimoraState>()(
           celebrationQueue: [],
           lastSlipHabitTitle: null,
           prevBestBeforeToday: {},
-          hasChosenGuest: false,
         }),
 
       setActiveTab: (tab) => set({ activeTab: tab }),
@@ -475,19 +418,19 @@ export const useTimoraStore = create<TimoraState>()(
           };
         }),
 
-      toggleTodayCheckIn: (id, todayOverride) => {
-        const today = todayOverride ?? getTodayISO();
+      toggleTodayCheckIn: (id, dateOverride) => {
+        const targetDate = dateOverride ?? getTodayISO();
         const existing = get().habits.find((h) => h.id === id);
         if (!existing || existing.archived) {
           return { didLevelUp: false, didUnlockSSJ: false, updated: null };
         }
 
-        const alreadyChecked = existing.checkedDates.includes(today);
+        const alreadyChecked = existing.checkedDates.includes(targetDate);
         if (alreadyChecked) {
           const nextDays = Math.max(0, existing.days - 1);
           const savedBest = get().prevBestBeforeToday[id];
           const restoredBest =
-            savedBest && savedBest.date === today
+            savedBest && savedBest.date === targetDate
               ? Math.max(nextDays, savedBest.bestDays)
               : existing.bestDays;
 
@@ -502,7 +445,7 @@ export const useTimoraStore = create<TimoraState>()(
                   ...h,
                   days: nextDays,
                   bestDays: restoredBest,
-                  checkedDates: h.checkedDates.filter((d) => d !== today),
+                  checkedDates: h.checkedDates.filter((d) => d !== targetDate),
                 };
                 return updated;
               }),
@@ -523,7 +466,7 @@ export const useTimoraStore = create<TimoraState>()(
             ...h,
             days: newDays,
             bestDays: Math.max(h.bestDays, newDays),
-            checkedDates: [...h.checkedDates, today],
+            checkedDates: [...h.checkedDates, targetDate],
           };
           return updated;
         });
@@ -541,7 +484,7 @@ export const useTimoraStore = create<TimoraState>()(
           habits: nextHabits,
           prevBestBeforeToday: {
             ...state.prevBestBeforeToday,
-            [id]: { date: today, bestDays: existing.bestDays },
+            [id]: { date: targetDate, bestDays: existing.bestDays },
           },
           celebrationQueue:
             queued.length > 0
@@ -678,17 +621,6 @@ export const useTimoraStore = create<TimoraState>()(
         return updated;
       },
 
-      resetToSamples: () => {
-        const samples = buildSeedHabits();
-        set({
-          habits: samples,
-          filterMode: 'all',
-          celebrationQueue: [],
-          prevBestBeforeToday: {},
-        });
-        return samples;
-      },
-
       clearAllHabits: () =>
         set({
           habits: [],
@@ -703,29 +635,33 @@ export const useTimoraStore = create<TimoraState>()(
         habits: state.habits,
         userProfile: state.userProfile,
         hasSeenOnboarding: state.hasSeenOnboarding,
-        hasChosenGuest: state.hasChosenGuest,
+        lastSeenAppVersionCode: state.lastSeenAppVersionCode,
         demoMode: state.demoMode,
         reminderEnabled: state.reminderEnabled,
         reminderTime: state.reminderTime,
         prevBestBeforeToday: state.prevBestBeforeToday,
       }),
       onRehydrateStorage: () => (state) => {
-        if (state) {
-          state.showOnboardingOverlay = !state.hasSeenOnboarding;
-          if (!Array.isArray(state.celebrationQueue)) {
-            state.celebrationQueue = [];
-          }
-          if (!state.prevBestBeforeToday || typeof state.prevBestBeforeToday !== 'object') {
-            state.prevBestBeforeToday = {};
-          }
-          // Normalize legacy persisted numeric age below 13 safely to null
-          if (state.userProfile) {
-            const a = state.userProfile.age;
-            if (typeof a !== 'number' || !Number.isFinite(a) || a < MIN_USER_AGE || a > 99) {
-              state.userProfile = { ...state.userProfile, age: null };
-            }
+        if (!state) return;
+        // Strip legacy pre-filled sample habits so real apps stay clean!
+        state.habits = (state.habits || []).filter((h) => !h.id.startsWith('seed-'));
+        if (!Array.isArray(state.celebrationQueue)) {
+          state.celebrationQueue = [];
+        }
+        if (!state.prevBestBeforeToday || typeof state.prevBestBeforeToday !== 'object') {
+          state.prevBestBeforeToday = {};
+        }
+        if (state.userProfile) {
+          const a = state.userProfile.age;
+          if (typeof a !== 'number' || !Number.isFinite(a) || a < MIN_USER_AGE || a > 99) {
+            state.userProfile = { ...state.userProfile, age: null };
           }
         }
+        // Show scroll intro story on FIRST LAUNCH OR whenever the app updates!
+        const isFirstOpen = !state.hasSeenOnboarding;
+        const isAppUpdated =
+          (state.lastSeenAppVersionCode ?? 0) < OTA_CONFIG.currentVersionCode;
+        state.showOnboardingOverlay = isFirstOpen || isAppUpdated;
       },
     }
   )

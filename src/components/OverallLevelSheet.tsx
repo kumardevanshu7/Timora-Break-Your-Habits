@@ -200,7 +200,7 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
 
             {!shownHasArt && (
               <p className="mt-1.5 text-[11px] font-semibold text-amber-200/90">
-                Showing classic flame form for Stage {shownStage.stage}.
+                Stage {shownStage.stage} character art waiting to be added.
               </p>
             )}
 
@@ -270,14 +270,16 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
                       }}
                       className={`h-8 rounded-xl text-[11px] font-extrabold transition active:scale-95 border ${
                         active
-                          ? 'bg-white text-[#171717] border-white shadow-sm'
+                          ? isDarkHero
+                            ? 'bg-white text-[#171717] border-white shadow-sm'
+                            : 'bg-[#0F2540] text-white border-[#0F2540] shadow-sm'
                           : isDarkHero
                             ? unlocked
                               ? 'bg-white/20 text-white border-white/25'
                               : 'bg-white/5 text-white/65 border-white/15'
                             : unlocked
                               ? 'bg-white text-[#0F2540] border-sky-200'
-                              : 'bg-neutral-100/80 text-neutral-400 border-neutral-200/70'
+                              : 'bg-neutral-100/90 text-neutral-500 border-neutral-200/80'
                       }`}
                     >
                       S{st.stage}

@@ -9,7 +9,6 @@ import {
   LogOut,
   PlayCircle,
   RefreshCw,
-  RotateCcw,
   Share2,
   Shield,
   Sparkles,
@@ -52,7 +51,6 @@ interface SettingsViewProps {
   onToggleDemoMode: (enabled: boolean) => void;
   onChangeReminder: (enabled: boolean, time?: string) => void;
   onReplayOnboarding: () => void;
-  onRequestResetSamples: () => void;
   onRequestClearAll: () => void;
 }
 
@@ -80,7 +78,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onToggleDemoMode,
   onChangeReminder,
   onReplayOnboarding,
-  onRequestResetSamples,
   onRequestClearAll,
 }) => {
   const otaTileRef = useRef<HTMLButtonElement | null>(null);
@@ -281,7 +278,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 Back up your habits
               </p>
               <p className="text-[12px] text-neutral-600 mt-0.5">
-                Sign in with Google or Email to save streaks safely in the cloud.
+                Sign in with Google to save streaks safely in your private account.
               </p>
             </div>
             <button
@@ -474,27 +471,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            hapticTap();
-            onRequestResetSamples();
-          }}
-          className="w-full px-4 py-3.5 flex items-center gap-3 text-left active:bg-neutral-50 transition"
-        >
-          <span className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-            <RotateCcw className="w-5 h-5" />
-          </span>
-          <div>
-            <p className="text-[14.5px] font-semibold text-[#171717]">
-              Restore Sample Habits
-            </p>
-            <p className="text-[12px] text-neutral-600">
-              Loads sample bars at 0d, 5d, 7d, 10d, 15d & 49d
-            </p>
-          </div>
-        </button>
 
         <button
           type="button"

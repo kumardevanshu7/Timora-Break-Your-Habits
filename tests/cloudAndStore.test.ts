@@ -5,6 +5,7 @@ import {
   sanitizeHabitFromCloud,
 } from '../src/services/cloudSanitize.ts';
 import { useTimoraStore } from '../src/store/useTimoraStore.ts';
+import { shouldShowLoginNudgePure, type LoginNudgeState } from '../src/utils/loginNudge.ts';
 import type { Habit } from '../src/types.ts';
 
 test('sanitizeHabitFromCloud neutralizes malformed numbers, invalid icons, and bad dates', () => {
@@ -123,4 +124,48 @@ test('saveUserProfile rejects under-13 age silently and keeps blank age as null'
 
   store.saveUserProfile({ name: 'Kid', age: 10, biggestHabit: '', gender: 'girl' });
   assert.equal(useTimoraStore.getState().userProfile?.age, null);
+});
+
+test('shouldShowLoginNudgePure enforces max 2/day, 5h minimum gap, and hides when signed in', () => {
+  const HOUR = 60 * 60 * 1000;
+  const base = Date.UTC(2026, 11, 22, 9, 0, 0);
+  const state: LoginNudgeState = {
+    date: '2026-12-22',
+    slot1Ms: base + 1 * HOUR,
+    slot2Ms: base + 4 * HOUR, // Even if slot2Ms < lastShownMs + 5h, strict 5h gap wins!
+    shownCount: 0,
+    lastShownMs: 0,
+  };
+
+  assert.equal(shouldShowLoginNudgePure(state, base + 0.5 * HOUR, false), false);
+  assert.equal(shouldShowLoginNudgePure(state, base + 1 * HOUR, true), false);
+  assert.equal(shouldShowLoginNudgePure(state, base + 1 * HOUR, false), true);
+
+  const afterFirst: LoginNudgeState = {
+    ...state,
+    shownCount: 1,
+    lastShownMs: base + 1 * HOUR,
+  };
+  assert.equal(shouldShowLoginNudgePure(afterFirst, base + 4 * HOUR, false), false);
+  assert.equal(shouldShowLoginNudgePure(afterFirst, base + 5.9 * HOUR, false), false);
+  assert.equal(shouldShowLoginNudgePure(afterFirst, base + 6 * HOUR, false), true);
+
+  const afterSecond: LoginNudgeState = {
+    ...afterFirst,
+    shownCount: 2,
+    lastShownMs: base + 6 * HOUR,
+  };
+  assert.equal(shouldShowLoginNudgePure(afterSecond, base + 14 * HOUR, false), false);
+});
+
+test('completeOnboarding records versionCode and resetLocalAccountSession wipes clean with zero seed habits', () => {
+  const store = useTimoraStore.getState();
+  store.resetLocalAccountSession();
+  assert.equal(useTimoraStore.getState().habits.length, 0);
+
+  store.completeOnboarding();
+  const state = useTimoraStore.getState();
+  assert.equal(state.hasSeenOnboarding, true);
+  assert.equal(state.showOnboardingOverlay, false);
+  assert.equal(state.lastSeenAppVersionCode, 6);
 });
