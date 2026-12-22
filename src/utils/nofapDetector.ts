@@ -39,6 +39,14 @@ const NOFAP_PATTERNS: RegExp[] = [
   /\bmuth(?:i|marna)?\b/i,
   /\bveerya\b/i,
   /\bojas\b/i,
+  /\bsperm\b/i,
+  /\bsemen\b/i,
+  /\bejaculat\w*\b/i,
+  /\bnightfall\b/i,
+  /\bwet\s*dreams?\b/i,
+  /\bnude[s]?\b/i,
+  /\bsex\s*addict\w*\b/i,
+  /\bedging\b/i,
 ];
 
 export function isNoFapHabitText(text: string): boolean {

@@ -301,7 +301,7 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
             type="submit"
             className="flex-1 h-14 rounded-full bg-[#171717] text-white text-[15.5px] font-bold shadow-[0_12px_24px_rgba(23,23,23,0.18)] active:scale-[0.98] transition"
           >
-            {editingHabit ? 'Save changes' : 'Start 7-day bar'}
+            {editingHabit ? 'Save changes' : 'Start live timer'}
           </button>
         </div>
         </div>

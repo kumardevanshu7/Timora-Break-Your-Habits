@@ -47,21 +47,35 @@ export type HabitIconId =
   | 'zap'
   | 'clock';
 
+export interface FallLogEntry {
+  id: string;
+  atMs: number;
+  dateISO: string;
+  streakDaysBefore: number;
+  streakDurationMs: number;
+  reason: string;
+  xpPenalty: number;
+}
+
 export interface Habit {
   id: string;
   title: string;
   note: string;
   icon: HabitIconId;
   colorId: string;
-  /** Cumulative clean days achieved so far (7 -> 9 -> 11 -> 17 -> 21 -> 37 -> 43 -> 50+) */
+  /** Cumulative clean days achieved so far (auto-computed every 24h from startedAtMs!) */
   days: number;
-  /** ISO date strings (YYYY-MM-DD) when user checked in cleanly */
+  /** Exact Unix ms timestamp when the current clean quit timer started */
+  startedAtMs: number;
+  /** History of falls/relapses with written reason & XP penalty */
+  fallLogs: FallLogEntry[];
+  /** ISO date strings (YYYY-MM-DD) when clean days completed */
   checkedDates: string[];
-  /** Number of slips/resets recorded */
+  /** Number of slips/falls recorded */
   slips: number;
   /** Best cumulative days ever reached */
   bestDays: number;
-  /** ISO timestamp when habit was created */
+  /** ISO date when habit was created */
   createdAt: string;
   /** True when moved to Archived tab */
   archived?: boolean;
@@ -99,5 +113,6 @@ export interface CelebrationPayload {
   kind?: 'habit' | 'overall';
   overallLevel?: number;
   overallTargetDays?: number;
+  isEvolutionStageUnlock?: boolean;
   saiyanForm?: SaiyanForm;
 }

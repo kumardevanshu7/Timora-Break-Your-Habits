@@ -340,13 +340,27 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
                 <div className="min-w-0">
                   <p className="text-[13px] font-bold text-[#171717]">Milestone Bonuses</p>
                   <p className="text-[11px] text-neutral-500">
-                    +30 to +450 XP per badge ({status.milestonesCleared} unlocked)
+                    +30 to +1,200 XP per badge ({status.milestonesCleared} unlocked)
                   </p>
                 </div>
                 <span className="text-[13px] font-extrabold text-sky-600 tabular-nums shrink-0">
                   +{status.milestoneXp.toLocaleString()} XP
                 </span>
               </div>
+
+              {status.penaltyXp > 0 && (
+                <div className="rounded-2xl bg-rose-50/90 border border-rose-200/70 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-bold text-rose-800">Fall Penalties</p>
+                    <p className="text-[11px] text-rose-600">
+                      Logged {status.totalFalls} fall{status.totalFalls === 1 ? '' : 's'} — stay strong!
+                    </p>
+                  </div>
+                  <span className="text-[13px] font-extrabold text-rose-700 tabular-nums shrink-0">
+                    −{status.penaltyXp.toLocaleString()} XP
+                  </span>
+                </div>
+              )}
 
               <div className="rounded-2xl bg-[#FAF9F6] border border-neutral-200/60 px-3.5 py-2.5 flex items-center justify-between gap-3">
                 <div className="min-w-0">

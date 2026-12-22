@@ -8,22 +8,21 @@ import { hapticTap } from '../utils/haptics';
 interface OverallLevelBarProps {
   status: OverallLevelStatus;
   gender: CharacterGender;
-  completedToday: number;
-  totalHabits: number;
-  dateLabel?: string;
+  activeCount: number;
+  closestDayProgressPct: number;
+  bestStreakDays: number;
   onOpen: () => void;
 }
 
 export const OverallLevelBar: React.FC<OverallLevelBarProps> = ({
   status,
   gender,
-  completedToday,
-  totalHabits,
-  dateLabel = 'Today',
+  activeCount,
+  closestDayProgressPct,
+  bestStreakDays,
   onOpen,
 }) => {
   const pct = Math.round(status.progressRatio * 100);
-  const dailyPct = totalHabits === 0 ? 0 : Math.round((completedToday / totalHabits) * 100);
   const evo = status.evolution;
   const evoTitle = gender === 'girl' ? evo.girlTitle : evo.boyTitle;
   const isAscended = evo.stage >= 6;
@@ -38,16 +37,18 @@ export const OverallLevelBar: React.FC<OverallLevelBarProps> = ({
 
   return (
     <div className="mt-2.5 space-y-2">
-      {/* Slim daily check-in bar */}
+      {/* Slim live 24h cycle progress bar */}
       <div className="flex items-center gap-2.5">
         <div className="flex-1 h-[5px] rounded-full bg-neutral-100 overflow-hidden">
           <div
             className="h-full rounded-full bg-[#7DF09F] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            style={{ width: `${dailyPct}%` }}
+            style={{ width: `${activeCount === 0 ? 0 : closestDayProgressPct}%` }}
           />
         </div>
         <span className="text-[10.5px] font-bold text-neutral-500 tabular-nums shrink-0">
-          {dateLabel} {completedToday}/{totalHabits}
+          {activeCount === 0
+            ? 'No active timers'
+            : `${activeCount} live • Best ${bestStreakDays}d`}
         </span>
       </div>
 

@@ -15,10 +15,35 @@ import { getPastelColor } from '../config/colors';
 import type {
   ActiveTab,
   CelebrationPayload,
+  FallLogEntry,
   FilterMode,
   Habit,
   HabitIconId,
 } from '../types';
+import {
+  buildCleanDateList,
+  getCompletedDaysFromElapsed,
+  getHabitElapsedMs,
+  MS_PER_DAY,
+} from '../utils/timer';
+
+function migrateHabit(h: Habit, nowMs = Date.now()): Habit {
+  const days = typeof h.days === 'number' && Number.isFinite(h.days) && h.days >= 0 ? Math.floor(h.days) : 0;
+  const startedAtMs =
+    typeof h.startedAtMs === 'number' && Number.isFinite(h.startedAtMs) && h.startedAtMs > 0
+      ? h.startedAtMs
+      : nowMs - days * MS_PER_DAY;
+  const fallLogs = Array.isArray(h.fallLogs) ? h.fallLogs : [];
+  return {
+    ...h,
+    days,
+    bestDays: Math.max(days, typeof h.bestDays === 'number' && Number.isFinite(h.bestDays) ? h.bestDays : 0),
+    slips: typeof h.slips === 'number' && Number.isFinite(h.slips) && h.slips >= 0 ? Math.floor(h.slips) : 0,
+    startedAtMs,
+    fallLogs,
+    checkedDates: Array.isArray(h.checkedDates) ? h.checkedDates : [],
+  };
+}
 
 export function getTodayISO(): string {
   return format(new Date(), 'yyyy-MM-dd');
@@ -132,6 +157,7 @@ function buildCelebrationsForDelta(
       kind: 'overall',
       overallLevel: nextOverall,
       overallTargetDays: nextOverall,
+      isEvolutionStageUnlock: true,
       saiyanForm:
         nextStage.aura === 'rose'
           ? 'rose'
@@ -144,6 +170,21 @@ function buildCelebrationsForDelta(
                 : nextStage.aura === 'ssj1'
                   ? 'ssj1'
                   : 'none',
+    });
+  } else if (nextOverall > prevOverall && nextOverall < MAX_OVERALL_LEVEL) {
+    // Celebrate EVERY single overall level-up (Lv 2, Lv 3, Lv 4...)!
+    queue.push({
+      habitId: `overall-lv-${nextOverall}`,
+      habitTitle: `Overall Level ${nextOverall} Reached!`,
+      colorHex: nextStage.accentColor,
+      newDays: nextOverall,
+      previousDays: prevOverall,
+      level: getLevelInfo(newDays),
+      isSuperSaiyanUnlock: false,
+      kind: 'overall',
+      overallLevel: nextOverall,
+      overallTargetDays: nextOverall,
+      isEvolutionStageUnlock: false,
     });
   }
 
@@ -159,6 +200,7 @@ function buildCelebrationsForDelta(
       kind: 'overall',
       overallLevel: MAX_OVERALL_LEVEL,
       overallTargetDays: MAX_OVERALL_LEVEL,
+      isEvolutionStageUnlock: true,
       saiyanForm: 'rose',
     });
   }
@@ -216,11 +258,19 @@ interface TimoraState {
     id: string,
     dateOverride?: string
   ) => { didLevelUp: boolean; didUnlockSSJ: boolean; updated: Habit | null };
+  syncElapsedTimers: (nowMs?: number) => Habit[];
   advanceDemoDay: (
     id: string,
     todayOverride?: string
   ) => { didLevelUp: boolean; didUnlockSSJ: boolean; updated: Habit | null };
   boostTop5DemoDay: (todayOverride?: string) => Habit[];
+  recordFall: (
+    id: string,
+    reason: string,
+    xpPenalty: number,
+    elapsedMs: number,
+    nowMs?: number
+  ) => Habit | null;
   recordSlipReset: (id: string, todayOverride?: string) => Habit | null;
   clearAllHabits: () => void;
 }
@@ -285,13 +335,16 @@ export const useTimoraStore = create<TimoraState>()(
               habits: [existing, ...rest],
             };
           }
+          const nowMs = Date.now();
           const newHabit: Habit = {
-            id: `habit-focus-${Date.now()}`,
+            id: `habit-focus-${nowMs}`,
             title: formattedTitle.slice(0, 40),
             note: 'My #1 habit to break first.',
             icon: 'flame',
             colorId: nextProfile.gender === 'girl' ? 'sakura' : 'sky-breeze',
             days: 0,
+            startedAtMs: nowMs,
+            fallLogs: [],
             checkedDates: [],
             slips: 0,
             bestDays: 0,
@@ -314,7 +367,9 @@ export const useTimoraStore = create<TimoraState>()(
 
       replaceHabitsFromCloud: (cloudHabits) =>
         set({
-          habits: cloudHabits.filter((h) => !h.id.startsWith('seed-')),
+          habits: cloudHabits
+            .filter((h) => !h.id.startsWith('seed-'))
+            .map((h) => migrateHabit(h)),
           filterMode: 'all',
         }),
 
@@ -380,13 +435,16 @@ export const useTimoraStore = create<TimoraState>()(
       addHabit: ({ title, note, icon, colorId }) => {
         const cleanTitle = title.trim();
         if (!cleanTitle) return null;
+        const nowMs = Date.now();
         const habit: Habit = {
-          id: `habit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          id: `habit-${nowMs}-${Math.random().toString(36).slice(2, 7)}`,
           title: cleanTitle,
           note: note.trim(),
           icon,
           colorId,
           days: 0,
+          startedAtMs: nowMs,
+          fallLogs: [],
           checkedDates: [],
           slips: 0,
           bestDays: 0,
@@ -499,29 +557,97 @@ export const useTimoraStore = create<TimoraState>()(
         };
       },
 
+      syncElapsedTimers: (nowMs = Date.now()) => {
+        const current = get().habits;
+        const prevOverall = computeOverallLevel(current.filter((h) => !h.archived)).level;
+        const changed: Habit[] = [];
+        const deltas: Array<{ habit: Habit; prevDays: number; newDays: number }> = [];
+
+        const nextHabits = current.map((h) => {
+          if (h.archived) return h;
+          const elapsed = getHabitElapsedMs(h, nowMs);
+          const computedDays = getCompletedDaysFromElapsed(elapsed);
+          if (computedDays === h.days) return h;
+          const nextDates = buildCleanDateList(h.startedAtMs, nowMs);
+          const updatedHabit: Habit = {
+            ...h,
+            days: computedDays,
+            bestDays: Math.max(h.bestDays, computedDays),
+            checkedDates: nextDates,
+          };
+          changed.push(updatedHabit);
+          if (computedDays > h.days) {
+            deltas.push({ habit: h, prevDays: h.days, newDays: computedDays });
+          }
+          return updatedHabit;
+        });
+
+        if (changed.length === 0) return [];
+
+        const nextOverall = computeOverallLevel(nextHabits.filter((h) => !h.archived)).level;
+        const queued: CelebrationPayload[] = [];
+        for (const d of deltas) {
+          const habitEvents = buildCelebrationsForDelta(
+            d.habit,
+            d.prevDays,
+            d.newDays,
+            prevOverall,
+            prevOverall
+          );
+          queued.push(...habitEvents);
+        }
+        if (nextOverall > prevOverall && deltas.length > 0) {
+          const last = deltas[deltas.length - 1];
+          const overallEvents = buildCelebrationsForDelta(
+            last.habit,
+            last.prevDays,
+            last.newDays,
+            prevOverall,
+            nextOverall
+          ).filter((c) => c.kind === 'overall');
+          queued.push(...overallEvents);
+        }
+
+        set((state) => ({
+          habits: nextHabits,
+          celebrationQueue:
+            queued.length > 0
+              ? [...state.celebrationQueue, ...queued]
+              : state.celebrationQueue,
+        }));
+        return changed;
+      },
+
       advanceDemoDay: (id, todayOverride) => {
         const existing = get().habits.find((h) => h.id === id);
         if (!existing || existing.archived) {
           return { didLevelUp: false, didUnlockSSJ: false, updated: null };
         }
 
-        const today = todayOverride ?? getTodayISO();
+        const nowMs = Date.now();
+        const prevStart =
+          typeof existing.startedAtMs === 'number' && existing.startedAtMs > 0
+            ? existing.startedAtMs
+            : nowMs - existing.days * MS_PER_DAY;
+        const nextStart = prevStart - MS_PER_DAY;
+        const newDays = getCompletedDaysFromElapsed(nowMs - nextStart);
         const prevDays = existing.days;
-        const newDays = prevDays + 1;
         const prevOverall = computeOverallLevel(get().habits.filter((h) => !h.archived)).level;
-        const nextChecked = existing.checkedDates.includes(today)
-          ? existing.checkedDates
-          : [...existing.checkedDates, today];
+        const nextChecked = buildCleanDateList(nextStart, nowMs);
+        if (todayOverride && !nextChecked.includes(todayOverride)) {
+          nextChecked.push(todayOverride);
+        }
 
         let updated: Habit | null = null;
         const nextHabits = get().habits.map((h) => {
           if (h.id !== id) return h;
           updated = {
             ...h,
+            startedAtMs: nextStart,
             days: newDays,
             bestDays: Math.max(h.bestDays, newDays),
             checkedDates: nextChecked,
-            lastSimulatedDate: new Date().toISOString(),
+            lastSimulatedDate: new Date(nowMs).toISOString(),
           };
           return updated;
         });
@@ -550,10 +676,51 @@ export const useTimoraStore = create<TimoraState>()(
         };
       },
 
-      boostTop5DemoDay: (todayOverride) => {
+      recordFall: (id, reason, xpPenalty, elapsedMs, nowMs = Date.now()) => {
+        const existing = get().habits.find((h) => h.id === id);
+        if (!existing) return null;
+        const cleanReason = reason.trim().slice(0, 240) || 'Relapsed';
+        const safePenalty = Math.max(0, Math.floor(xpPenalty));
+        const streakDaysBefore = getCompletedDaysFromElapsed(elapsedMs);
+        const entry: FallLogEntry = {
+          id: `fall-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+          atMs: nowMs,
+          dateISO: format(new Date(nowMs), 'yyyy-MM-dd'),
+          streakDaysBefore,
+          streakDurationMs: Math.max(0, Math.floor(elapsedMs)),
+          reason: cleanReason,
+          xpPenalty: safePenalty,
+        };
+
+        let updated: Habit | null = null;
+        set((state) => {
+          const nextPrevBest = { ...state.prevBestBeforeToday };
+          delete nextPrevBest[id];
+          return {
+            habits: state.habits.map((h) => {
+              if (h.id !== id) return h;
+              updated = {
+                ...h,
+                days: 0,
+                startedAtMs: nowMs,
+                checkedDates: [],
+                slips: h.slips + 1,
+                fallLogs: [entry, ...(Array.isArray(h.fallLogs) ? h.fallLogs : [])].slice(0, 100),
+              };
+              return updated;
+            }),
+            prevBestBeforeToday: nextPrevBest,
+            lastSlipHabitTitle: `${existing.title} (−${safePenalty} XP)`,
+          };
+        });
+        return updated;
+      },
+
+      boostTop5DemoDay: () => {
         const current = get().habits;
         const active = current.filter((h) => !h.archived);
         if (active.length === 0) return [];
+        const nowMs = Date.now();
         const prevOverall = computeOverallLevel(active).level;
         const top5Ids = new Set(
           [...active]
@@ -561,29 +728,36 @@ export const useTimoraStore = create<TimoraState>()(
             .slice(0, 5)
             .map((h) => h.id)
         );
-        const today = todayOverride ?? getTodayISO();
         const changed: Habit[] = [];
         const nextHabits = current.map((h) => {
           if (!top5Ids.has(h.id)) return h;
+          const prevStart =
+            typeof h.startedAtMs === 'number' && h.startedAtMs > 0
+              ? h.startedAtMs
+              : nowMs - h.days * MS_PER_DAY;
+          const nextStart = prevStart - MS_PER_DAY;
+          const newDays = getCompletedDaysFromElapsed(nowMs - nextStart);
           const updatedHabit: Habit = {
             ...h,
-            days: h.days + 1,
-            bestDays: Math.max(h.bestDays, h.days + 1),
-            checkedDates: h.checkedDates.includes(today)
-              ? h.checkedDates
-              : [...h.checkedDates, today],
+            startedAtMs: nextStart,
+            days: newDays,
+            bestDays: Math.max(h.bestDays, newDays),
+            checkedDates: buildCleanDateList(nextStart, nowMs),
           };
           changed.push(updatedHabit);
           return updatedHabit;
         });
         const nextOverall = computeOverallLevel(nextHabits.filter((h) => !h.archived)).level;
-        const queued = buildCelebrationsForDelta(
-          changed[0],
-          changed[0].days - 1,
-          changed[0].days,
-          prevOverall,
-          nextOverall
-        ).filter((c) => c.kind === 'overall');
+        const queued =
+          changed.length > 0
+            ? buildCelebrationsForDelta(
+                changed[0],
+                Math.max(0, changed[0].days - 1),
+                changed[0].days,
+                prevOverall,
+                nextOverall
+              ).filter((c) => c.kind === 'overall')
+            : [];
 
         set((state) => ({
           habits: nextHabits,
@@ -643,8 +817,11 @@ export const useTimoraStore = create<TimoraState>()(
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) return;
-        // Strip legacy pre-filled sample habits so real apps stay clean!
-        state.habits = (state.habits || []).filter((h) => !h.id.startsWith('seed-'));
+        // Strip legacy pre-filled sample habits & migrate existing habits to live timer schema!
+        const nowMs = Date.now();
+        state.habits = (state.habits || [])
+          .filter((h) => !h.id.startsWith('seed-'))
+          .map((h) => migrateHabit(h, nowMs));
         if (!Array.isArray(state.celebrationQueue)) {
           state.celebrationQueue = [];
         }

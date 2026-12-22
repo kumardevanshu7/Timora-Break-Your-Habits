@@ -80,6 +80,7 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
 
   const isSSJ = payload.isSuperSaiyanUnlock;
   const isOverall = payload.kind === 'overall';
+  const isEvoUnlock = Boolean(isOverall && payload.isEvolutionStageUnlock);
   const activeForm =
     payload.saiyanForm && payload.saiyanForm !== 'none'
       ? payload.saiyanForm
@@ -190,7 +191,9 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
             <>
               <Sparkles className="w-3.5 h-3.5" />
               {isOverall
-                ? `Lv ${payload.overallLevel} • Evolution Unlocked`
+                ? isEvoUnlock
+                  ? `Lv ${payload.overallLevel} • Evolution Unlocked`
+                  : `Level ${payload.overallLevel} • Level Up!`
                 : `${payload.level.label} Unlocked`}
             </>
           )}
@@ -228,11 +231,13 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
         >
           {isMaxLegend100
             ? 'Level 100\nMax Legend!'
-            : overallEvo
+            : overallEvo && isEvoUnlock
               ? `${overallEvo.label}\nUnlocked!`
-              : formMeta
-                ? `${formMeta.label}\nUnlocked!`
-                : `Now for ${payload.level.targetDays} days!`}
+              : overallEvo
+                ? `Congratulations!\nLevel ${payload.overallLevel}!`
+                : formMeta
+                  ? `${formMeta.label}\nUnlocked!`
+                  : `Now for ${payload.level.targetDays} days!`}
         </h2>
 
         {/* Habit or Evolution Title */}
@@ -241,7 +246,11 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
             isSSJ ? 'text-white/90' : 'text-neutral-600'
           }`}
         >
-          {overallEvo && evoTitle ? `Stage ${overallEvo.stage}: ${evoTitle}` : payload.habitTitle}
+          {overallEvo && evoTitle
+            ? isEvoUnlock
+              ? `Stage ${overallEvo.stage}: ${evoTitle}`
+              : `${evoTitle} • Stage ${overallEvo.stage}`
+            : payload.habitTitle}
         </p>
 
         {/* Details pill */}
@@ -261,7 +270,9 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
           </div>
         ) : isOverall ? (
           <div className="mt-4 rounded-2xl bg-sky-50 border border-sky-200/80 px-4 py-3 text-[13px] font-bold text-[#0F2540]">
-            {overallEvo ? overallEvo.reward : `Reached Level ${payload.overallLevel}!`}
+            {isEvoUnlock && overallEvo
+              ? overallEvo.reward
+              : `Awesome discipline — you reached Overall Level ${payload.overallLevel}!`}
           </div>
         ) : (
           <div className="mt-4 rounded-2xl bg-white border border-neutral-200/80 px-4 py-3 flex items-center justify-center gap-2 text-[13.5px] font-bold text-[#171717]">

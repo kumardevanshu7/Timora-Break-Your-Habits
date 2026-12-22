@@ -43,6 +43,8 @@ service cloud.firestore {
         && isNonNegativeInt(data.bestDays)
         && data.createdAt is string
         && (!('archived' in data) || data.archived is bool)
+        && (!('startedAtMs' in data) || isNonNegativeInt(data.startedAtMs))
+        && (!('fallLogs' in data) || (data.fallLogs is list && data.fallLogs.size() <= 100))
         && (!('checkedDates' in data) || (data.checkedDates is list && data.checkedDates.size() <= 4000));
     }
 

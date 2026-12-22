@@ -1,11 +1,26 @@
 {
-  "versionCode": 7,
-  "versionName": "2.0.6",
+  "versionCode": 8,
+  "versionName": "2.0.7",
   "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "sha256": "394d9f45f58441c919469487b4708620fc5e4835be4d5a4302955f7e6689a77f",
-  "notes": "Girl Stage 7 artwork (10/10 complete!), extended 0 to 365-day milestone ladder, NoFap/retention Iron Will popup + animated Day 9 Fireball nav tab & Fire Streak screen, hanging mascot restored on Slide 3, clearer Go Today header pill, Lenis smooth scrolling, and OTA cancel-reset fix.",
-  "updatedAt": "2026-12-22T17:36:00Z",
+  "sha256": "51c83240eb895115ef1109d64b5e5050d78cdbde7dec887f9ae889fac83b2b03",
+  "notes": "Major quit-timer overhaul: live ticking 24h timers on every habit (tick marks & date switcher removed), Fall button with reason log & transparent XP penalty, celebration modals on every overall level-up (Lv 2, Lv 3...), fist-anchored hanging mascot appearing on ribbon finish, and expanded NoFap detection.",
+  "updatedAt": "2026-12-22T18:10:00Z",
   "releases": [
+    {
+      "versionCode": 8,
+      "versionName": "2.0.7",
+      "updatedAt": "2026-12-22T18:10:00Z",
+      "points": [
+        "Converted habits from manual check-ins to real-time 24h Quit Timers (every full 24h automatically completes +1 Day)",
+        "Removed tick marks and top date switcher — replaced with clean 'Timora • Live 24h' header and live ticking timers",
+        "Added 'Fall' button & Log a Fall modal requiring a trigger reason, applying transparent XP penalty, restarting timer at 00h 00m 00s",
+        "Added 'Fall & Restart Log' history inside each habit showing exact date, duration lasted, reason, and -XP penalty",
+        "Added Fall Penalties row inside Overall Level Sheet XP breakdown & Firestore sync support",
+        "Fixed celebrations so EVERY overall level-up (Lv 2, Lv 3, Lv 4...) triggers a Congratulations modal (plus Evolution unlocks every 10th level)",
+        "Anchored the Slide 3 hanging mascot's raised fist directly onto the blue ribbon's ending dot (appears smoothly when line completes)",
+        "Expanded NoFap detector keywords (incl. sperm, semen, ejaculation, nightfall, wet dreams, etc.) and synced live timer inside Fire Streak"
+      ]
+    },
     {
       "versionCode": 7,
       "versionName": "2.0.6",

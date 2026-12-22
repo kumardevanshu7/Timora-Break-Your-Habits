@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { addDays, format } from 'date-fns';
+import { format } from 'date-fns';
 import Lenis from 'lenis';
-import { ChevronLeft, ChevronRight, ListFilter, RotateCcw, X } from 'lucide-react';
+import { ListFilter, Timer, X } from 'lucide-react';
 import { AddHabitSheet } from './components/AddHabitSheet';
 import { AuthScreen } from './components/AuthScreen';
 import { BottomNav } from './components/BottomNav';
@@ -11,6 +11,7 @@ import { CalendarView } from './components/CalendarView';
 import { CloudBallMascot } from './components/CloudBallMascot';
 import { ConfirmActionModal } from './components/ConfirmActionModal';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
+import { FallModal } from './components/FallModal';
 import { HabitBarCard } from './components/HabitBarCard';
 import { HabitDetailSheet } from './components/HabitDetailSheet';
 import { LevelCelebrationModal } from './components/LevelCelebrationModal';
@@ -64,11 +65,10 @@ import {
   getUnlockedFireStreakHabits,
   isNoFapHabitText,
 } from './utils/nofapDetector';
+import { getCurrentDayProgress, getHabitElapsedMs } from './utils/timer';
 
 const FILTER_OPTIONS: Array<{ id: FilterMode; label: string }> = [
   { id: 'all', label: 'All' },
-  { id: 'pending', label: 'To Do' },
-  { id: 'done', label: 'Done' },
   { id: 'saiyan', label: 'Saiyan ⚡' },
   { id: 'archived', label: 'Archived' },
 ];
@@ -105,33 +105,37 @@ export function App() {
     addHabit,
     updateHabit,
     deleteHabit,
-    toggleTodayCheckIn,
+    syncElapsedTimers,
     advanceDemoDay,
     boostTop5DemoDay,
-    recordSlipReset,
+    recordFall,
     clearAllHabits,
   } = useTimoraStore();
 
   const { currentDate, todayISO } = useCurrentDateKey();
-  // Day offset relative to today (0 = today, -1 = yesterday, never positive/future)
-  const [selectedDayOffset, setSelectedDayOffset] = useState(0);
-  const selectedDate = useMemo(
-    () => addDays(currentDate, selectedDayOffset),
-    [currentDate, selectedDayOffset]
-  );
-  const selectedDateISO = format(selectedDate, 'yyyy-MM-dd');
-  const formattedSelectedDate =
-    selectedDayOffset === 0
-      ? format(selectedDate, 'EEE, MMMM d')
-      : format(selectedDate, 'EEE, MMM d');
+  // Live 1-second timer tick so every habit bar & countdown ticks smoothly in real time
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
-  // Date header horizontal swipe tracking
-  const dateSwipeStartXRef = useRef<number | null>(null);
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setNowMs(t);
+      const changed = syncElapsedTimers(t);
+      if (changed.length > 0 && authUser && hydratedForUidRef.current === authUser.uid) {
+        for (const h of changed) {
+          void upsertHabitToCloud(authUser.uid, h).catch(() => {});
+        }
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syncElapsedTimers]);
 
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<Habit | null>(null);
+  const [fallCandidate, setFallCandidate] = useState<Habit | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [showOverallSheet, setShowOverallSheet] = useState(false);
   const [highlightOtaSignal, setHighlightOtaSignal] = useState(0);
@@ -387,6 +391,7 @@ export function App() {
     otaDialogOpen: false,
     otaDownloading: false,
     deleteOpen: false,
+    fallOpen: false,
     confirmOpen: false,
     nudgeOpen: false,
     nofapOpen: false,
@@ -402,6 +407,7 @@ export function App() {
     otaDialogOpen: !IS_PLAY_BUILD && ota.uiState.kind !== 'hidden',
     otaDownloading: !IS_PLAY_BUILD && ota.uiState.kind === 'downloading',
     deleteOpen: Boolean(deleteCandidate),
+    fallOpen: Boolean(fallCandidate),
     confirmOpen: Boolean(pendingConfirm) && !confirmBusy,
     nudgeOpen: showLoginNudge,
     nofapOpen: Boolean(nofapPromptTitle),
@@ -427,6 +433,8 @@ export function App() {
         setConfirmError(null);
       } else if (s.deleteOpen) {
         setDeleteCandidate(null);
+      } else if (s.fallOpen) {
+        setFallCandidate(null);
       } else if (s.nudgeOpen) {
         setShowLoginNudge(false);
       } else if (s.nofapOpen) {
@@ -608,13 +616,23 @@ export function App() {
     [habits, selectedHabitId]
   );
 
-  const completedSelectedCount = useMemo(
-    () => activeHabits.filter((h) => h.checkedDates.includes(selectedDateISO)).length,
-    [activeHabits, selectedDateISO]
-  );
+  const closestDayProgressPct = useMemo(() => {
+    if (activeHabits.length === 0) return 0;
+    let best = 0;
+    for (const h of activeHabits) {
+      const pct = Math.round(getCurrentDayProgress(getHabitElapsedMs(h, nowMs)) * 100);
+      if (pct > best) best = pct;
+    }
+    return best;
+  }, [activeHabits, nowMs]);
 
-  const isAllDoneSelected =
-    activeHabits.length > 0 && completedSelectedCount === activeHabits.length;
+  const bestStreakDays = useMemo(() => {
+    let max = 0;
+    for (const h of activeHabits) {
+      max = Math.max(max, h.bestDays, h.days);
+    }
+    return max;
+  }, [activeHabits]);
 
   const overallStatus = useMemo(
     () => computeOverallLevel(activeHabits),
@@ -625,38 +643,37 @@ export function App() {
     switch (filterMode) {
       case 'archived':
         return archivedHabits;
-      case 'pending':
-        return activeHabits.filter((h) => !h.checkedDates.includes(selectedDateISO));
-      case 'done':
-        return activeHabits.filter((h) => h.checkedDates.includes(selectedDateISO));
       case 'saiyan':
         return activeHabits.filter((h) => h.days >= 50);
       default:
         return activeHabits;
     }
-  }, [activeHabits, archivedHabits, filterMode, selectedDateISO]);
-
-  const handleToggleCheck = (habit: Habit) => {
-    if (habit.archived) return;
-    const wasChecked = habit.checkedDates.includes(selectedDateISO);
-    const result = toggleTodayCheckIn(habit.id, selectedDateISO);
-    if (!wasChecked) {
-      if (!result.didLevelUp) hapticSuccess();
-    } else {
-      hapticTap();
-    }
-    syncSingleHabit(result.updated);
-  };
+  }, [activeHabits, archivedHabits, filterMode]);
 
   const handleAdvanceDemo = (habit: Habit) => {
     if (habit.archived) return;
-    const result = advanceDemoDay(habit.id, selectedDateISO);
+    const result = advanceDemoDay(habit.id, todayISO);
     if (!result.didLevelUp) hapticSuccess();
+    setNowMs(Date.now());
     syncSingleHabit(result.updated);
   };
 
+  const handleSubmitFall = (
+    habit: Habit,
+    reason: string,
+    xpPenalty: number,
+    elapsedMs: number
+  ) => {
+    const t = Date.now();
+    const updated = recordFall(habit.id, reason, xpPenalty, elapsedMs, t);
+    setNowMs(t);
+    setFallCandidate(null);
+    syncSingleHabit(updated);
+  };
+
   const handleBoostTop5 = () => {
-    const changed = boostTop5DemoDay(selectedDateISO);
+    const changed = boostTop5DemoDay(todayISO);
+    setNowMs(Date.now());
     for (const h of changed) syncSingleHabit(h);
   };
 
@@ -709,27 +726,6 @@ export function App() {
     }
   };
 
-  // Horizontal swipe handlers for Date Header (Pic 1!)
-  const handleDateTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 1) {
-      dateSwipeStartXRef.current = e.touches[0].clientX;
-    }
-  };
-  const handleDateTouchEnd = (e: React.TouchEvent) => {
-    if (dateSwipeStartXRef.current === null || e.changedTouches.length === 0) return;
-    const dx = e.changedTouches[0].clientX - dateSwipeStartXRef.current;
-    dateSwipeStartXRef.current = null;
-    if (dx > 38) {
-      // Swipe right -> previous day
-      hapticTap();
-      setSelectedDayOffset((o) => o - 1);
-    } else if (dx < -38 && selectedDayOffset < 0) {
-      // Swipe left -> next day (up to Today)
-      hapticTap();
-      setSelectedDayOffset((o) => Math.min(0, o + 1));
-    }
-  };
-
   const confirmModalCopy = (() => {
     switch (pendingConfirm) {
       case 'clearAll':
@@ -775,52 +771,14 @@ export function App() {
         >
           <div className="flex items-center justify-between gap-2">
             {activeTab === 'today' ? (
-              <div
-                className="flex items-center gap-1 min-w-0 flex-1 touch-pan-y select-none"
-                onTouchStart={handleDateTouchStart}
-                onTouchEnd={handleDateTouchEnd}
-              >
-                <button
-                  type="button"
-                  aria-label="Previous day"
-                  onClick={() => {
-                    hapticTap();
-                    setSelectedDayOffset((o) => o - 1);
-                  }}
-                  className="-ml-2 w-9 h-9 rounded-full flex items-center justify-center text-neutral-500 hover:bg-neutral-100 active:scale-90 transition shrink-0"
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-                <div className="min-w-0 flex items-center gap-2">
-                  <h1 className="text-[21px] font-bold tracking-[-0.025em] text-[#171717] leading-tight whitespace-nowrap">
-                    {formattedSelectedDate}
-                  </h1>
-                  {selectedDayOffset < 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        hapticTap();
-                        setSelectedDayOffset(0);
-                      }}
-                      className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10.5px] font-extrabold shrink-0 inline-flex items-center gap-1"
-                    >
-                      <RotateCcw className="w-2.5 h-2.5" />
-                      Go Today
-                    </button>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  aria-label="Next day"
-                  disabled={selectedDayOffset >= 0}
-                  onClick={() => {
-                    hapticTap();
-                    setSelectedDayOffset((o) => Math.min(0, o + 1));
-                  }}
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-neutral-500 hover:bg-neutral-100 active:scale-90 transition shrink-0 disabled:opacity-25"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <h1 className="text-[27px] font-bold tracking-[-0.025em] text-[#171717] leading-tight">
+                  Timora
+                </h1>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-[10.5px] font-extrabold shrink-0">
+                  <Timer className="w-3 h-3" />
+                  Live 24h
+                </span>
               </div>
             ) : (
               <h1 className="text-[27px] font-bold tracking-[-0.025em] text-[#171717] leading-tight">
@@ -866,9 +824,9 @@ export function App() {
             <OverallLevelBar
               status={overallStatus}
               gender={userProfile?.gender ?? 'boy'}
-              completedToday={completedSelectedCount}
-              totalHabits={activeHabits.length}
-              dateLabel={selectedDayOffset === 0 ? 'Today' : format(selectedDate, 'MMM d')}
+              activeCount={activeHabits.length}
+              closestDayProgressPct={closestDayProgressPct}
+              bestStreakDays={bestStreakDays}
               onOpen={() => setShowOverallSheet(true)}
             />
           )}
@@ -904,23 +862,6 @@ export function App() {
         <main className="flex-1">
           {activeTab === 'today' && (
             <div className="px-4 pt-1 pb-32 space-y-3">
-              {isAllDoneSelected && filterMode !== 'archived' && (
-                <div className="rounded-[26px] bg-gradient-to-r from-[#ECFDF5] via-[#F7FEF9] to-[#E0F2FE] border border-emerald-200/80 px-4 py-3 flex items-center gap-3 shadow-card animate-fade-pop">
-                  <CloudBallMascot variant="allDone" size={88} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">
-                      100% Complete
-                    </p>
-                    <h2 className="font-serif text-[22px] leading-tight text-[#171717] mt-0.5">
-                      Chill time earned!
-                    </h2>
-                    <p className="text-[12px] text-neutral-600 mt-0.5">
-                      Every habit checked off for {selectedDayOffset === 0 ? 'today' : formattedSelectedDate}.
-                    </p>
-                  </div>
-                </div>
-              )}
-
               {filteredHabits.length === 0 ? (
                 <div className="mt-8 rounded-[28px] bg-[#FAF9F6] border border-neutral-200/70 p-7 text-center flex flex-col items-center">
                   <CloudBallMascot
@@ -956,9 +897,9 @@ export function App() {
                   <HabitBarCard
                     key={habit.id}
                     habit={habit}
+                    nowMs={nowMs}
                     index={idx}
-                    isCheckedToday={habit.checkedDates.includes(selectedDateISO)}
-                    onToggleCheck={handleToggleCheck}
+                    onPressFall={(h) => setFallCandidate(h)}
                     onOpenDetail={(h) => {
                       hapticTap();
                       setSelectedHabitId(h.id);
@@ -989,17 +930,8 @@ export function App() {
               habits={unlockedFireHabits}
               todayDate={currentDate}
               todayISO={todayISO}
-              onToggleCheck={(h) => {
-                if (h.archived) return;
-                const wasChecked = h.checkedDates.includes(todayISO);
-                const result = toggleTodayCheckIn(h.id, todayISO);
-                if (!wasChecked) {
-                  if (!result.didLevelUp) hapticSuccess();
-                } else {
-                  hapticTap();
-                }
-                syncSingleHabit(result.updated);
-              }}
+              nowMs={nowMs}
+              onPressFall={(h) => setFallCandidate(h)}
               onOpenDetail={(h) => setSelectedHabitId(h.id)}
             />
           )}
@@ -1074,10 +1006,10 @@ export function App() {
               <CloudBallMascot variant="comfort" size={58} />
               <div className="flex-1 min-w-0">
                 <p className="text-[13px] font-bold truncate">
-                  It’s okay, little spark.
+                  Timer restarted fresh.
                 </p>
                 <p className="text-[11.5px] text-neutral-300 leading-snug">
-                  “{lastSlipHabitTitle}” reset to Day 0 — your best streak is saved.
+                  “{lastSlipHabitTitle}” logged in Fall history — your best streak is saved.
                 </p>
               </div>
               <button
@@ -1096,17 +1028,11 @@ export function App() {
 
         <HabitDetailSheet
           habit={selectedHabit}
-          isCheckedToday={
-            selectedHabit ? selectedHabit.checkedDates.includes(selectedDateISO) : false
-          }
+          nowMs={nowMs}
           demoMode={demoMode}
           onClose={() => setSelectedHabitId(null)}
-          onToggleToday={handleToggleCheck}
+          onPressFall={(h) => setFallCandidate(h)}
           onAdvanceDemoDay={handleAdvanceDemo}
-          onSlipReset={(h) => {
-            const updated = recordSlipReset(h.id, selectedDateISO);
-            syncSingleHabit(updated);
-          }}
           onToggleArchive={(h) => {
             const updated = toggleArchiveHabit(h.id);
             syncSingleHabit(updated);
@@ -1117,6 +1043,13 @@ export function App() {
             setShowAddSheet(true);
           }}
           onRequestDelete={(h) => setDeleteCandidate(h)}
+        />
+
+        <FallModal
+          habit={fallCandidate}
+          nowMs={nowMs}
+          onCancel={() => setFallCandidate(null)}
+          onSubmitFall={handleSubmitFall}
         />
 
         <AddHabitSheet

@@ -1,17 +1,23 @@
 import React, { useRef, useState } from 'react';
-import { Check, Pencil, Trash2, Zap } from 'lucide-react';
+import { Pencil, RotateCcw, Timer, Trash2, Zap } from 'lucide-react';
 import { getPastelColor } from '../config/colors';
 import { getHabitIcon } from '../config/icons';
 import { getHabitSaiyanForm, getLevelInfo } from '../config/levels';
 import { SAIYAN_FORM_META } from '../config/mascotAssets';
 import type { Habit } from '../types';
 import { hapticTap } from '../utils/haptics';
+import {
+  formatLiveTimer,
+  getCompletedDaysFromElapsed,
+  getFractionalDaysFromElapsed,
+  getHabitElapsedMs,
+} from '../utils/timer';
 
 interface HabitBarCardProps {
   habit: Habit;
-  isCheckedToday: boolean;
+  nowMs: number;
   index: number;
-  onToggleCheck: (habit: Habit) => void;
+  onPressFall: (habit: Habit) => void;
   onOpenDetail: (habit: Habit) => void;
   onEdit: (habit: Habit) => void;
   onRequestDelete: (habit: Habit) => void;
@@ -21,23 +27,29 @@ const EDIT_REVEAL_PX = 76;
 const DELETE_REVEAL_PX = 82;
 
 /**
- * Horizontal rounded pastel habit bar with buttery touch swipe actions:
- * - Swipe RIGHT -> reveals Edit on the LEFT side
- * - Swipe LEFT  -> reveals Delete on the RIGHT side
+ * Horizontal pastel quit-timer bar:
+ * - Shows live ticking duration (HH:MM:SS / Xd HH:MM:SS) since habit quit started
+ * - Loading bar grows smoothly with exact elapsed hours (24h = 1 Day)
+ * - Right side "Fall" button opens reason logger, deducts XP, and restarts timer
+ * - Swipe RIGHT -> Edit (left), Swipe LEFT -> Delete (right)
  */
 export const HabitBarCard: React.FC<HabitBarCardProps> = ({
   habit,
-  isCheckedToday,
+  nowMs,
   index,
-  onToggleCheck,
+  onPressFall,
   onOpenDetail,
   onEdit,
   onRequestDelete,
 }) => {
   const color = getPastelColor(habit.colorId);
   const Icon = getHabitIcon(habit.icon);
-  const level = getLevelInfo(habit.days);
-  const saiyanForm = getHabitSaiyanForm(habit.days);
+
+  const elapsedMs = getHabitElapsedMs(habit, nowMs);
+  const liveDays = habit.archived ? habit.days : getCompletedDaysFromElapsed(elapsedMs);
+  const fracDays = getFractionalDaysFromElapsed(elapsedMs);
+  const level = getLevelInfo(liveDays);
+  const saiyanForm = getHabitSaiyanForm(liveDays);
   const formMeta = saiyanForm !== 'none' ? SAIYAN_FORM_META[saiyanForm] : null;
   const isSaiyan = level.isSuperSaiyan;
 
@@ -108,30 +120,32 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
     }
   };
 
+  // Smooth continuous bar width based on exact elapsed hours toward current milestone
   const fillPercent =
-    habit.days >= 365
+    liveDays >= 365
       ? 100
-      : habit.days === 0
+      : elapsedMs <= 0
         ? 0
-        : Math.max(8, Math.round(level.barRatio * 1000) / 10);
+        : Math.max(4, Math.min(100, Math.round((fracDays / level.targetDays) * 1000) / 10));
 
-  const subLabel = formMeta
-    ? habit.days >= 365
-      ? `Year Legend • Day ${habit.days}`
-      : `${formMeta.shortLabel} • Next at ${level.targetDays}d`
+  const timerText = habit.archived ? `Paused • ${liveDays}d` : formatLiveTimer(elapsedMs);
+  const tierText = formMeta
+    ? liveDays >= 365
+      ? 'Year Legend'
+      : formMeta.shortLabel
     : level.index === 0
-      ? `First 7 days • ${level.daysLeft} left`
-      : `${level.label} • Now for ${level.targetDays} days`;
+      ? '7d Goal'
+      : level.label;
 
   return (
     <div
       className="animate-bar-in relative w-full rounded-[22px] overflow-hidden"
       style={{
         animationDelay: `${Math.min(index * 45, 280)}ms`,
-        minHeight: '72px',
+        minHeight: '76px',
       }}
     >
-      {/* Background revealed actions: LEFT = Edit, RIGHT = Delete */}
+      {/* Revealed swipe actions: LEFT = Edit, RIGHT = Delete */}
       <div className="absolute inset-0 flex items-stretch justify-between rounded-[22px] overflow-hidden pointer-events-auto">
         <button
           type="button"
@@ -168,7 +182,7 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
         </button>
       </div>
 
-      {/* Sliding foreground habit card */}
+      {/* Sliding foreground card */}
       <div
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
@@ -180,14 +194,14 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
             : 'border border-neutral-200/70 shadow-card'
         }`}
         style={{
-          minHeight: '72px',
+          minHeight: '76px',
           transform: offsetX !== 0 ? `translateX(${offsetX}px)` : undefined,
           transition: dragging ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
-        {/* Dynamic horizontal progress fill layer */}
+        {/* Dynamic continuous progress bar fill */}
         <div
-          className={`absolute inset-y-0 left-0 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`absolute inset-y-0 left-0 transition-[width] duration-700 ease-out ${
             formMeta ? formMeta.barClass : ''
           }`}
           style={{
@@ -208,7 +222,7 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
         )}
 
         {/* Content overlay */}
-        <div className="relative z-10 flex items-center justify-between gap-2 px-3.5 py-3 min-h-[72px]">
+        <div className="relative z-10 flex items-center justify-between gap-2 px-3.5 py-2.5 min-h-[76px]">
           <button
             type="button"
             onClick={() => {
@@ -226,7 +240,7 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
                 backgroundColor: isSaiyan
                   ? 'rgba(255, 255, 255, 0.72)'
                   : fillPercent > 0
-                    ? 'rgba(255, 255, 255, 0.62)'
+                    ? 'rgba(255, 255, 255, 0.65)'
                     : '#F3F4F6',
                 color: isSaiyan
                   ? '#92400E'
@@ -245,36 +259,52 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <p
-                  className="text-[15.5px] font-semibold leading-tight truncate"
+                  className="text-[15px] font-semibold leading-tight truncate"
                   style={{ color: isSaiyan ? '#3D2200' : color.text }}
                 >
                   {habit.title}
                 </p>
                 {formMeta && (
                   <span
-                    className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-extrabold tracking-wider uppercase"
+                    className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold tracking-wider uppercase"
                     style={{ backgroundColor: formMeta.badgeBg, color: formMeta.badgeText }}
                   >
                     {formMeta.shortLabel}
                   </span>
                 )}
               </div>
-              <p
-                className="text-[11.5px] font-medium mt-0.5 truncate"
-                style={{
-                  color: isSaiyan
-                    ? 'rgba(61,34,0,0.78)'
-                    : fillPercent > 35
-                      ? 'rgba(23,23,23,0.62)'
-                      : '#737373',
-                }}
-              >
-                {subLabel}
-              </p>
+
+              {/* Live Running Timer */}
+              <div className="flex items-center gap-1.5 mt-1 min-w-0">
+                <span
+                  className="inline-flex items-center gap-1 text-[11.5px] font-extrabold tabular-nums truncate"
+                  style={{
+                    color: isSaiyan
+                      ? '#451A03'
+                      : fillPercent > 35
+                        ? 'rgba(23,23,23,0.78)'
+                        : '#404040',
+                  }}
+                >
+                  <Timer className="w-3 h-3 shrink-0 opacity-75" />
+                  {timerText}
+                </span>
+                <span
+                  className="text-[10.5px] font-semibold shrink-0 hidden min-[370px]:inline"
+                  style={{
+                    color: isSaiyan
+                      ? 'rgba(61,34,0,0.68)'
+                      : 'rgba(64,64,64,0.58)',
+                  }}
+                >
+                  • {tierText}
+                </span>
+              </div>
             </div>
           </button>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Right side: Day count + Fall button */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -287,76 +317,44 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
               className="text-right leading-none active:scale-95 transition"
             >
               <span
-                className="text-[15px] font-bold tabular-nums"
-                style={{ color: isSaiyan ? '#451A03' : '#262626' }}
+                className="text-[14.5px] font-extrabold tabular-nums"
+                style={{ color: isSaiyan ? '#451A03' : '#171717' }}
               >
-                {habit.days}
+                {liveDays}
               </span>
               <span
-                className="text-[11.5px] font-semibold tabular-nums"
+                className="text-[11px] font-semibold tabular-nums"
                 style={{
                   color: isSaiyan
-                    ? 'rgba(69,26,3,0.65)'
+                    ? 'rgba(69,26,3,0.68)'
                     : 'rgba(64,64,64,0.58)',
                 }}
               >
-                /{habit.days >= 365 ? '365+' : level.targetDays}
+                /{liveDays >= 365 ? '365+' : level.targetDays}
               </span>
             </button>
 
             {habit.archived ? (
-              <span className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">
+              <span className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-[10.5px] font-bold">
                 Archived
               </span>
             ) : (
               <button
                 type="button"
-                aria-label={
-                  isCheckedToday
-                    ? `Undo check-in for ${habit.title}`
-                    : `Check in clean day for ${habit.title}`
-                }
+                aria-label={`Log fall for ${habit.title}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (currentOffsetRef.current !== 0) {
                     setOffset(0);
                     return;
                   }
-                  onToggleCheck(habit);
+                  hapticTap();
+                  onPressFall(habit);
                 }}
-                className={`-m-1 w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 ${
-                  isCheckedToday ? 'animate-check-pop' : ''
-                }`}
+                className="h-9 px-2.5 rounded-full bg-white/90 hover:bg-rose-50 border border-rose-200/90 text-rose-700 text-[11px] font-extrabold inline-flex items-center gap-1 shadow-sm active:scale-90 transition shrink-0"
               >
-                <span
-                  className="w-9 h-9 rounded-full flex items-center justify-center transition-colors"
-                  style={
-                    isSaiyan
-                      ? {
-                          backgroundColor: isCheckedToday
-                            ? '#B45309'
-                            : 'rgba(255,255,255,0.65)',
-                          border: '2px solid #92400E',
-                          color: isCheckedToday ? '#FEF08A' : '#92400E',
-                        }
-                      : isCheckedToday
-                        ? {
-                            backgroundColor: color.accent,
-                            border: `2px solid ${color.accent}`,
-                            color: '#FFFFFF',
-                          }
-                        : {
-                            backgroundColor:
-                              fillPercent >= 90 ? 'rgba(255,255,255,0.72)' : '#FFFFFF',
-                            border: `2.5px solid ${
-                              habit.days === 0 ? '#D4D4D8' : color.accent
-                            }`,
-                            color: 'transparent',
-                          }
-                  }
-                >
-                  {isCheckedToday && <Check className="w-[18px] h-[18px] stroke-[3]" />}
-                </span>
+                <RotateCcw className="w-3 h-3 stroke-[2.6]" />
+                Fall
               </button>
             )}
           </div>

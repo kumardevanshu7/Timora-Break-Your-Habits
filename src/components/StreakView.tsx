@@ -1,27 +1,30 @@
 import React, { useMemo, useState } from 'react';
 import { addDays, format } from 'date-fns';
-import { Check, Flame, Sparkles, Trophy } from 'lucide-react';
+import { Check, Flame, RotateCcw, Sparkles, Timer, Trophy } from 'lucide-react';
 import { getLevelInfo } from '../config/levels';
 import type { Habit } from '../types';
 import { hapticTap } from '../utils/haptics';
+import { formatLiveTimer, getCompletedDaysFromElapsed, getHabitElapsedMs } from '../utils/timer';
 
 interface StreakViewProps {
   habits: Habit[];
   todayDate: Date;
   todayISO: string;
-  onToggleCheck: (habit: Habit) => void;
+  nowMs: number;
+  onPressFall: (habit: Habit) => void;
   onOpenDetail: (habit: Habit) => void;
 }
 
 /**
  * Animated Fire Streak Screen unlocked once a NoFap / retention habit reaches Day 9+.
- * Inspired by bold minimalist streak counters with a glowing 7-day rolling pill strip.
+ * Driven live by the real-time 24h quit timer.
  */
 export const StreakView: React.FC<StreakViewProps> = ({
   habits,
   todayDate,
   todayISO,
-  onToggleCheck,
+  nowMs,
+  onPressFall,
   onOpenDetail,
 }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -72,8 +75,9 @@ export const StreakView: React.FC<StreakViewProps> = ({
     );
   }
 
-  const level = getLevelInfo(habit.days);
-  const isCheckedToday = habit.checkedDates.includes(todayISO);
+  const elapsedMs = getHabitElapsedMs(habit, nowMs);
+  const liveDays = getCompletedDaysFromElapsed(elapsedMs);
+  const level = getLevelInfo(liveDays);
   const weekCheckedCount = weekStrip.filter((d) => d.checked).length;
 
   return (
@@ -150,13 +154,17 @@ export const StreakView: React.FC<StreakViewProps> = ({
           </svg>
         </div>
 
-        {/* Giant Streak Number */}
+        {/* Giant Streak Number + Live Timer */}
         <p className="text-[64px] leading-none font-black tracking-[-0.04em] bg-gradient-to-b from-[#FF9F0A] to-[#FF6A00] bg-clip-text text-transparent tabular-nums">
-          {habit.days}
+          {liveDays}
         </p>
         <p className="text-[21px] font-extrabold tracking-tight text-[#FF8A00] -mt-0.5">
           day streak
         </p>
+        <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 border border-orange-200/80 text-[12.5px] font-extrabold text-orange-700 tabular-nums">
+          <Timer className="w-3.5 h-3.5" />
+          {formatLiveTimer(elapsedMs)}
+        </div>
 
         {/* 7-Day Rolling Pill Strip (Pic 6 style!) */}
         <div className="mt-4 px-1">
@@ -211,45 +219,28 @@ export const StreakView: React.FC<StreakViewProps> = ({
         </div>
 
         <p className="mt-4 text-[13.5px] leading-relaxed text-neutral-600 font-medium max-w-[290px] mx-auto">
-          {isCheckedToday ? (
-            <>
-              You earned a <span className="font-extrabold text-[#EA580C]">Perfect Streak</span> —{' '}
-              <span className="font-bold text-[#171717]">{habit.days}</span> clean days and{' '}
-              <span className="font-bold text-[#171717]">{weekCheckedCount}/7</span> this week!
-            </>
-          ) : (
-            <>
-              Don’t break the flame! Check in today to push your streak to{' '}
-              <span className="font-extrabold text-[#EA580C]">Day {habit.days + 1}</span>.
-            </>
-          )}
+          You earned a <span className="font-extrabold text-[#EA580C]">Live Fire Streak</span> —{' '}
+          <span className="font-bold text-[#171717]">{liveDays}</span> clean days running ({weekCheckedCount}/7 this week)!
         </p>
 
-        {/* Quick check-in CTA */}
-        <button
-          type="button"
-          onClick={() => {
-            hapticTap();
-            onToggleCheck(habit);
-          }}
-          className={`mt-5 w-full h-12 rounded-full text-[14.5px] font-extrabold flex items-center justify-center gap-2 active:scale-[0.98] transition ${
-            isCheckedToday
-              ? 'bg-emerald-600 text-white shadow-md'
-              : 'bg-gradient-to-r from-[#FF9500] to-[#FF4B4B] text-white shadow-[0_12px_24px_rgba(255,94,43,0.34)]'
-          }`}
-        >
-          {isCheckedToday ? (
-            <>
-              <Check className="w-5 h-5 stroke-[3]" />
-              Flame locked in today
-            </>
-          ) : (
-            <>
-              <Flame className="w-5 h-5 fill-white" />
-              Log today’s clean day
-            </>
-          )}
-        </button>
+        {/* Live status + Fall button */}
+        <div className="mt-4 flex items-center gap-2.5">
+          <div className="flex-1 h-11 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px] font-extrabold inline-flex items-center justify-center gap-1.5">
+            <Flame className="w-4 h-4 fill-orange-500 text-orange-600 animate-fire-flicker" />
+            Flame running live
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              onPressFall(habit);
+            }}
+            className="h-11 px-4 rounded-full bg-white border border-rose-200 text-rose-700 text-[13px] font-extrabold inline-flex items-center gap-1.5 active:scale-95 transition"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Fall
+          </button>
+        </div>
       </div>
 
       {/* Next Milestone Card (climbs all the way to 365d!) */}

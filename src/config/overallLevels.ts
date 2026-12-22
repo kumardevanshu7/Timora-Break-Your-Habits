@@ -56,6 +56,8 @@ export interface OverallLevelStatus {
   dailyXp: number;
   milestoneXp: number;
   consistencyXp: number;
+  penaltyXp: number;
+  totalFalls: number;
   fifthHighestDays: number;
   totalCleanDays: number;
   milestonesCleared: number;
@@ -98,7 +100,21 @@ export function computeOverallLevel(
 
   const fifthHighestDays = sorted.length >= 5 ? Math.max(0, sorted[4].days) : 0;
   const consistencyXp = fifthHighestDays * XP_PER_BALANCED_FIFTH_DAY;
-  const totalXp = dailyXp + milestoneXp + consistencyXp;
+
+  let penaltyXp = 0;
+  let totalFalls = 0;
+  for (const h of habits) {
+    if (Array.isArray(h.fallLogs)) {
+      totalFalls += h.fallLogs.length;
+      for (const entry of h.fallLogs) {
+        if (typeof entry.xpPenalty === 'number' && Number.isFinite(entry.xpPenalty) && entry.xpPenalty > 0) {
+          penaltyXp += Math.floor(entry.xpPenalty);
+        }
+      }
+    }
+  }
+
+  const totalXp = Math.max(0, dailyXp + milestoneXp + consistencyXp - penaltyXp);
 
   // Walk XP ladder 1 -> 100
   let level = 1;
@@ -144,6 +160,8 @@ export function computeOverallLevel(
     dailyXp,
     milestoneXp,
     consistencyXp,
+    penaltyXp,
+    totalFalls,
     fifthHighestDays,
     totalCleanDays,
     milestonesCleared,

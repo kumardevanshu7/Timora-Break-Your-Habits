@@ -17,6 +17,7 @@ import {
   ISO_DATE_RE,
   mergeLocalAndCloudHabits,
   safeNonNegativeInt,
+  sanitizeFallLogs,
   sanitizeHabitFromCloud,
   sanitizeUserProfileFromCloud,
   VALID_ICON_IDS,
@@ -56,6 +57,8 @@ function serializeHabitPayload(h: Habit) {
     icon: VALID_ICON_IDS.has(h.icon) ? h.icon : 'sparkles',
     colorId: getPastelColor(h.colorId).id,
     days: safeNonNegativeInt(h.days),
+    startedAtMs: safeNonNegativeInt(h.startedAtMs),
+    fallLogs: sanitizeFallLogs(h.fallLogs),
     slips: safeNonNegativeInt(h.slips),
     bestDays: Math.max(safeNonNegativeInt(h.days), safeNonNegativeInt(h.bestDays)),
     createdAt: ISO_DATE_RE.test(h.createdAt)

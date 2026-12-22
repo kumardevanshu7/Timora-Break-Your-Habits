@@ -2,7 +2,8 @@ import { getPastelColor } from '../config/colors';
 import { HABIT_ICONS } from '../config/icons';
 import { MIN_USER_AGE } from '../config/legal';
 import type { UserProfile } from '../store/useTimoraStore';
-import type { Habit, HabitIconId } from '../types';
+import type { FallLogEntry, Habit, HabitIconId } from '../types';
+import { MS_PER_DAY } from '../utils/timer';
 
 export const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const VALID_ICON_IDS = new Set<string>(HABIT_ICONS.map((i) => i.id));
@@ -10,6 +11,30 @@ export const VALID_ICON_IDS = new Set<string>(HABIT_ICONS.map((i) => i.id));
 export function safeNonNegativeInt(val: unknown): number {
   const n = Number(val);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+}
+
+export function sanitizeFallLogs(raw: unknown): FallLogEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const out: FallLogEntry[] = [];
+  for (const item of raw.slice(0, 100)) {
+    if (!item || typeof item !== 'object') continue;
+    const f = item as Record<string, unknown>;
+    const atMs = safeNonNegativeInt(f.atMs);
+    if (atMs <= 0) continue;
+    const dateISO = ISO_DATE_RE.test(String(f.dateISO ?? ''))
+      ? String(f.dateISO)
+      : new Date(atMs).toISOString().slice(0, 10);
+    out.push({
+      id: String(f.id ?? `fall-${atMs}`).slice(0, 64),
+      atMs,
+      dateISO,
+      streakDaysBefore: safeNonNegativeInt(f.streakDaysBefore),
+      streakDurationMs: safeNonNegativeInt(f.streakDurationMs),
+      reason: String(f.reason ?? 'Relapsed').trim().slice(0, 240) || 'Relapsed',
+      xpPenalty: Math.min(500, safeNonNegativeInt(f.xpPenalty)),
+    });
+  }
+  return out;
 }
 
 export function sanitizeHabitFromCloud(id: string, d: Record<string, unknown>): Habit {
@@ -24,6 +49,12 @@ export function sanitizeHabitFromCloud(id: string, d: Record<string, unknown>): 
   ).slice(0, 4000);
   const days = safeNonNegativeInt(d.days);
   const bestDays = Math.max(days, safeNonNegativeInt(d.bestDays));
+  const rawStarted = Number(d.startedAtMs);
+  const startedAtMs =
+    Number.isFinite(rawStarted) && rawStarted > 0
+      ? Math.floor(rawStarted)
+      : Date.now() - days * MS_PER_DAY;
+  const fallLogs = sanitizeFallLogs(d.fallLogs);
   const rawCreated = String(d.createdAt ?? '');
   const createdAt = ISO_DATE_RE.test(rawCreated)
     ? rawCreated
@@ -36,6 +67,8 @@ export function sanitizeHabitFromCloud(id: string, d: Record<string, unknown>): 
     icon,
     colorId: color.id,
     days,
+    startedAtMs,
+    fallLogs,
     slips: safeNonNegativeInt(d.slips),
     bestDays,
     createdAt,
@@ -85,9 +118,19 @@ export function mergeLocalAndCloudHabits(local: Habit[], remote: Habit[]): Habit
         new Set([...existing.checkedDates, ...l.checkedDates])
       ).sort();
       const days = Math.max(existing.days, l.days);
+      const mergedLogsMap = new Map<string, FallLogEntry>();
+      for (const entry of [...(existing.fallLogs ?? []), ...(l.fallLogs ?? [])]) {
+        mergedLogsMap.set(entry.id, entry);
+      }
+      const mergedLogs = Array.from(mergedLogsMap.values())
+        .sort((a, b) => b.atMs - a.atMs)
+        .slice(0, 100);
+      const startedAtMs = Math.min(existing.startedAtMs || Date.now(), l.startedAtMs || Date.now());
       byId.set(l.id, {
         ...existing,
         days,
+        startedAtMs,
+        fallLogs: mergedLogs,
         bestDays: Math.max(existing.bestDays, l.bestDays, days),
         checkedDates: mergedDates,
       });

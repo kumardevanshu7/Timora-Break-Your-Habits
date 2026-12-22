@@ -104,6 +104,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
   const [svgDims, setSvgDims] = useState({ w: 390, h: 3376 });
   const [activeAct, setActiveAct] = useState<0 | 1 | 2 | 3>(0);
+  const [isLineComplete, setIsLineComplete] = useState(false);
   const [activeChipIdx, setActiveChipIdx] = useState(0);
 
   const displayName = name.trim() || initialProfile?.name || 'Champion';
@@ -124,6 +125,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       dotEl.setAttribute('cx', String(pt.x));
       dotEl.setAttribute('cy', String(pt.y));
     }
+    const done = clamped >= 0.96;
+    setIsLineComplete((prev) => (prev === done ? prev : done));
   }, []);
 
   // Measure exact scrollable track size so SVG stays pixel-crisp at any screen size
@@ -552,6 +555,29 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             />
           </svg>
 
+          {/* Hanging Mascot pinned by its raised fist RIGHT onto the ribbon ending dot!
+              Appears smoothly ONLY once the blue line reaches the bottom dot (Pic 1 fix). */}
+          <div
+            className={`absolute pointer-events-none z-20 transition-all duration-500 ease-out ${
+              isLineComplete
+                ? 'opacity-100 scale-100'
+                : 'opacity-0 scale-75'
+            }`}
+            style={{
+              width: 98,
+              height: 98,
+              left: Math.round(svgDims.w * 0.5 - 98 * 0.649),
+              top: Math.round(svgDims.h * 0.782 - 98 * 0.135),
+            }}
+          >
+            <div
+              className="w-full h-full animate-hang-swing"
+              style={{ transformOrigin: '64.9% 13.5%' }}
+            >
+              <CloudBallMascot variant="hanging" size={98} staticPose />
+            </div>
+          </div>
+
           {/* SLIDE 0 */}
           <section
             className="relative w-full min-h-[100dvh] flex flex-col justify-center px-8 z-10"
@@ -616,24 +642,16 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             </p>
           </section>
 
-          {/* SLIDE 3: Clean, Balanced, Executive-Grade Welcome Hero with Hanging Mascot! */}
+          {/* SLIDE 3: Clean, Balanced, Executive-Grade Welcome Hero with Fist-Anchored Hanging Mascot! */}
           <section
-            className="relative w-full min-h-[100dvh] flex flex-col items-center justify-center gap-4 px-6 z-10"
+            className="relative w-full min-h-[100dvh] flex flex-col items-center justify-start gap-4 px-6 z-10"
             style={{
-              paddingTop: 'calc(max(var(--sat), 16px) + 86px)',
-              paddingBottom: 'calc(var(--sab) + 28px)',
+              paddingTop: Math.max(196, Math.round(svgDims.h * 0.032 + 96)),
+              paddingBottom: 'calc(var(--sab) + 34px)',
             }}
           >
             <div className="absolute top-24 right-4 w-44 h-44 rounded-full bg-sky-100/75 blur-3xl pointer-events-none" />
             <div className="absolute bottom-24 left-4 w-48 h-48 rounded-full bg-emerald-100/60 blur-3xl pointer-events-none" />
-
-            {/* Hanging Mascot swinging gently from the end of the blue ribbon dot! (Pic 4 fix) */}
-            <div className="relative -mt-12 -mb-2 z-20 flex flex-col items-center pointer-events-none">
-              <div className="w-[2.5px] h-5 bg-gradient-to-b from-[#5EB5FF] to-[#38BDF8] rounded-full -mt-2" />
-              <div className="animate-hang-swing -mt-2">
-                <CloudBallMascot variant="hanging" size={82} />
-              </div>
-            </div>
 
             <div className="text-center z-10 w-full max-w-[360px]">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 border border-neutral-200/80 shadow-sm text-[11px] font-bold uppercase tracking-wider text-sky-700 mb-2">

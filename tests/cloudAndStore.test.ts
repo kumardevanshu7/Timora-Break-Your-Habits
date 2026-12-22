@@ -6,6 +6,12 @@ import {
 } from '../src/services/cloudSanitize.ts';
 import { useTimoraStore } from '../src/store/useTimoraStore.ts';
 import { HABIT_MILESTONES, MAX_FORM_DAY, getLevelInfo } from '../src/config/levels.ts';
+import { computeOverallLevel } from '../src/config/overallLevels.ts';
+import {
+  computeFallXpPenalty,
+  formatLiveTimer,
+  MS_PER_DAY,
+} from '../src/utils/timer.ts';
 import {
   hasUnlockedFireStreakTab,
   isNoFapHabitText,
@@ -46,6 +52,8 @@ test('mergeLocalAndCloudHabits keeps guest habits and unions checkedDates withou
       bestDays: 10,
       slips: 0,
       createdAt: '2026-12-01',
+      startedAtMs: 1796000000000,
+      fallLogs: [],
       checkedDates: ['2026-12-10', '2026-12-11'],
     },
   ];
@@ -60,6 +68,8 @@ test('mergeLocalAndCloudHabits keeps guest habits and unions checkedDates withou
       bestDays: 11,
       slips: 0,
       createdAt: '2026-12-01',
+      startedAtMs: 1795999000000,
+      fallLogs: [],
       checkedDates: ['2026-12-11', '2026-12-12'],
     },
     {
@@ -72,6 +82,8 @@ test('mergeLocalAndCloudHabits keeps guest habits and unions checkedDates withou
       bestDays: 2,
       slips: 0,
       createdAt: '2026-12-20',
+      startedAtMs: 1797700000000,
+      fallLogs: [],
       checkedDates: ['2026-12-20', '2026-12-21'],
     },
   ];
@@ -172,7 +184,70 @@ test('completeOnboarding records versionCode and resetLocalAccountSession wipes 
   const state = useTimoraStore.getState();
   assert.equal(state.hasSeenOnboarding, true);
   assert.equal(state.showOnboardingOverlay, false);
-  assert.equal(state.lastSeenAppVersionCode, 7);
+  assert.equal(state.lastSeenAppVersionCode, 8);
+});
+
+test('live timer auto-advances every 24h, celebrates Lv 2, and Fall logs reason + deducts XP', () => {
+  const store = useTimoraStore.getState();
+  store.resetLocalAccountSession();
+  const h = store.addHabit({
+    title: 'No Junk Food',
+    note: '',
+    icon: 'pizza',
+    colorId: 'peach-milk',
+  })!;
+
+  // Add second habit so XP clearly shows deduction after Fall
+  const h2 = store.addHabit({
+    title: 'No Sugar',
+    note: '',
+    icon: 'candy-off',
+    colorId: 'mint-pop',
+  })!;
+
+  // Fast-forward h2 by 10 days (120+30+35+... -> comfortably past Lv 2!)
+  for (let i = 0; i < 10; i++) store.advanceDemoDay(h2.id);
+
+  const t0 = Date.now();
+  // Simulate 4 full 24h days passing on h -> syncElapsedTimers advances days 0 -> 4 and celebrates Lv 2!
+  useTimoraStore.setState((s) => ({
+    habits: s.habits.map((x) => (x.id === h.id ? { ...x, startedAtMs: t0 - 4 * MS_PER_DAY } : x)),
+    celebrationQueue: [],
+  }));
+  const changed = store.syncElapsedTimers(t0);
+  assert.equal(changed.length, 1);
+  assert.equal(changed[0].days, 4);
+  assert.equal(formatLiveTimer(8 * MS_PER_DAY + 3665_000), '8d 01h 01m 05s');
+
+  const xpBeforeFall = computeOverallLevel(useTimoraStore.getState().habits).totalXp;
+  const penalty = computeFallXpPenalty(4); // 20 + 4*5 = 40 XP
+  assert.equal(penalty, 40);
+
+  store.recordFall(h.id, 'Late night pizza craving', penalty, 4 * MS_PER_DAY, t0);
+  const afterState = useTimoraStore.getState();
+  const fell = afterState.habits.find((x) => x.id === h.id)!;
+  assert.equal(fell.days, 0);
+  assert.equal(fell.slips, 1);
+  assert.equal(fell.fallLogs.length, 1);
+  assert.equal(fell.fallLogs[0].reason, 'Late night pizza craving');
+  assert.equal(fell.fallLogs[0].xpPenalty, 40);
+
+  const xpAfterStatus = computeOverallLevel(afterState.habits);
+  assert.ok(xpAfterStatus.totalXp < xpBeforeFall);
+  assert.equal(xpAfterStatus.penaltyXp, 40);
+
+  // Verify overall Lv 2 celebration fires (not only Lv 10!)
+  store.resetLocalAccountSession();
+  const fresh = store.addHabit({
+    title: 'No Reels',
+    note: '',
+    icon: 'moon',
+    colorId: 'sky-breeze',
+  })!;
+  // 4 days * 12 XP = 48 XP >= 40 XP needed for Lv 1 -> Lv 2!
+  for (let i = 0; i < 4; i++) store.advanceDemoDay(fresh.id);
+  const q = useTimoraStore.getState().celebrationQueue;
+  assert.ok(q.some((c) => c.kind === 'overall' && c.overallLevel === 2), 'Expected Overall Level 2 celebration');
 });
 
 test('milestone ladder extends smoothly from 7d through 150, 170, 190, 210, 217 up to 365d', () => {
@@ -211,6 +286,7 @@ test('nofapDetector matches 20+ English & Hinglish variations and unlocks Fire S
     'Control lust',
     'No adult sites',
     'Celibacy',
+    'Sperm',
   ];
   for (const phrase of positives) {
     assert.equal(isNoFapHabitText(phrase), true, `Expected positive match for "${phrase}"`);
@@ -229,6 +305,8 @@ test('nofapDetector matches 20+ English & Hinglish variations and unlocks Fire S
     bestDays: 8,
     slips: 0,
     createdAt: '2026-12-10',
+    startedAtMs: Date.now() - 8 * MS_PER_DAY,
+    fallLogs: [],
     checkedDates: [],
   };
   assert.equal(hasUnlockedFireStreakTab([day8]), false);
