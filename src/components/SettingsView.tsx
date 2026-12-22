@@ -31,6 +31,7 @@ interface SettingsViewProps {
   userProfile: UserProfile | null;
   overallStatus: OverallLevelStatus;
   demoMode: boolean;
+  canUseDemoMode?: boolean;
   reminderEnabled: boolean;
   reminderTime: string;
   reminderNotice: string | null;
@@ -58,6 +59,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   userProfile,
   overallStatus,
   demoMode,
+  canUseDemoMode = false,
   reminderEnabled,
   reminderTime,
   reminderNotice,
@@ -437,40 +439,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <span className="text-[12px] font-bold text-neutral-500">Play</span>
         </button>
 
-        <div className="w-full px-4 py-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 text-left">
-            <span className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center">
-              <FastForward className="w-5 h-5" />
-            </span>
-            <div>
-              <p className="text-[14.5px] font-semibold text-[#171717]">
-                Demo +1 Day Tester
-              </p>
-              <p className="text-[12px] text-neutral-600">
-                Test 7→150d forms & Lv 1→100 evolutions
-              </p>
+        {canUseDemoMode && (
+          <div className="w-full px-4 py-3.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 text-left">
+              <span className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center">
+                <FastForward className="w-5 h-5" />
+              </span>
+              <div>
+                <p className="text-[14.5px] font-semibold text-[#171717]">
+                  Demo +1 Day Tester
+                </p>
+                <p className="text-[12px] text-neutral-600">
+                  Admin only • Test 7→365d & Lv 1→100
+                </p>
+              </div>
             </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={demoMode}
-            aria-label="Enable demo +1 day tester"
-            onClick={() => {
-              hapticTap();
-              onToggleDemoMode(!demoMode);
-            }}
-            className={`w-12 h-7 rounded-full p-0.5 transition-colors shrink-0 ${
-              demoMode ? 'bg-[#62DC87]' : 'bg-neutral-300'
-            }`}
-          >
-            <div
-              className={`w-6 h-6 rounded-full bg-white shadow transition-transform ${
-                demoMode ? 'translate-x-5' : 'translate-x-0'
+            <button
+              type="button"
+              role="switch"
+              aria-checked={demoMode}
+              aria-label="Enable demo +1 day tester"
+              onClick={() => {
+                hapticTap();
+                onToggleDemoMode(!demoMode);
+              }}
+              className={`w-12 h-7 rounded-full p-0.5 transition-colors shrink-0 ${
+                demoMode ? 'bg-[#62DC87]' : 'bg-neutral-300'
               }`}
-            />
-          </button>
-        </div>
+            >
+              <div
+                className={`w-6 h-6 rounded-full bg-white shadow transition-transform ${
+                  demoMode ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+        )}
 
         <button
           type="button"

@@ -24,7 +24,7 @@ import { OverallLevelBar } from './components/OverallLevelBar';
 import { OverallLevelSheet } from './components/OverallLevelSheet';
 import { SettingsView } from './components/SettingsView';
 import { StreakView } from './components/StreakView';
-import { IS_PLAY_BUILD } from './config/legal';
+import { IS_PLAY_BUILD, isDemoAdminEmail } from './config/legal';
 import { computeOverallLevel } from './config/overallLevels';
 import { useCurrentDateKey } from './hooks/useCurrentDateKey';
 import {
@@ -650,8 +650,21 @@ export function App() {
     }
   }, [activeHabits, archivedHabits, filterMode]);
 
+  const isDemoAdmin = useMemo(
+    () => isDemoAdminEmail(authUser?.email),
+    [authUser?.email]
+  );
+  const effectiveDemoMode = isDemoAdmin && demoMode;
+
+  // Strictly turn Demo Mode OFF for guests & every non-admin account
+  useEffect(() => {
+    if (!isDemoAdmin && demoMode) {
+      setDemoMode(false);
+    }
+  }, [isDemoAdmin, demoMode, setDemoMode]);
+
   const handleAdvanceDemo = (habit: Habit) => {
-    if (habit.archived) return;
+    if (!isDemoAdmin || habit.archived) return;
     const result = advanceDemoDay(habit.id, todayISO);
     if (!result.didLevelUp) hapticSuccess();
     setNowMs(Date.now());
@@ -672,6 +685,7 @@ export function App() {
   };
 
   const handleBoostTop5 = () => {
+    if (!isDemoAdmin) return;
     const changed = boostTop5DemoDay(todayISO);
     setNowMs(Date.now());
     for (const h of changed) syncSingleHabit(h);
@@ -683,6 +697,7 @@ export function App() {
     note: string;
     icon: Habit['icon'];
     colorId: string;
+    startedAtMs: number;
   }) => {
     if (data.id) {
       const updated = updateHabit(data.id, {
@@ -690,7 +705,9 @@ export function App() {
         note: data.note,
         icon: data.icon,
         colorId: data.colorId,
+        startedAtMs: data.startedAtMs,
       });
+      setNowMs(Date.now());
       syncSingleHabit(updated);
     } else {
       const created = addHabit({
@@ -698,7 +715,9 @@ export function App() {
         note: data.note,
         icon: data.icon,
         colorId: data.colorId,
+        startedAtMs: data.startedAtMs,
       });
+      setNowMs(Date.now());
       setFilterMode('all');
       setActiveTab('today');
       syncSingleHabit(created);
@@ -917,9 +936,9 @@ export function App() {
                 <div className="pt-3 flex items-center justify-center flex-wrap gap-x-2 gap-y-0.5 text-[11px] font-medium text-neutral-500">
                   <span className="whitespace-nowrap">Swipe right: Edit</span>
                   <span>•</span>
-                  <span className="whitespace-nowrap">Swipe left: Delete</span>
+                  <span className="whitespace-nowrap">Swipe left: Fall & Delete</span>
                   <span>•</span>
-                  <span className="whitespace-nowrap">50→365d forms ⚡</span>
+                  <span className="whitespace-nowrap">Hold: Days+</span>
                 </div>
               )}
             </div>
@@ -950,7 +969,8 @@ export function App() {
             <SettingsView
               userProfile={userProfile}
               overallStatus={overallStatus}
-              demoMode={demoMode}
+              demoMode={effectiveDemoMode}
+              canUseDemoMode={isDemoAdmin}
               reminderEnabled={reminderEnabled}
               reminderTime={reminderTime}
               reminderNotice={reminderNotice}
@@ -1029,7 +1049,7 @@ export function App() {
         <HabitDetailSheet
           habit={selectedHabit}
           nowMs={nowMs}
-          demoMode={demoMode}
+          demoMode={effectiveDemoMode}
           onClose={() => setSelectedHabitId(null)}
           onPressFall={(h) => setFallCandidate(h)}
           onAdvanceDemoDay={handleAdvanceDemo}
@@ -1066,7 +1086,7 @@ export function App() {
           open={showOverallSheet}
           status={overallStatus}
           gender={userProfile?.gender ?? 'boy'}
-          demoMode={demoMode}
+          demoMode={effectiveDemoMode}
           onClose={() => setShowOverallSheet(false)}
           onSelectGender={handleSelectGender}
           onBoostTop5={handleBoostTop5}

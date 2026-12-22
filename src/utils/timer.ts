@@ -47,18 +47,26 @@ export function getRemainingToNextDayMs(elapsedMs: number): number {
 
 const pad2 = (n: number) => String(Math.floor(n)).padStart(2, '0');
 
-/** Crisp tabular-nums live timer string shown on habit cards & hero timer. */
-export function formatLiveTimer(elapsedMs: number): string {
+/**
+ * Total elapsed hours formatted cleanly as `HH:MM:SS` (e.g. `34:34:56`, `48:02:34`).
+ */
+export function formatTotalHoursTimer(elapsedMs: number): string {
   const safe = Math.max(0, Math.floor(elapsedMs / 1000));
-  const days = Math.floor(safe / 86400);
-  const hours = Math.floor((safe % 86400) / 3600);
+  const hours = Math.floor(safe / 3600);
   const mins = Math.floor((safe % 3600) / 60);
   const secs = safe % 60;
+  return `${pad2(hours)}:${pad2(mins)}:${pad2(secs)}`;
+}
 
-  if (days > 0) {
-    return `${days}d ${pad2(hours)}h ${pad2(mins)}m ${pad2(secs)}s`;
-  }
-  return `${pad2(hours)}h ${pad2(mins)}m ${pad2(secs)}s`;
+/** Simple long-press label (e.g. `48:02:34` -> `2 days+`). */
+export function formatHoldDaysLabel(elapsedMs: number): string {
+  const days = getCompletedDaysFromElapsed(elapsedMs);
+  return `${days} ${days === 1 ? 'day' : 'days'}+`;
+}
+
+/** Crisp tabular-nums live timer string shown on habit cards & hero timer. */
+export function formatLiveTimer(elapsedMs: number): string {
+  return formatTotalHoursTimer(elapsedMs);
 }
 
 /** Compact duration label used inside Fall logs & countdown hints. */

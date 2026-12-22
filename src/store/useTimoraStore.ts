@@ -247,10 +247,11 @@ interface TimoraState {
     note: string;
     icon: HabitIconId;
     colorId: string;
+    startedAtMs?: number;
   }) => Habit | null;
   updateHabit: (
     id: string,
-    patch: Partial<Pick<Habit, 'title' | 'note' | 'icon' | 'colorId'>>
+    patch: Partial<Pick<Habit, 'title' | 'note' | 'icon' | 'colorId' | 'startedAtMs'>>
   ) => Habit | null;
   deleteHabit: (id: string) => void;
 
@@ -432,22 +433,27 @@ export const useTimoraStore = create<TimoraState>()(
 
       clearSlipToast: () => set({ lastSlipHabitTitle: null }),
 
-      addHabit: ({ title, note, icon, colorId }) => {
+      addHabit: ({ title, note, icon, colorId, startedAtMs }) => {
         const cleanTitle = title.trim();
         if (!cleanTitle) return null;
         const nowMs = Date.now();
+        const safeStart =
+          typeof startedAtMs === 'number' && Number.isFinite(startedAtMs) && startedAtMs > 0
+            ? Math.min(nowMs, Math.floor(startedAtMs))
+            : nowMs;
+        const initialDays = getCompletedDaysFromElapsed(nowMs - safeStart);
         const habit: Habit = {
           id: `habit-${nowMs}-${Math.random().toString(36).slice(2, 7)}`,
           title: cleanTitle,
           note: note.trim(),
           icon,
           colorId,
-          days: 0,
-          startedAtMs: nowMs,
+          days: initialDays,
+          startedAtMs: safeStart,
           fallLogs: [],
-          checkedDates: [],
+          checkedDates: buildCleanDateList(safeStart, nowMs),
           slips: 0,
-          bestDays: 0,
+          bestDays: initialDays,
           createdAt: getTodayISO(),
         };
         set((state) => ({ habits: [habit, ...state.habits] }));
@@ -456,10 +462,28 @@ export const useTimoraStore = create<TimoraState>()(
 
       updateHabit: (id, patch) => {
         let updated: Habit | null = null;
+        const nowMs = Date.now();
         set((state) => ({
           habits: state.habits.map((h) => {
             if (h.id !== id) return h;
-            updated = { ...h, ...patch };
+            if (
+              typeof patch.startedAtMs === 'number' &&
+              Number.isFinite(patch.startedAtMs) &&
+              patch.startedAtMs > 0
+            ) {
+              const safeStart = Math.min(nowMs, Math.floor(patch.startedAtMs));
+              const computedDays = getCompletedDaysFromElapsed(nowMs - safeStart);
+              updated = {
+                ...h,
+                ...patch,
+                startedAtMs: safeStart,
+                days: computedDays,
+                bestDays: Math.max(h.bestDays, computedDays),
+                checkedDates: buildCleanDateList(safeStart, nowMs),
+              };
+            } else {
+              updated = { ...h, ...patch };
+            }
             return updated;
           }),
         }));

@@ -4,7 +4,9 @@ import { PASTEL_COLORS, getPastelColor } from '../config/colors';
 import { HABIT_ICONS, HABIT_PRESETS, getHabitIcon } from '../config/icons';
 import type { Habit, HabitIconId } from '../types';
 import { CloudBallMascot } from './CloudBallMascot';
+import { RulerTimePicker } from './RulerTimePicker';
 import { hapticTap } from '../utils/haptics';
+import { formatTotalHoursTimer, getCompletedDaysFromElapsed } from '../utils/timer';
 import { useSheetDragClose } from '../hooks/useSheetDragClose';
 import { useModalEffects } from '../hooks/useModalEffects';
 
@@ -18,6 +20,7 @@ interface AddHabitSheetProps {
     note: string;
     icon: HabitIconId;
     colorId: string;
+    startedAtMs: number;
   }) => void;
 }
 
@@ -31,6 +34,7 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
   const [note, setNote] = useState('');
   const [icon, setIcon] = useState<HabitIconId>('smartphone-off');
   const [colorId, setColorId] = useState<string>(PASTEL_COLORS[16].id);
+  const [startedAtMs, setStartedAtMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
     if (!open) return;
@@ -39,10 +43,12 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
       setNote(editingHabit.note);
       setIcon(editingHabit.icon);
       setColorId(editingHabit.colorId);
+      setStartedAtMs(editingHabit.startedAtMs || Date.now());
     } else {
       setTitle('');
       setNote('');
       setIcon('smartphone-off');
+      setStartedAtMs(Date.now());
       // Rotate starter pastel gently
       const idx = Math.floor(Math.random() * PASTEL_COLORS.length);
       setColorId(PASTEL_COLORS[idx].id);
@@ -67,6 +73,7 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
       note: note.trim(),
       icon,
       colorId,
+      startedAtMs: Math.min(Date.now(), startedAtMs),
     });
     onClose();
   };
@@ -122,12 +129,15 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
           {...drag.bodyScrollTouchHandlers}
         >
 
-        {/* Live pastel horizontal bar preview */}
+        {/* Live pastel horizontal bar preview (matches v2.0.8 right-side serif timer!) */}
         <div className="px-5 mb-4">
-          <div className="relative rounded-[22px] border border-neutral-200/75 bg-white overflow-hidden h-[68px] flex items-center px-3.5 shadow-card">
+          <div className="relative rounded-[22px] border border-neutral-200/75 bg-white overflow-hidden h-[72px] flex items-center px-3.5 shadow-card">
             <div
-              className="absolute inset-y-0 left-0 w-[68%] transition-all duration-300 rounded-[21px]"
-              style={{ backgroundColor: selectedColor.fill }}
+              className="absolute inset-y-0 left-0 transition-all duration-300 rounded-[21px]"
+              style={{
+                width: `${Math.max(12, Math.min(100, Math.round(((Date.now() - startedAtMs) / (7 * 86_400_000)) * 100)))}%`,
+                backgroundColor: selectedColor.fill,
+              }}
             />
             <div className="relative z-10 flex items-center justify-between w-full gap-3">
               <div className="flex items-center gap-3 min-w-0">
@@ -145,23 +155,17 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
                     {title.trim() || 'No Doomscrolling'}
                   </p>
                   <p className="text-[11px] font-medium text-neutral-600">
-                    {selectedColor.name} • First 7 days
+                    {selectedColor.name} • Live 24h bar
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-[13px] font-bold tabular-nums text-neutral-700">
-                  5<span className="text-neutral-400 font-semibold">/7</span>
-                </span>
-                <span
-                  className="w-8 h-8 rounded-full border-2 flex items-center justify-center"
-                  style={{
-                    borderColor: selectedColor.accent,
-                    backgroundColor: selectedColor.accent,
-                  }}
-                >
-                  <Check className="w-4 h-4 text-white stroke-[3]" />
-                </span>
+              <div className="text-right shrink-0">
+                <p className="font-serif font-medium text-[18px] leading-none tracking-[-0.02em] text-[#171717] tabular-nums">
+                  {formatTotalHoursTimer(Math.max(0, Date.now() - startedAtMs))}
+                </p>
+                <p className="text-[11px] font-semibold text-neutral-600 tabular-nums mt-1 leading-none">
+                  {getCompletedDaysFromElapsed(Math.max(0, Date.now() - startedAtMs))}/7
+                </p>
               </div>
             </div>
           </div>
@@ -224,6 +228,14 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
               className="w-full h-11 rounded-2xl bg-white border border-neutral-200/90 px-4 text-[14px] text-[#171717] placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-emerald-300"
             />
           </div>
+        </div>
+
+        {/* Start Time Ruler Picker (Pic 2 & Pic 3!) */}
+        <div className="px-5 mt-4">
+          <label className="text-[12px] font-bold text-neutral-600 block mb-1.5">
+            Timer start time
+          </label>
+          <RulerTimePicker valueMs={startedAtMs} onChangeMs={setStartedAtMs} />
         </div>
 
         {/* 36 Light Pastel Colors Picker */}

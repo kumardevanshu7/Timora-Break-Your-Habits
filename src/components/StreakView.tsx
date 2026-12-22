@@ -161,7 +161,7 @@ export const StreakView: React.FC<StreakViewProps> = ({
         <p className="text-[21px] font-extrabold tracking-tight text-[#FF8A00] -mt-0.5">
           day streak
         </p>
-        <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 border border-orange-200/80 text-[12.5px] font-extrabold text-orange-700 tabular-nums">
+        <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 border border-orange-200/80 font-serif font-medium text-[14px] text-orange-700 tabular-nums">
           <Timer className="w-3.5 h-3.5" />
           {formatLiveTimer(elapsedMs)}
         </div>

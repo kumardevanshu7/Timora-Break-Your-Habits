@@ -5,11 +5,14 @@ import {
   sanitizeHabitFromCloud,
 } from '../src/services/cloudSanitize.ts';
 import { useTimoraStore } from '../src/store/useTimoraStore.ts';
+import { isDemoAdminEmail } from '../src/config/legal.ts';
 import { HABIT_MILESTONES, MAX_FORM_DAY, getLevelInfo } from '../src/config/levels.ts';
 import { computeOverallLevel } from '../src/config/overallLevels.ts';
 import {
   computeFallXpPenalty,
+  formatHoldDaysLabel,
   formatLiveTimer,
+  formatTotalHoursTimer,
   MS_PER_DAY,
 } from '../src/utils/timer.ts';
 import {
@@ -184,7 +187,30 @@ test('completeOnboarding records versionCode and resetLocalAccountSession wipes 
   const state = useTimoraStore.getState();
   assert.equal(state.hasSeenOnboarding, true);
   assert.equal(state.showOnboardingOverlay, false);
-  assert.equal(state.lastSeenAppVersionCode, 8);
+  assert.equal(state.lastSeenAppVersionCode, 10);
+});
+
+test('isDemoAdminEmail strictly allows only kumardevanshu3001@gmail.com and addHabit honors custom start time', () => {
+  assert.equal(isDemoAdminEmail('kumardevanshu3001@gmail.com'), true);
+  assert.equal(isDemoAdminEmail('  KumarDevanshu3001@Gmail.COM  '), true);
+  assert.equal(isDemoAdminEmail('otheruser@gmail.com'), false);
+  assert.equal(isDemoAdminEmail(''), false);
+  assert.equal(isDemoAdminEmail(null), false);
+  assert.equal(isDemoAdminEmail(undefined), false);
+
+  const store = useTimoraStore.getState();
+  store.resetLocalAccountSession();
+  const twoDaysAgo = Date.now() - (2 * MS_PER_DAY + 2 * 3600_000);
+  const created = store.addHabit({
+    title: 'No Soda',
+    note: '',
+    icon: 'droplets',
+    colorId: 'sky-breeze',
+    startedAtMs: twoDaysAgo,
+  })!;
+  assert.equal(created.days, 2);
+  assert.equal(created.bestDays, 2);
+  assert.equal(created.checkedDates.length, 2);
 });
 
 test('live timer auto-advances every 24h, celebrates Lv 2, and Fall logs reason + deducts XP', () => {
@@ -217,7 +243,11 @@ test('live timer auto-advances every 24h, celebrates Lv 2, and Fall logs reason 
   const changed = store.syncElapsedTimers(t0);
   assert.equal(changed.length, 1);
   assert.equal(changed[0].days, 4);
-  assert.equal(formatLiveTimer(8 * MS_PER_DAY + 3665_000), '8d 01h 01m 05s');
+  assert.equal(formatLiveTimer(8 * MS_PER_DAY + 3665_000), '193:01:05');
+  assert.equal(formatTotalHoursTimer(34 * 3600_000 + 34 * 60_000 + 56_000), '34:34:56');
+  assert.equal(formatTotalHoursTimer(48 * 3600_000 + 154_000), '48:02:34');
+  assert.equal(formatHoldDaysLabel(48 * 3600_000 + 154_000), '2 days+');
+  assert.equal(formatHoldDaysLabel(24 * 3600_000 + 1000), '1 day+');
 
   const xpBeforeFall = computeOverallLevel(useTimoraStore.getState().habits).totalXp;
   const penalty = computeFallXpPenalty(4); // 20 + 4*5 = 40 XP

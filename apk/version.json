@@ -1,11 +1,33 @@
 {
-  "versionCode": 8,
-  "versionName": "2.0.7",
+  "versionCode": 10,
+  "versionName": "2.0.9",
   "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "sha256": "51c83240eb895115ef1109d64b5e5050d78cdbde7dec887f9ae889fac83b2b03",
-  "notes": "Major quit-timer overhaul: live ticking 24h timers on every habit (tick marks & date switcher removed), Fall button with reason log & transparent XP penalty, celebration modals on every overall level-up (Lv 2, Lv 3...), fist-anchored hanging mascot appearing on ribbon finish, and expanded NoFap detection.",
-  "updatedAt": "2026-12-22T18:10:00Z",
+  "sha256": "4be9ab8b34ab28426bd4a7aeda8227e0d665d363b9fa233d588c8d64865c3732",
+  "notes": "Demo Mode locked strictly to admin Google account (kumardevanshu3001@gmail.com), gorgeous horizontal tick-ruler clock picker for custom habit start time inside Break a habit sheet, and updated live serif preview card.",
+  "updatedAt": "2026-12-22T18:39:00Z",
   "releases": [
+    {
+      "versionCode": 10,
+      "versionName": "2.0.9",
+      "updatedAt": "2026-12-22T18:39:00Z",
+      "points": [
+        "Restricted Demo +1 Day testing strictly to admin account kumardevanshu3001@gmail.com (hidden for guests & all other users)",
+        "Added horizontal tick-ruler Clock Picker inside Break a habit / Edit sheet with Today, Yesterday, custom date, blue needle capsule, and -5m/+5m/Now controls",
+        "Updated Break a habit live preview card to match the new right-side serif HH:MM:SS timer and X/7 layout",
+        "Added support for backdating habit start time so timers & days calculate immediately upon creation"
+      ]
+    },
+    {
+      "versionCode": 9,
+      "versionName": "2.0.8",
+      "updatedAt": "2026-12-22T18:30:00Z",
+      "points": [
+        "Moved live timer to the right side in medium-bold serif font (HH:MM:SS format, e.g. 34:34:56 / 48:02:34)",
+        "Stacked compact day progress (e.g. 2/7, 9/11) cleanly underneath the timer",
+        "Removed resting Fall button clutter — swiping LEFT now reveals BOTH Fall (amber) and Delete (red) side-by-side",
+        "Added simple press-and-hold popup showing 'X days+' (e.g. '2 days+') portaled cleanly above any habit card"
+      ]
+    },
     {
       "versionCode": 8,
       "versionName": "2.0.7",

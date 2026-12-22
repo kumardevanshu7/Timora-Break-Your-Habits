@@ -27,3 +27,12 @@ export const PLAY_STORE_URL: string =
   'https://play.google.com/store/apps/details?id=com.arigatolabs.timora';
 
 export const MIN_USER_AGE = 13;
+
+/** Only this verified Google account sees and can use Demo +1 Day testing controls. */
+export const DEMO_ADMIN_EMAILS = ['kumardevanshu3001@gmail.com'] as const;
+
+export function isDemoAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  return (DEMO_ADMIN_EMAILS as readonly string[]).includes(normalized);
+}
