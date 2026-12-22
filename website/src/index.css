@@ -4,36 +4,44 @@
 
 @layer base {
   html {
-    scroll-behavior: smooth;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     background: #ffffff;
     color: #111113;
   }
 
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
     background: #ffffff;
   }
 }
 
-/* Studio ambient floor inspired by minimalist tactile 3D product showcases */
-.studio-horizon {
-  background:
-    radial-gradient(60% 42% at 50% 82%, rgba(226, 232, 240, 0.42) 0%, rgba(255, 255, 255, 0) 75%),
-    linear-gradient(180deg, #ffffff 0%, #ffffff 68%, #f8f9fb 84%, #ffffff 100%);
+/* Crisp blueprint-cobalt architectural grid (dynamic color & parallax driven on scroll!) */
+.blueprint-stage {
+  background-color: #1e6cb3;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    radial-gradient(circle at 50% 42%, rgba(96, 179, 255, 0.36) 0%, rgba(22, 86, 150, 0.08) 58%, rgba(12, 52, 96, 0.45) 100%);
+  background-size: 56px 56px, 56px 56px, 100% 100%;
+  transition: background-color 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.studio-floor-line {
-  background: linear-gradient(
-    90deg,
-    rgba(229, 231, 235, 0) 0%,
-    rgba(229, 231, 235, 0.85) 18%,
-    rgba(229, 231, 235, 0.85) 82%,
-    rgba(229, 231, 235, 0) 100%
-  );
+.blueprint-stage[data-chapter='1'] {
+  background-color: #1a3f8c;
+}
+.blueprint-stage[data-chapter='2'] {
+  background-color: #143263;
 }
 
-/* Gradients matching Timora mobile app */
+/* Subtle secondary blueprint grid for light editorial strips */
+.paper-grid {
+  background-image:
+    linear-gradient(to right, rgba(17, 17, 19, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 17, 19, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Gradients matching real Timora app */
 .saiyan-bar-gradient {
   background: linear-gradient(90deg, #fef08a 0%, #facc15 55%, #f59e0b 100%);
 }
@@ -47,143 +55,207 @@
   background: linear-gradient(90deg, #fbcfe8 0%, #f472b6 55%, #db2777 100%);
 }
 
-/* Character living idle animations (staggered per slot so crew feels alive!) */
-@keyframes floatIdleA {
-  0%, 100% { transform: translateY(0px) rotate(-0.8deg); }
-  50% { transform: translateY(-9px) rotate(0.9deg); }
-}
-@keyframes floatIdleB {
-  0%, 100% { transform: translateY(-3px) rotate(0.7deg); }
-  50% { transform: translateY(4px) rotate(-0.8deg); }
-}
-@keyframes floatIdleC {
-  0%, 100% { transform: translateY(0px) rotate(0.4deg) scale(1); }
-  50% { transform: translateY(-11px) rotate(-0.7deg) scale(1.02); }
-}
-@keyframes floatIdleD {
-  0%, 100% { transform: translateY(-2px) rotate(-0.6deg); }
-  50% { transform: translateY(-13px) rotate(1deg); }
+/* Physical phone bezel */
+.phone-bezel {
+  background: #0d0e11;
+  box-shadow:
+    0 36px 84px rgba(7, 22, 42, 0.5),
+    0 12px 28px rgba(7, 22, 42, 0.3),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.14);
 }
 
-.anim-idle-0 { animation: floatIdleA 4.2s ease-in-out infinite; }
-.anim-idle-1 { animation: floatIdleB 4.7s ease-in-out -1.1s infinite; }
-.anim-idle-2 { animation: floatIdleC 3.9s ease-in-out -0.6s infinite; }
-.anim-idle-3 { animation: floatIdleD 4.5s ease-in-out -1.9s infinite; }
-
-@keyframes shadowBreathe {
-  0%, 100% { transform: scaleX(1); opacity: 0.24; }
-  50% { transform: scaleX(0.84); opacity: 0.14; }
+/* Preloader gentle breathing logo & halo */
+@keyframes loaderBob {
+  0%, 100% { transform: scale(1) translateY(0px); }
+  50% { transform: scale(1.04) translateY(-4px); }
 }
-.anim-shadow-0 { animation: shadowBreathe 4.2s ease-in-out infinite; }
-.anim-shadow-1 { animation: shadowBreathe 4.7s ease-in-out -1.1s infinite; }
-.anim-shadow-2 { animation: shadowBreathe 3.9s ease-in-out -0.6s infinite; }
-.anim-shadow-3 { animation: shadowBreathe 4.5s ease-in-out -1.9s infinite; }
-
-/* Squash-and-stretch joyful leap on click */
-@keyframes charJump {
-  0% { transform: translateY(0) scale(1, 1); }
-  18% { transform: translateY(4px) scale(1.08, 0.9); }
-  45% { transform: translateY(-34px) scale(0.95, 1.07) rotate(-4deg); }
-  68% { transform: translateY(-10px) scale(1.02, 0.98) rotate(3deg); }
-  84% { transform: translateY(2px) scale(1.05, 0.95); }
-  100% { transform: translateY(0) scale(1, 1); }
-}
-.anim-jump {
-  animation: charJump 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+.anim-loader-bob {
+  animation: loaderBob 1.7s ease-in-out infinite;
 }
 
-/* Floating live Timora card between characters */
-@keyframes cardHover {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-7px); }
+@keyframes loaderHalo {
+  0%, 100% { transform: scale(0.92); opacity: 0.45; }
+  50% { transform: scale(1.14); opacity: 0.85; }
 }
-.anim-card-float {
-  animation: cardHover 5.2s ease-in-out infinite;
+.anim-loader-halo {
+  animation: loaderHalo 1.9s ease-in-out infinite;
 }
 
-/* Hanging mascot playful swing */
-@keyframes hangingSwing {
+/* Subtle idle float for characters orbiting the stage */
+@keyframes orbitFloatA {
+  0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+  50% { transform: translateY(-10px) rotate(1.5deg); }
+}
+@keyframes orbitFloatB {
+  0%, 100% { transform: translateY(-4px) rotate(1.2deg); }
+  50% { transform: translateY(6px) rotate(-1.2deg); }
+}
+.orbit-bob-a { animation: orbitFloatA 4.4s ease-in-out infinite; }
+.orbit-bob-b { animation: orbitFloatB 5.1s ease-in-out -1.2s infinite; }
+
+@keyframes swingDrop {
   0%, 100% { transform: rotate(-6deg); }
   50% { transform: rotate(6deg); }
 }
 .anim-swing {
-  transform-origin: 50% 6%;
-  animation: hangingSwing 3.8s ease-in-out infinite;
+  transform-origin: 50% 8%;
+  animation: swingDrop 3.8s ease-in-out infinite;
 }
 
-/* Aura & spark energy animations */
-@keyframes auraPulse {
-  0%, 100% { transform: scale(0.94); opacity: 0.48; }
+@keyframes jumpTap {
+  0% { transform: translateY(0) scale(1); }
+  20% { transform: translateY(6px) scale(1.08, 0.9); }
+  48% { transform: translateY(-30px) scale(0.94, 1.07) rotate(-4deg); }
+  76% { transform: translateY(2px) scale(1.04, 0.96); }
+  100% { transform: translateY(0) scale(1); }
+}
+.anim-jump-tap {
+  animation: jumpTap 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Expanding energy ripple when clicking any character */
+@keyframes tapRipple {
+  0% { transform: scale(0.35); opacity: 0.7; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+.anim-tap-ripple {
+  animation: tapRipple 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes auraGlow {
+  0%, 100% { transform: scale(0.92); opacity: 0.45; }
   50% { transform: scale(1.08); opacity: 0.85; }
 }
 .anim-aura {
-  animation: auraPulse 2.4s ease-in-out infinite;
+  animation: auraGlow 2.6s ease-in-out infinite;
 }
 
-@keyframes moteRise {
-  0% { transform: translateY(14px) scale(0.6); opacity: 0; }
-  25% { opacity: 0.9; }
-  100% { transform: translateY(-78px) scale(0.2); opacity: 0; }
+/* Soft ambient rising spark dots in blueprint stage */
+@keyframes driftUp {
+  0% { transform: translateY(20px) scale(0.6); opacity: 0; }
+  20% { opacity: 0.65; }
+  80% { opacity: 0.35; }
+  100% { transform: translateY(-130px) scale(0.2); opacity: 0; }
 }
-.anim-mote {
-  animation: moteRise 2.3s linear infinite;
-}
-
-@keyframes sparkBlink {
-  0%, 72%, 100% { opacity: 0; transform: scale(0.8) rotate(0deg); }
-  76% { opacity: 1; transform: scale(1.08) rotate(8deg); }
-  80% { opacity: 0.2; }
-  84% { opacity: 1; transform: scale(1) rotate(-6deg); }
-  90% { opacity: 0; }
-}
-.anim-spark {
-  animation: sparkBlink 2.1s ease-in-out infinite;
+.anim-drift-up {
+  animation: driftUp 5.4s linear infinite;
 }
 
-/* Bubble pop for character tap quote */
-@keyframes bubblePop {
-  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.88); }
-  18% { opacity: 1; transform: translate(-50%, 0px) scale(1.03); }
-  82% { opacity: 1; transform: translate(-50%, -2px) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -12px) scale(0.94); }
+/* Subtle hairline scroll indicator */
+@keyframes scrollCue {
+  0%, 100% { transform: translateY(0); opacity: 0.55; }
+  50% { transform: translateY(6px); opacity: 1; }
 }
-.anim-bubble {
-  animation: bubblePop 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.anim-scroll-cue {
+  animation: scrollCue 1.8s ease-in-out infinite;
 }
 
-/* Flame flicker on mini badges */
-@keyframes flameWiggle {
-  0%, 100% { transform: scale(1) rotate(-2deg); }
-  50% { transform: scale(1.08) rotate(2deg); }
+/* Primary CTA subtle light sheen sweep on hover */
+.btn-sheen {
+  position: relative;
+  overflow: hidden;
 }
-.anim-flame {
-  animation: flameWiggle 1.6s ease-in-out infinite;
+.btn-sheen::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -80%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: skewX(-20deg);
+  transition: left 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.btn-sheen:hover::after {
+  left: 140%;
 }
 
-/* Smooth fade-up on crew switch */
-@keyframes crewEnter {
-  0% { opacity: 0; transform: translateY(18px) scale(0.96); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+/* Crisp scroll-triggered reveal utility */
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 26px, 0);
+  transition:
+    opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.anim-crew-enter {
-  animation: crewEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+.reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
 }
 
 /* Subtle horizontal marquee strip */
-@keyframes marqueeScroll {
+@keyframes marqueeFlow {
   0% { transform: translateX(0%); }
   100% { transform: translateX(-50%); }
 }
 .anim-marquee {
   display: flex;
   width: max-content;
-  animation: marqueeScroll 32s linear infinite;
+  animation: marqueeFlow 28s linear infinite;
 }
 .anim-marquee:hover {
   animation-play-state: paused;
 }
 
-/* Hide scrollbars cleanly where desired */
+/* Progress shimmer inside bars */
+@keyframes barSheen {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(220%); }
+}
+.bar-sheen-anim::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  animation: barSheen 2.4s ease-in-out infinite;
+}
+
+/* Flame flicker */
+@keyframes flameTick {
+  0%, 100% { transform: scale(1) rotate(-3deg); }
+  50% { transform: scale(1.14) rotate(3deg); }
+}
+.anim-flame-tick {
+  animation: flameTick 1.4s ease-in-out infinite;
+}
+
+/* Crackling lightning arc */
+@keyframes sparkFlash {
+  0%, 72%, 100% { opacity: 0; transform: scale(0.9); }
+  76% { opacity: 1; transform: scale(1.06); }
+  82% { opacity: 0.25; }
+  87% { opacity: 1; }
+  92% { opacity: 0; }
+}
+.anim-spark-flash {
+  animation: sparkFlash 2.2s ease-in-out infinite;
+}
+
+/* Speech bubble pop on character tap */
+@keyframes bubblePop {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.88); }
+  16% { opacity: 1; transform: translate(-50%, 0) scale(1.03); }
+  82% { opacity: 1; transform: translate(-50%, -2px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -10px) scale(0.94); }
+}
+.anim-bubble-pop {
+  animation: bubblePop 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* GPU-safe helper */
+.gpu-layer {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+/* Hide scrollbars cleanly */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -192,47 +264,23 @@
   scrollbar-width: none;
 }
 
-/* Gentle animated gradient sheen on milestone bars */
-@keyframes shimmerSlide {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(220%); }
-}
-.bar-sheen::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 42%;
-  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 50%, rgba(255,255,255,0) 100%);
-  animation: shimmerSlide 2.6s ease-in-out infinite;
-}
-
-/* Smooth subtle dot pulse */
-@keyframes dotPing {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
-  70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
-}
-.anim-dot-live {
-  animation: dotPing 2s ease-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .anim-idle-0,
-  .anim-idle-1,
-  .anim-idle-2,
-  .anim-idle-3,
-  .anim-shadow-0,
-  .anim-shadow-1,
-  .anim-shadow-2,
-  .anim-shadow-3,
-  .anim-card-float,
+  .anim-loader-bob,
+  .anim-loader-halo,
+  .orbit-bob-a,
+  .orbit-bob-b,
   .anim-swing,
   .anim-aura,
-  .anim-mote,
-  .anim-spark,
-  .anim-flame,
+  .anim-drift-up,
+  .anim-scroll-cue,
   .anim-marquee,
-  .anim-dot-live,
-  .bar-sheen::after {
+  .anim-flame-tick,
+  .anim-spark-flash,
+  .bar-sheen-anim::after {
     animation: none !important;
+  }
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

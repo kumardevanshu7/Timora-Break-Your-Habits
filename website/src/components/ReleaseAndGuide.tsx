@@ -1,18 +1,12 @@
 import React, { useState } from 'react';
+import { ArrowDownToLine, Check, ChevronDown, Copy } from 'lucide-react';
 import {
-  ArrowDownToLine,
-  Check,
-  ChevronDown,
-  Copy,
-  FileCheck2,
-  ShieldCheck,
-  Smartphone,
-} from 'lucide-react';
-import {
+  ADS_FREE_UNTIL_ISO,
   GITHUB_APK_FALLBACK_URL,
   GITHUB_APK_URL,
   type VersionManifest,
 } from '../data/timoraData';
+import { useReveal } from '../hooks/useReveal';
 
 interface ReleaseAndGuideProps {
   manifest: VersionManifest;
@@ -20,11 +14,18 @@ interface ReleaseAndGuideProps {
 
 export const ReleaseAndGuide: React.FC<ReleaseAndGuideProps> = ({ manifest }) => {
   const [copiedSha, setCopiedSha] = useState(false);
-  const [showAllReleases, setShowAllReleases] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
-  const visibleReleases = showAllReleases
-    ? manifest.releases
-    : manifest.releases.slice(0, 3);
+  const promiseReveal = useReveal();
+  const guideReveal = useReveal();
+  const logReveal = useReveal(0.1);
+
+  const daysLeft = Math.max(
+    0,
+    Math.ceil((new Date(ADS_FREE_UNTIL_ISO).getTime() - Date.now()) / (24 * 3600 * 1000))
+  );
+
+  const visibleReleases = showAll ? manifest.releases : manifest.releases.slice(0, 3);
 
   const copySha = async () => {
     if (!manifest.sha256) return;
@@ -33,183 +34,146 @@ export const ReleaseAndGuide: React.FC<ReleaseAndGuideProps> = ({ manifest }) =>
       setCopiedSha(true);
       window.setTimeout(() => setCopiedSha(false), 1800);
     } catch {
-      // ignore clipboard errors
+      // ignore
     }
   };
 
   return (
-    <section id="releases" className="mx-auto max-w-[1040px] px-5 md:px-8 py-14 md:py-20">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Notion-style Install Guide */}
-        <div className="lg:col-span-5 rounded-[32px] border border-neutral-200/85 bg-[#FAFAFB] p-6 sm:p-7">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
-            Quick Setup
+    <section id="releases" className="bg-white overflow-x-clip">
+      {/* Crisp editorial Lifetime Free promise band */}
+      <div className="mx-auto max-w-[1160px] px-5 md:px-8 py-16 md:py-20 border-b border-neutral-200/80">
+        <div
+          ref={promiseReveal.ref}
+          className={`reveal ${promiseReveal.visible ? 'is-visible' : ''} grid grid-cols-1 md:grid-cols-12 gap-8 items-center`}
+        >
+          <div className="md:col-span-8">
+            <h2 className="text-[28px] sm:text-[42px] font-extrabold tracking-[-0.04em] leading-[1.06] text-[#111113]">
+              Lifetime free. No charge.
+              <br />
+              Ads only after March 2027.
+            </h2>
+            <p className="mt-4 text-[15px] sm:text-[15.5px] leading-[1.68] text-neutral-600 max-w-[580px]">
+              Every habit bar, live 24h quit timer, cloud backup, and all 20 Boy/Girl evolution artworks are free forever. Right now Timora has <strong className="text-[#111113]">zero ads</strong> ({daysLeft} days remaining through March 31, 2027). When light ads arrive later, any paid option will <strong className="text-[#111113]">only</strong> be to remove ads.
+            </p>
+          </div>
+          <div className="md:col-span-4 flex flex-col md:items-end">
+            <p className="text-[58px] sm:text-[76px] font-extrabold leading-none tracking-[-0.05em] text-[#111113] tabular-nums">
+              ₹0
+            </p>
+            <p className="text-[13px] font-semibold text-neutral-500 mt-1">
+              Forever · No sign-in to download
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Notion-clean hairline Download + Changelog band */}
+      <div className="mx-auto max-w-[1160px] px-5 md:px-8 py-16 md:py-20 grid grid-cols-1 lg:grid-cols-12 gap-12">
+        <div
+          ref={guideReveal.ref}
+          className={`reveal ${guideReveal.visible ? 'is-visible' : ''} lg:col-span-5`}
+        >
+          <p className="text-[11.5px] font-bold uppercase tracking-[0.16em] text-neutral-400">
+            Quick Install
           </p>
-          <h3 className="text-[24px] font-extrabold tracking-[-0.03em] text-[#111113] mt-1">
-            Install in 30 seconds
+          <h3 className="mt-1.5 text-[26px] sm:text-[28px] font-extrabold tracking-[-0.03em] text-[#111113]">
+            Timora v{manifest.versionName}
           </h3>
+          <p className="mt-1 text-[13px] font-medium text-neutral-500 tabular-nums">
+            Build {manifest.versionCode} · Android 8+ · ~28.3 MB
+          </p>
 
-          <ol className="mt-6 space-y-5">
-            {[
-              {
-                step: '01',
-                icon: ArrowDownToLine,
-                title: 'Download Timora.apk',
-                desc: 'Tap any Download button above. No login, no email, zero redirects.',
-              },
-              {
-                step: '02',
-                icon: Smartphone,
-                title: 'Allow “Install unknown apps”',
-                desc: 'Android will ask once for your browser/files app. Toggle Allow and tap back.',
-              },
-              {
-                step: '03',
-                icon: ShieldCheck,
-                title: 'Install & auto-update forever',
-                desc: 'Future versions download right inside Settings → App Updates automatically.',
-              },
-            ].map((s) => (
-              <li key={s.step} className="flex items-start gap-3.5">
-                <span className="w-9 h-9 rounded-xl bg-white border border-neutral-200 flex items-center justify-center text-[#111113] shrink-0 shadow-chip">
-                  <s.icon className="w-4 h-4" />
-                </span>
-                <div>
-                  <p className="text-[13.5px] font-bold text-[#111113]">
-                    <span className="text-neutral-400 mr-1.5 tabular-nums">{s.step}</span>
-                    {s.title}
-                  </p>
-                  <p className="text-[12.5px] text-neutral-500 mt-0.5 leading-relaxed">
-                    {s.desc}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <div className="mt-6 space-y-4 border-t border-neutral-200/80 pt-6 text-[13.5px] text-neutral-600">
+            <p><strong className="text-[#111113] mr-2 tabular-nums">01</strong>Download <span className="font-mono text-[12.5px] text-[#111113]">Timora.apk</span> directly from GitHub Raw.</p>
+            <p><strong className="text-[#111113] mr-2 tabular-nums">02</strong>Tap the APK and allow “Install unknown apps” once.</p>
+            <p><strong className="text-[#111113] mr-2 tabular-nums">03</strong>Future updates download automatically inside Settings.</p>
+          </div>
 
-          <div className="mt-6 pt-5 border-t border-neutral-200/80 flex flex-wrap gap-2">
+          <div className="mt-7 flex flex-wrap gap-2.5">
             <a
               href={GITHUB_APK_URL}
               download="Timora.apk"
-              className="inline-flex items-center gap-2 h-10 px-4 rounded-full bg-[#111113] text-white text-[13px] font-semibold hover:bg-[#27272c] active:scale-95 transition"
+              className="btn-sheen group inline-flex items-center gap-2 h-11 px-6 rounded-full bg-[#111113] text-white text-[14px] font-semibold hover:bg-[#27272d] active:scale-95 transition-all"
             >
-              <ArrowDownToLine className="w-3.5 h-3.5" />
-              Direct Download
+              <ArrowDownToLine className="w-4 h-4 transition-transform group-hover:translate-y-0.5" />
+              Download APK
             </a>
             <a
               href={GITHUB_APK_FALLBACK_URL}
               download="Timora.apk"
-              className="inline-flex items-center gap-2 h-10 px-4 rounded-full bg-white border border-neutral-200 text-neutral-700 text-[13px] font-semibold hover:border-neutral-400 active:scale-95 transition"
+              className="inline-flex items-center gap-2 h-11 px-5 rounded-full border border-neutral-300 text-neutral-700 text-[14px] font-semibold hover:border-[#111113] hover:text-[#111113] active:scale-95 transition"
             >
-              Mirror Link
+              Mirror
             </a>
           </div>
-        </div>
 
-        {/* Right: Live Changelog & SHA-256 Integrity */}
-        <div className="lg:col-span-7 rounded-[32px] border border-neutral-200/85 bg-white p-6 sm:p-7 shadow-card">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
-                Latest Release
-              </p>
-              <h3 className="text-[24px] font-extrabold tracking-[-0.03em] text-[#111113] mt-0.5">
-                Timora v{manifest.versionName}{' '}
-                <span className="text-[14px] font-semibold text-neutral-400">
-                  (Build {manifest.versionCode})
-                </span>
-              </h3>
-            </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 px-3 py-1 text-[11.5px] font-bold text-emerald-700">
-              <FileCheck2 className="w-3.5 h-3.5" />
-              SHA-256 Verified
-            </span>
-          </div>
-
-          {/* SHA-256 verification strip */}
           {manifest.sha256 && (
-            <div className="mt-4 rounded-2xl bg-[#FAFAFB] border border-neutral-200/80 px-3.5 py-2.5 flex items-center justify-between gap-3">
+            <div className="mt-6 flex items-center justify-between gap-3 border-t border-neutral-200/80 pt-4">
               <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                  SHA-256 Checksum
+                <p className="text-[10.5px] font-bold uppercase tracking-wider text-neutral-400">
+                  SHA-256
                 </p>
-                <p className="text-[11.5px] font-mono text-neutral-600 truncate">
+                <p className="text-[11px] font-mono text-neutral-500 truncate">
                   {manifest.sha256}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={copySha}
-                className="shrink-0 inline-flex items-center gap-1 h-8 px-3 rounded-full bg-white border border-neutral-200 text-[11.5px] font-bold text-neutral-700 hover:border-neutral-400 transition"
+                className="shrink-0 h-9 px-2 inline-flex items-center gap-1 text-[12px] font-bold text-[#111113] hover:underline"
               >
-                {copiedSha ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    Copy
-                  </>
-                )}
+                {copiedSha ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedSha ? 'Copied' : 'Copy'}
               </button>
             </div>
           )}
+        </div>
 
-          {/* Release notes list (Notion-style clean timeline) */}
-          <div className="mt-5 space-y-4">
-            {visibleReleases.map((rel, i) => (
-              <div
-                key={rel.versionCode}
-                className={`rounded-2xl border p-4 ${
-                  i === 0
-                    ? 'border-[#111113]/15 bg-[#FAFAFB]'
-                    : 'border-neutral-200/70 bg-white'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[14px] font-extrabold text-[#111113]">
-                      v{rel.versionName}
-                    </span>
-                    {i === 0 && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#111113] text-white text-[10px] font-bold uppercase tracking-wider">
-                        Latest
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[11px] font-medium text-neutral-400 tabular-nums">
-                    Build {rel.versionCode}
+        {/* Clean Notion-style release log rows */}
+        <div
+          ref={logReveal.ref}
+          className={`reveal ${logReveal.visible ? 'is-visible' : ''} lg:col-span-7 divide-y divide-neutral-200/80 border-t border-neutral-200/80`}
+          style={{ transitionDelay: '120ms' }}
+        >
+          {visibleReleases.map((rel, i) => (
+            <div key={rel.versionCode} className="py-5 first:pt-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-[16px] font-extrabold text-[#111113]">
+                    v{rel.versionName}
                   </span>
+                  {i === 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#FACC15] text-[#111113] text-[10px] font-extrabold uppercase tracking-wider">
+                      Latest
+                    </span>
+                  )}
                 </div>
-                <ul className="mt-2.5 space-y-1.5 text-[12.5px] text-neutral-600 leading-relaxed">
-                  {rel.points.map((pt, idx) => (
-                    <li key={idx} className="flex items-start gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 mt-1.5 shrink-0" />
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
+                <span className="text-[12px] font-medium text-neutral-400 tabular-nums">
+                  Build {rel.versionCode}
+                </span>
               </div>
-            ))}
-          </div>
+              <ul className="mt-2.5 space-y-1.5 text-[13.5px] text-neutral-600 leading-relaxed">
+                {rel.points.map((pt, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5">
+                    <span className="text-neutral-300 font-bold select-none">—</span>
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
 
           {manifest.releases.length > 3 && (
-            <button
-              type="button"
-              onClick={() => setShowAllReleases((v) => !v)}
-              className="mt-4 w-full h-10 rounded-full border border-neutral-200 bg-white text-[13px] font-semibold text-neutral-700 inline-flex items-center justify-center gap-1.5 hover:bg-neutral-50 transition"
-            >
-              <span>
-                {showAllReleases
-                  ? 'Show fewer releases'
-                  : `View all ${manifest.releases.length} releases`}
-              </span>
-              <ChevronDown
-                className={`w-4 h-4 transition-transform ${showAllReleases ? 'rotate-180' : ''}`}
-              />
-            </button>
+            <div className="pt-5">
+              <button
+                type="button"
+                onClick={() => setShowAll((v) => !v)}
+                className="h-10 inline-flex items-center gap-1.5 text-[13px] font-bold text-[#111113] hover:underline"
+              >
+                {showAll ? 'Show fewer' : `Show all ${manifest.releases.length} releases`}
+                <ChevronDown className={`w-4 h-4 transition-transform ${showAll ? 'rotate-180' : ''}`} />
+              </button>
+            </div>
           )}
         </div>
       </div>
