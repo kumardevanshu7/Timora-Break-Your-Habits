@@ -6,7 +6,7 @@ import {
   type AppLockConfig,
 } from '../services/appLock';
 import { CloudBallMascot } from './CloudBallMascot';
-import { hapticSuccess, hapticTap } from '../utils/haptics';
+import { hapticTap } from '../utils/haptics';
 
 interface AppLockScreenProps {
   config: AppLockConfig;
@@ -65,7 +65,6 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
       if (!mountedRef.current) return;
       if (res.success) {
         setMood('unlocked');
-        hapticSuccess();
         window.setTimeout(() => onUnlockRef.current(), 220);
       } else if (
         res.error &&
@@ -104,7 +103,6 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
       const ok = await verifyPin(next, config);
       if (ok) {
         setMood('unlocked');
-        hapticSuccess();
         window.setTimeout(() => onUnlockRef.current(), 260);
       } else {
         setMood('error');

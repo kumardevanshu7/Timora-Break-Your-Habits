@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { format } from 'date-fns';
 import Lenis from 'lenis';
 import { ListFilter, LogIn, Timer, X } from 'lucide-react';
+import { AccountView } from './components/AccountView';
 import { AchievementsModal } from './components/AchievementsModal';
 import { AddHabitSheet } from './components/AddHabitSheet';
 import { AppLockScreen } from './components/AppLockScreen';
@@ -1144,7 +1145,9 @@ export function App() {
                   ? 'Calendar'
                   : activeTab === 'streak'
                     ? 'Fire Streak'
-                    : 'Settings'}
+                    : activeTab === 'account'
+                      ? 'Account'
+                      : 'Settings'}
               </h1>
             )}
 
@@ -1322,19 +1325,11 @@ export function App() {
             />
           )}
 
-          {activeTab === 'settings' && (
-            <SettingsView
+          {activeTab === 'account' && (
+            <AccountView
               userProfile={userProfile}
               overallStatus={overallStatus}
-              demoMode={effectiveDemoMode}
-              canUseDemoMode={isDemoAdmin}
-              reminderEnabled={reminderEnabled}
-              reminderTime={reminderTime}
-              reminderNotice={reminderNotice}
-              hasAvailableUpdate={!IS_PLAY_BUILD && ota.hasAvailableUpdate}
-              availableVersionName={ota.availableUpdate?.versionName}
-              installedVersionName={ota.installedVersionName}
-              highlightOtaSignal={highlightOtaSignal}
+              bestStreakDays={bestStreakDays}
               authUser={authUser}
               syncStatus={syncStatus}
               lastSyncedLabel={lastSyncedLabel}
@@ -1345,16 +1340,14 @@ export function App() {
               spendableXp={spendableXp}
               equippedCardId={equippedCardId}
               equippedTitleId={equippedTitleId}
-              appLockEnabled={appLockCfg.enabled}
+              onEditProfile={() => setEditingProfileModal(true)}
+              onOpenEvolution={() => setShowOverallSheet(true)}
               onOpenAchievements={() => setShowAchievementsModal(true)}
               onOpenXpShop={() => setShowXpShopModal(true)}
               onOpenShareStory={() => {
                 setShareStoryHabitId(null);
                 setShowShareStory(true);
               }}
-              onOpenAppLock={() => setShowAppLockSettings(true)}
-              onOpenEvolution={() => setShowOverallSheet(true)}
-              onEditProfile={() => setEditingProfileModal(true)}
               onOpenAuth={() => setShowAuthModal(true)}
               onSyncNow={() => void handleManualSync()}
               onRequestSignOut={() => {
@@ -1367,6 +1360,22 @@ export function App() {
                 setSignOutForceReady(false);
                 setPendingConfirm('deleteAccount');
               }}
+            />
+          )}
+
+          {activeTab === 'settings' && (
+            <SettingsView
+              demoMode={effectiveDemoMode}
+              canUseDemoMode={isDemoAdmin}
+              reminderEnabled={reminderEnabled}
+              reminderTime={reminderTime}
+              reminderNotice={reminderNotice}
+              hasAvailableUpdate={!IS_PLAY_BUILD && ota.hasAvailableUpdate}
+              availableVersionName={ota.availableUpdate?.versionName}
+              installedVersionName={ota.installedVersionName}
+              highlightOtaSignal={highlightOtaSignal}
+              appLockEnabled={appLockCfg.enabled}
+              onOpenAppLock={() => setShowAppLockSettings(true)}
               onCheckForUpdate={() => void otaController.openFromToolbar()}
               onToggleDemoMode={setDemoMode}
               onChangeReminder={(en, t) => void handleChangeReminder(en, t)}

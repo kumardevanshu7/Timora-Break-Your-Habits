@@ -1,11 +1,22 @@
 {
-  "versionCode": 21,
-  "versionName": "2.0.20",
+  "versionCode": 22,
+  "versionName": "2.0.21",
   "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "sha256": "4c4e39efec0a05238307432e641fa3d938a39ae4868676cd7b770643aa0a5c2e",
-  "notes": "Fixed biometric loop, update-reset & cute Lock UI; added #18 Shareable Milestone Story Card & Profile badges.",
-  "updatedAt": "2026-12-23T20:00:45Z",
+  "sha256": "42649c67ac0c328342311081c10260593214bac0536045fb81151e3d15c6380d",
+  "notes": "New Account tab with theme-synced frosted Profile Card, cleaner Settings (stars on top) & silent biometric unlock.",
+  "updatedAt": "2026-12-23T20:15:58Z",
   "releases": [
+    {
+      "versionCode": 22,
+      "versionName": "2.0.21",
+      "updatedAt": "2026-12-23T20:15:58Z",
+      "points": [
+        "Added dedicated Account tab in bottom navigation beside Settings (Profile, Backup, 40 Achievements, XP Shop & Story Share)",
+        "New frosted-glass Profile Card dynamically matches the equipped Greeting Card theme (all 8 themes)",
+        "De-cluttered Settings tab and moved Loving Timora 5-star Share & Rate card to the top",
+        "Removed haptic vibration feedback on fingerprint and unlock completion inside App Lock"
+      ]
+    },
     {
       "versionCode": 21,
       "versionName": "2.0.20",

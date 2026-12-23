@@ -213,6 +213,122 @@ export const SHOP_TITLE_BADGES: ShopTitleBadge[] = [
   },
 ];
 
+export interface ProfileGlassTheme {
+  surfaceBg: string;
+  avatarBg: string;
+  pillBg: string;
+  pillText: string;
+  ctaBg: string;
+  ctaBorder: string;
+  ctaText: string;
+  borderColor: string;
+  shadowColor: string;
+  accentDot: string;
+}
+
+const PROFILE_GLASS_BY_CARD: Record<string, ProfileGlassTheme> = {
+  'sunset-flame': {
+    surfaceBg: 'linear-gradient(180deg, #FFFFFF 0%, #FFF9F5 42%, #FFE5D6 78%, #FFD0B5 100%)',
+    avatarBg: '#FFE8DB',
+    pillBg: 'rgba(255,255,255,0.68)',
+    pillText: '#7C2D12',
+    ctaBg: 'rgba(255,255,255,0.52)',
+    ctaBorder: 'rgba(255,255,255,0.88)',
+    ctaText: '#431407',
+    borderColor: 'rgba(255,255,255,0.92)',
+    shadowColor: 'rgba(234,88,12,0.14)',
+    accentDot: '#F97316',
+  },
+  'aurora-mint': {
+    surfaceBg: 'linear-gradient(180deg, #FFFFFF 0%, #F4FBF8 42%, #D4F3E5 78%, #B7EBD4 100%)',
+    avatarBg: '#D8F5E8',
+    pillBg: 'rgba(255,255,255,0.68)',
+    pillText: '#065F46',
+    ctaBg: 'rgba(255,255,255,0.52)',
+    ctaBorder: 'rgba(255,255,255,0.88)',
+    ctaText: '#064E3B',
+    borderColor: 'rgba(255,255,255,0.92)',
+    shadowColor: 'rgba(16,185,129,0.14)',
+    accentDot: '#10B981',
+  },
+  'cloud-drift': {
+    surfaceBg: 'linear-gradient(180deg, #FFFFFF 0%, #F4FAFD 42%, #D6EFF8 78%, #BEE6F5 100%)',
+    avatarBg: '#D9F0FA',
+    pillBg: 'rgba(255,255,255,0.72)',
+    pillText: '#334155',
+    ctaBg: 'rgba(255,255,255,0.48)',
+    ctaBorder: 'rgba(255,255,255,0.9)',
+    ctaText: '#0F172A',
+    borderColor: 'rgba(255,255,255,0.95)',
+    shadowColor: 'rgba(14,165,233,0.14)',
+    accentDot: '#0EA5E9',
+  },
+  'cyber-violet': {
+    surfaceBg: 'linear-gradient(180deg, #FFFFFF 0%, #F8F6FE 42%, #E5DCFD 78%, #D3C5FB 100%)',
+    avatarBg: '#EAE3FE',
+    pillBg: 'rgba(255,255,255,0.68)',
+    pillText: '#4C1D95',
+    ctaBg: 'rgba(255,255,255,0.52)',
+    ctaBorder: 'rgba(255,255,255,0.88)',
+    ctaText: '#2E1065',
+    borderColor: 'rgba(255,255,255,0.92)',
+    shadowColor: 'rgba(124,58,237,0.14)',
+    accentDot: '#8B5CF6',
+  },
+  'sakura-rose': {
+    surfaceBg: 'linear-gradient(180deg, #FFFFFF 0%, #FEF6F9 42%, #FBDCE9 78%, #F8C4DB 100%)',
+    avatarBg: '#FCE2EE',
+    pillBg: 'rgba(255,255,255,0.68)',
+    pillText: '#9D174D',
+    ctaBg: 'rgba(255,255,255,0.52)',
+    ctaBorder: 'rgba(255,255,255,0.88)',
+    ctaText: '#500724',
+    borderColor: 'rgba(255,255,255,0.92)',
+    shadowColor: 'rgba(236,72,153,0.14)',
+    accentDot: '#EC4899',
+  },
+  'solar-gold': {
+    surfaceBg: 'linear-gradient(180deg, #FFFFFF 0%, #FFFDF4 42%, #FCEEC5 78%, #FAE094 100%)',
+    avatarBg: '#FDF1CB',
+    pillBg: 'rgba(255,255,255,0.72)',
+    pillText: '#78350F',
+    ctaBg: 'rgba(255,255,255,0.55)',
+    ctaBorder: 'rgba(255,255,255,0.9)',
+    ctaText: '#451A03',
+    borderColor: 'rgba(255,255,255,0.94)',
+    shadowColor: 'rgba(245,158,11,0.16)',
+    accentDot: '#F59E0B',
+  },
+  'midnight-ink': {
+    surfaceBg: 'linear-gradient(180deg, #FFFFFF 0%, #F7F7F8 42%, #E2E4E9 78%, #CFD4DC 100%)',
+    avatarBg: '#E4E7EC',
+    pillBg: 'rgba(255,255,255,0.72)',
+    pillText: '#27272A',
+    ctaBg: 'rgba(255,255,255,0.56)',
+    ctaBorder: 'rgba(255,255,255,0.9)',
+    ctaText: '#18181B',
+    borderColor: 'rgba(255,255,255,0.94)',
+    shadowColor: 'rgba(24,24,27,0.12)',
+    accentDot: '#52525B',
+  },
+  'crimson-legend': {
+    surfaceBg: 'linear-gradient(180deg, #FFFFFF 0%, #FEF5F5 42%, #FAD9D9 78%, #F7BCBC 100%)',
+    avatarBg: '#FCE0E0',
+    pillBg: 'rgba(255,255,255,0.7)',
+    pillText: '#991B1B',
+    ctaBg: 'rgba(255,255,255,0.52)',
+    ctaBorder: 'rgba(255,255,255,0.88)',
+    ctaText: '#450A0A',
+    borderColor: 'rgba(255,255,255,0.92)',
+    shadowColor: 'rgba(220,38,38,0.15)',
+    accentDot: '#EF4444',
+  },
+};
+
+export function getProfileGlassTheme(cardId: string | undefined): ProfileGlassTheme {
+  return (cardId && PROFILE_GLASS_BY_CARD[cardId]) || PROFILE_GLASS_BY_CARD[DEFAULT_CARD_ID];
+}
+
 export function getShopCardById(id: string | undefined): ShopCardTheme {
   return SHOP_CARD_THEMES.find((c) => c.id === id) ?? SHOP_CARD_THEMES[0];
 }

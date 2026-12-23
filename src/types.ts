@@ -132,7 +132,7 @@ export interface LevelInfo {
   tagline: string;
 }
 
-export type ActiveTab = 'today' | 'streak' | 'calendar' | 'settings';
+export type ActiveTab = 'today' | 'streak' | 'calendar' | 'account' | 'settings';
 
 export type FilterMode = 'all' | 'pending' | 'done' | 'saiyan' | 'archived';
 
