@@ -186,3 +186,36 @@ export async function openAlarmOverlaySettings(): Promise<void> {
     // ignore
   }
 }
+
+/**
+ * Re-checks live Android alarm permissions so stale warning banners disappear
+ * immediately after the user grants "Full-screen notifications" or "Alarms & reminders".
+ */
+export async function getAlarmPermissionNotice(): Promise<{
+  needsOverlayPermission: boolean;
+  message: string | null;
+}> {
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') {
+    return { needsOverlayPermission: false, message: null };
+  }
+  try {
+    const status = await TimoraAlarm.getAlarmStatus();
+    if (!status.fullScreenAllowed) {
+      return {
+        needsOverlayPermission: true,
+        message:
+          'Alarm scheduled! Allow "Full-screen notifications" so it pops directly over your screen like an alarm.',
+      };
+    }
+    if (!status.exactAllowed) {
+      return {
+        needsOverlayPermission: true,
+        message:
+          'Alarm scheduled! Enable "Alarms & reminders" for exact-minute firing.',
+      };
+    }
+    return { needsOverlayPermission: false, message: null };
+  } catch {
+    return { needsOverlayPermission: false, message: null };
+  }
+}

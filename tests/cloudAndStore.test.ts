@@ -590,3 +590,39 @@ test('App Lock hashes 4-digit PIN with salt and rejects wrong PINs', async () =>
     false
   );
 });
+
+test('Demo Sandbox Workspace stays completely isolated from real habits', () => {
+  const store = useTimoraStore.getState();
+  store.resetLocalAccountSession();
+  const real = store.addHabit({
+    title: 'Real Habit',
+    note: '',
+    icon: 'coffee',
+    colorId: 'mint-pop',
+    startedAtMs: Date.now() - 3 * MS_PER_DAY,
+  })!;
+  assert.equal(useTimoraStore.getState().habits.length, 1);
+
+  // Turn Demo Sandbox ON -> seeds isolated demoHabits without mutating real habits
+  store.setDemoMode(true);
+  const demoList = useTimoraStore.getState().demoHabits;
+  assert.ok(demoList.length >= 3);
+  store.advanceDemoDay(demoList[0].id);
+  store.addHabit({
+    title: 'Temp Sandbox Habit',
+    note: '',
+    icon: 'flame',
+    colorId: 'sky-breeze',
+  });
+  store.clearAllHabits();
+  assert.equal(useTimoraStore.getState().demoHabits.length, 0);
+  // Real habits remain 100% untouched!
+  assert.equal(useTimoraStore.getState().habits.length, 1);
+  assert.equal(useTimoraStore.getState().habits[0].id, real.id);
+  assert.equal(useTimoraStore.getState().habits[0].days, 3);
+
+  // Turn Demo OFF -> clears sandbox cleanly
+  store.setDemoMode(false);
+  assert.equal(useTimoraStore.getState().demoHabits.length, 0);
+  assert.equal(useTimoraStore.getState().habits.length, 1);
+});

@@ -1,11 +1,22 @@
 {
-  "versionCode": 22,
-  "versionName": "2.0.21",
+  "versionCode": 23,
+  "versionName": "2.0.22",
   "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "sha256": "42649c67ac0c328342311081c10260593214bac0536045fb81151e3d15c6380d",
-  "notes": "New Account tab with theme-synced frosted Profile Card, cleaner Settings (stars on top) & silent biometric unlock.",
-  "updatedAt": "2026-12-23T20:15:58Z",
+  "sha256": "5dbaea23271106dae9cdfa2475cf2204d30c1c0dda9c7f9b8f6ddcba2b038e20",
+  "notes": "Onboarding greeting/spacing fix, native Gallery Save & Share Story image preview, isolated Demo Sandbox & live alarm permission refresh.",
+  "updatedAt": "2026-12-23T20:35:59Z",
   "releases": [
+    {
+      "versionCode": 23,
+      "versionName": "2.0.22",
+      "updatedAt": "2026-12-23T20:35:59Z",
+      "points": [
+        "Onboarding greets first-time guests as \"Hi, Friend!\" with clean spacing above Slide 0 & below hanging mascot on Slide 3",
+        "Added native Android TimoraSharePlugin: Save PNG writes directly to Gallery (Pictures/Timora) with Open button, and Share Story opens native chooser with real image preview",
+        "Demo +1 Day Tester now launches an isolated Sandbox Workspace (never touches real habits or Firestore cloud backup)",
+        "Auto-clears \"Full-screen notifications\" alarm warning immediately when returning after granting permission"
+      ]
+    },
     {
       "versionCode": 22,
       "versionName": "2.0.21",

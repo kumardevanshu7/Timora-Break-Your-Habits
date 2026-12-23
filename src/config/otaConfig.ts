@@ -8,6 +8,6 @@ export const OTA_CONFIG = {
   githubRepo: 'kumardevanshu7/Timora-Break-Your-Habits',
   liveSiteBaseUrl: '',
   apkFilename: 'Timora.apk',
-  currentVersionCode: 22,
-  currentVersionName: '2.0.21',
+  currentVersionCode: 23,
+  currentVersionName: '2.0.22',
 } as const;

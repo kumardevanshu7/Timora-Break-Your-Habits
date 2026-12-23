@@ -27,6 +27,7 @@ import {
   PLAY_STORE_URL,
 } from '../config/legal';
 import {
+  getAlarmPermissionNotice,
   openAlarmOverlaySettings,
   triggerTestAlarmIn5Seconds,
 } from '../services/reminders';
@@ -54,6 +55,7 @@ interface SettingsViewProps {
   onChangeReminder: (enabled: boolean, time?: string) => void;
   onReplayOnboarding: () => void;
   onRequestClearAll: () => void;
+  onClearReminderNotice?: () => void;
 }
 
 /**
@@ -78,6 +80,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onChangeReminder,
   onReplayOnboarding,
   onRequestClearAll,
+  onClearReminderNotice,
 }) => {
   const otaTileRef = useRef<HTMLButtonElement | null>(null);
   const [otaHighlighted, setOtaHighlighted] = useState(false);
@@ -89,6 +92,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [footerLogoFailed, setFooterLogoFailed] = useState(false);
   const [alarmTestMsg, setAlarmTestMsg] = useState<string | null>(null);
   const [showOverlayBtn, setShowOverlayBtn] = useState(false);
+
+  // Automatically clear stale "Allow Full-screen notifications" warning when user returns after granting it!
+  useEffect(() => {
+    if (!reminderEnabled) {
+      setShowOverlayBtn(false);
+      setAlarmTestMsg(null);
+      return;
+    }
+    const refreshStatus = () => {
+      void getAlarmPermissionNotice().then((st) => {
+        if (!st.needsOverlayPermission) {
+          setShowOverlayBtn(false);
+          setAlarmTestMsg((prev) =>
+            prev && (prev.includes('Allow overlay') || prev.includes('Full-screen')) ? null : prev
+          );
+          onClearReminderNotice?.();
+        }
+      });
+    };
+    refreshStatus();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') refreshStatus();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', refreshStatus);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', refreshStatus);
+    };
+  }, [reminderEnabled, onClearReminderNotice]);
 
   useEffect(() => {
     if (highlightOtaSignal <= 0) return;
@@ -396,7 +429,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   Demo +1 Day Tester
                 </p>
                 <p className="text-[12px] text-neutral-600">
-                  Admin only • Test 7→365d & Lv 1→100
+                  Admin only • Opens isolated test workspace
                 </p>
               </div>
             </div>

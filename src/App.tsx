@@ -59,7 +59,10 @@ import {
   type FirebaseUser,
 } from './services/firebase';
 import { otaController } from './services/otaUpdateService';
-import { syncDailyReminderNotification } from './services/reminders';
+import {
+  getAlarmPermissionNotice,
+  syncDailyReminderNotification,
+} from './services/reminders';
 import {
   deleteAccountLocalCache,
   readAccountLocalCache,
@@ -101,6 +104,7 @@ type PendingConfirm = null | 'clearAll' | 'signOut' | 'deleteAccount';
 export function App() {
   const {
     habits,
+    demoHabits,
     userProfile,
     hasSeenOnboarding,
     showOnboardingOverlay,
@@ -152,7 +156,12 @@ export function App() {
       setNowMs(t);
       const changed = syncElapsedTimers(t);
       const currentUid = auth.currentUser?.uid;
-      if (changed.length > 0 && currentUid && !suppressTimerSyncRef.current) {
+      if (
+        changed.length > 0 &&
+        currentUid &&
+        !suppressTimerSyncRef.current &&
+        !useTimoraStore.getState().demoMode
+      ) {
         if (hydratedForUidRef.current === currentUid) {
           for (const h of changed) {
             void upsertHabitToCloud(currentUid, h).catch(() => {
@@ -197,6 +206,10 @@ export function App() {
 
   const handleBiometricPromptState = useCallback((active: boolean) => {
     bioPromptActiveRef.current = active;
+  }, []);
+
+  const handleClearReminderNotice = useCallback(() => {
+    setReminderNotice(null);
   }, []);
   const [highlightOtaSignal, setHighlightOtaSignal] = useState(0);
   const [authUser, setAuthUser] = useState<FirebaseUser | null>(null);
@@ -307,6 +320,25 @@ export function App() {
       if (res.message) setReminderNotice(res.message);
     });
   }, []);
+
+  // Re-check Android alarm overlay permission whenever app resumes so stale banners clear instantly
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || !reminderEnabled) return;
+    const check = () => {
+      void getAlarmPermissionNotice().then((res) => {
+        setReminderNotice(res.message);
+      });
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'visible') check();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', check);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', check);
+    };
+  }, [reminderEnabled]);
 
   // Twice-daily random Google login reminder popup (strictly >= 5-6 hours apart!) while signed out
   useEffect(() => {
@@ -574,7 +606,7 @@ export function App() {
 
   const syncSingleHabit = (habit: Habit | null) => {
     const uid = auth.currentUser?.uid ?? authUser?.uid;
-    if (!habit || !uid || suppressTimerSyncRef.current) return;
+    if (!habit || !uid || suppressTimerSyncRef.current || useTimoraStore.getState().demoMode) return;
     if (hydratedForUidRef.current !== uid) {
       enqueuePendingUpsert(uid, habit);
       return;
@@ -739,13 +771,14 @@ export function App() {
     setConfirmError(null);
 
     if (pendingConfirm === 'clearAll') {
+      const inSandbox = useTimoraStore.getState().demoMode;
       const victims = useTimoraStore.getState().habits;
       const clearedAtMs = Date.now();
       const uid = auth.currentUser?.uid ?? authUser?.uid;
       suppressTimerSyncRef.current = true;
       clearAllHabits();
       setPendingConfirm(null);
-      if (uid) {
+      if (uid && !inSandbox) {
         if (hydratedForUidRef.current === uid) {
           setSyncStatus('syncing');
           tombstoneAllHabitsInCloud(uid, victims, clearedAtMs)
@@ -890,8 +923,21 @@ export function App() {
     setHighlightOtaSignal((n) => n + 1);
   };
 
-  const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
-  const archivedHabits = useMemo(() => habits.filter((h) => h.archived), [habits]);
+  const isDemoAdmin = useMemo(
+    () => isDemoAdminEmail(authUser?.email),
+    [authUser?.email]
+  );
+  const effectiveDemoMode = isDemoAdmin && demoMode;
+  const workspaceHabits = effectiveDemoMode ? demoHabits : habits;
+
+  const activeHabits = useMemo(
+    () => workspaceHabits.filter((h) => !h.archived),
+    [workspaceHabits]
+  );
+  const archivedHabits = useMemo(
+    () => workspaceHabits.filter((h) => h.archived),
+    [workspaceHabits]
+  );
   const unlockedFireHabits = useMemo(
     () => getUnlockedFireStreakHabits(activeHabits),
     [activeHabits]
@@ -907,8 +953,8 @@ export function App() {
   }, [activeTab, showFireTab, setActiveTab]);
 
   const selectedHabit = useMemo(
-    () => habits.find((h) => h.id === selectedHabitId) ?? null,
-    [habits, selectedHabitId]
+    () => workspaceHabits.find((h) => h.id === selectedHabitId) ?? null,
+    [workspaceHabits, selectedHabitId]
   );
 
   const closestDayProgressPct = useMemo(() => {
@@ -942,13 +988,13 @@ export function App() {
   );
   const achievementContext = useMemo(
     () => ({
-      habits,
+      habits: workspaceHabits,
       totalXp: overallStatus.totalXp,
       overallLevel: overallStatus.level,
       fifthHighestDays: overallStatus.fifthHighestDays,
       unlockedShopCount: paidShopUnlockCount,
     }),
-    [habits, overallStatus.totalXp, overallStatus.level, overallStatus.fifthHighestDays, paidShopUnlockCount]
+    [workspaceHabits, overallStatus.totalXp, overallStatus.level, overallStatus.fifthHighestDays, paidShopUnlockCount]
   );
   const achievementSummary = useMemo(
     () => evaluateAchievements(achievementContext),
@@ -980,12 +1026,6 @@ export function App() {
         return activeHabits;
     }
   }, [activeHabits, archivedHabits, filterMode]);
-
-  const isDemoAdmin = useMemo(
-    () => isDemoAdminEmail(authUser?.email),
-    [authUser?.email]
-  );
-  const effectiveDemoMode = isDemoAdmin && demoMode;
 
   // Strictly turn Demo Mode OFF for guests & every non-admin account (only after auth resolves!)
   useEffect(() => {
@@ -1062,12 +1102,13 @@ export function App() {
   const handleDeleteHabitConfirmed = () => {
     if (!deleteCandidate) return;
     const victim = deleteCandidate;
+    const inSandbox = useTimoraStore.getState().demoMode;
     const deletedAtMs = Date.now();
     const uid = auth.currentUser?.uid ?? authUser?.uid;
     deleteHabit(victim.id);
     setSelectedHabitId(null);
     setDeleteCandidate(null);
-    if (uid) {
+    if (uid && !inSandbox) {
       if (hydratedForUidRef.current === uid) {
         setSyncStatus('syncing');
         writeHabitTombstoneToCloud(uid, victim, deletedAtMs)
@@ -1241,6 +1282,29 @@ export function App() {
         <main className="flex-1">
           {activeTab === 'today' && (
             <div className="px-4 pt-1 pb-32 space-y-3">
+              {effectiveDemoMode && (
+                <div className="rounded-2xl bg-amber-50 border border-amber-300/90 px-3.5 py-2.5 flex items-center justify-between gap-2 animate-fade-pop">
+                  <div className="min-w-0">
+                    <p className="text-[12px] font-extrabold text-amber-950 truncate">
+                      🧪 Sandbox Workspace Active
+                    </p>
+                    <p className="text-[10.5px] font-medium text-amber-800 truncate">
+                      Test freely — your real habits & cloud data are safe.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      hapticTap();
+                      setDemoMode(false);
+                    }}
+                    className="shrink-0 h-8 px-3 rounded-full bg-[#171717] text-white text-[11px] font-bold active:scale-95 transition"
+                  >
+                    Exit
+                  </button>
+                </div>
+              )}
+
               {filteredHabits.length === 0 ? (
                 <div className="mt-8 rounded-[28px] bg-[#FAF9F6] border border-neutral-200/70 p-7 text-center flex flex-col items-center">
                   <CloudBallMascot
@@ -1377,9 +1441,15 @@ export function App() {
               appLockEnabled={appLockCfg.enabled}
               onOpenAppLock={() => setShowAppLockSettings(true)}
               onCheckForUpdate={() => void otaController.openFromToolbar()}
-              onToggleDemoMode={setDemoMode}
+              onToggleDemoMode={(enabled) => {
+                setDemoMode(enabled);
+                if (enabled) {
+                  setActiveTab('today');
+                }
+              }}
               onChangeReminder={(en, t) => void handleChangeReminder(en, t)}
               onReplayOnboarding={replayOnboarding}
+              onClearReminderNotice={handleClearReminderNotice}
               onRequestClearAll={() => {
                 setConfirmError(null);
                 setPendingConfirm('clearAll');
@@ -1566,6 +1636,7 @@ export function App() {
               )
             }
             editProfileOnly={editingProfileModal}
+            isSignedIn={Boolean(authUser)}
             onCancelEdit={() => setEditingProfileModal(false)}
             onSaveProfile={handleSaveProfile}
             onComplete={() => {
@@ -1618,7 +1689,7 @@ export function App() {
 
         <ShareStoryModal
           open={showShareStory}
-          habits={habits}
+          habits={workspaceHabits}
           initialHabitId={shareStoryHabitId}
           overallStatus={overallStatus}
           userName={userProfile?.name || 'Champion'}

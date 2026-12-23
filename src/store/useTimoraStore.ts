@@ -251,8 +251,42 @@ function buildCelebrationsForDelta(
   return queue;
 }
 
+function createSandboxHabits(nowMs = Date.now()): Habit[] {
+  const mk = (
+    id: string,
+    title: string,
+    icon: HabitIconId,
+    colorId: string,
+    days: number
+  ): Habit => ({
+    id,
+    title,
+    note: 'Sandbox test habit — safe from your real progress.',
+    icon,
+    colorId,
+    days,
+    startedAtMs: nowMs - days * MS_PER_DAY - 300_000,
+    fallLogs: [],
+    checkedDates: buildCleanDateList(nowMs - days * MS_PER_DAY, nowMs),
+    slips: 0,
+    bestDays: days,
+    createdAt: format(new Date(nowMs - days * MS_PER_DAY), 'yyyy-MM-dd'),
+    updatedAtMs: nowMs,
+    archivedAtMs: null,
+    deletedAtMs: null,
+  });
+  return [
+    mk('demo-nofap', 'NoFap (Demo)', 'flame', 'coral-blush', 8),
+    mk('demo-junk', 'No Junk Food (Demo)', 'junk-food', 'apricot-milk', 6),
+    mk('demo-insta', 'No Instagram (Demo)', 'insta', 'lavender-silk', 49),
+    mk('demo-sugar', 'No Sugar (Demo)', 'candy-off', 'mint-pop', 2),
+  ];
+}
+
 interface TimoraState {
   habits: Habit[];
+  /** Completely isolated Sandbox workspace habits — NEVER synced to Firestore or mixed with real habits! */
+  demoHabits: Habit[];
   userProfile: UserProfile | null;
   hasSeenOnboarding: boolean;
   lastSeenAppVersionCode: number;
@@ -335,6 +369,7 @@ export const useTimoraStore = create<TimoraState>()(
   persist(
     (set, get) => ({
       habits: [],
+      demoHabits: [],
       userProfile: null,
       hasSeenOnboarding: false,
       lastSeenAppVersionCode: 0,
@@ -485,6 +520,8 @@ export const useTimoraStore = create<TimoraState>()(
       resetLocalAccountSession: () =>
         set({
           habits: [],
+          demoHabits: [],
+          demoMode: false,
           userProfile: null,
           filterMode: 'all',
           activeTab: 'today',
@@ -504,7 +541,17 @@ export const useTimoraStore = create<TimoraState>()(
 
       setFilterMode: (mode) => set({ filterMode: mode }),
 
-      setDemoMode: (enabled) => set({ demoMode: enabled }),
+      setDemoMode: (enabled) =>
+        set((state) => ({
+          demoMode: enabled,
+          demoHabits: enabled
+            ? state.demoHabits.length > 0
+              ? state.demoHabits
+              : createSandboxHabits()
+            : [],
+          filterMode: 'all',
+          celebrationQueue: enabled ? state.celebrationQueue : [],
+        })),
 
       setReminder: (enabled, time) =>
         set((state) => ({
@@ -515,38 +562,40 @@ export const useTimoraStore = create<TimoraState>()(
       toggleArchiveHabit: (id) => {
         let updated: Habit | null = null;
         const nowMs = Date.now();
-        set((state) => ({
-          habits: state.habits.map((h) => {
-            if (h.id !== id) return h;
-            if (!h.archived) {
-              // Pause quit timer cleanly while archived
-              updated = {
-                ...h,
-                archived: true,
-                archivedAtMs: nowMs,
-                updatedAtMs: nowMs,
-              };
-            } else {
-              // Shift startedAtMs forward by paused duration so archived time never inflates streak
-              const pausedMs =
-                typeof h.archivedAtMs === 'number' && Number.isFinite(h.archivedAtMs) && h.archivedAtMs > 0
-                  ? Math.max(0, nowMs - h.archivedAtMs)
-                  : Math.max(0, nowMs - h.startedAtMs - h.days * MS_PER_DAY);
-              const baseStart =
-                typeof h.startedAtMs === 'number' && Number.isFinite(h.startedAtMs) && h.startedAtMs > 0
-                  ? h.startedAtMs
-                  : nowMs - h.days * MS_PER_DAY;
-              updated = {
-                ...h,
-                archived: false,
-                archivedAtMs: null,
-                startedAtMs: Math.min(nowMs, baseStart + pausedMs),
-                updatedAtMs: nowMs,
-              };
-            }
-            return updated;
-          }),
-        }));
+        set((state) => {
+          const key = state.demoMode ? 'demoHabits' : 'habits';
+          const list = state[key];
+          return {
+            [key]: list.map((h) => {
+              if (h.id !== id) return h;
+              if (!h.archived) {
+                updated = {
+                  ...h,
+                  archived: true,
+                  archivedAtMs: nowMs,
+                  updatedAtMs: nowMs,
+                };
+              } else {
+                const pausedMs =
+                  typeof h.archivedAtMs === 'number' && Number.isFinite(h.archivedAtMs) && h.archivedAtMs > 0
+                    ? Math.max(0, nowMs - h.archivedAtMs)
+                    : Math.max(0, nowMs - h.startedAtMs - h.days * MS_PER_DAY);
+                const baseStart =
+                  typeof h.startedAtMs === 'number' && Number.isFinite(h.startedAtMs) && h.startedAtMs > 0
+                    ? h.startedAtMs
+                    : nowMs - h.days * MS_PER_DAY;
+                updated = {
+                  ...h,
+                  archived: false,
+                  archivedAtMs: null,
+                  startedAtMs: Math.min(nowMs, baseStart + pausedMs),
+                  updatedAtMs: nowMs,
+                };
+              }
+              return updated;
+            }),
+          } as Partial<TimoraState>;
+        });
         return updated;
       },
 
@@ -583,45 +632,50 @@ export const useTimoraStore = create<TimoraState>()(
           archivedAtMs: null,
           deletedAtMs: null,
         };
-        set((state) => ({ habits: [habit, ...state.habits] }));
+        set((state) => {
+          const key = state.demoMode ? 'demoHabits' : 'habits';
+          return { [key]: [habit, ...state[key]] } as Partial<TimoraState>;
+        });
         return habit;
       },
 
       updateHabit: (id, patch) => {
         let updated: Habit | null = null;
         const nowMs = Date.now();
-        set((state) => ({
-          habits: state.habits.map((h) => {
-            if (h.id !== id) return h;
-            if (
-              !h.archived &&
-              typeof patch.startedAtMs === 'number' &&
-              Number.isFinite(patch.startedAtMs) &&
-              patch.startedAtMs > 0
-            ) {
-              const safeStart = Math.min(nowMs, Math.floor(patch.startedAtMs));
-              const computedDays = getCompletedDaysFromElapsed(nowMs - safeStart);
-              updated = {
-                ...h,
-                ...patch,
-                startedAtMs: safeStart,
-                days: computedDays,
-                bestDays: Math.max(h.bestDays, computedDays),
-                checkedDates: mergeCheckedDates(h.checkedDates, buildCleanDateList(safeStart, nowMs)),
-                updatedAtMs: nowMs,
-              };
-            } else {
-              // Archived habits keep frozen days/startedAtMs when edited
-              const { startedAtMs: _ignoredStart, ...safePatch } = patch;
-              updated = {
-                ...h,
-                ...(h.archived ? safePatch : patch),
-                updatedAtMs: nowMs,
-              };
-            }
-            return updated;
-          }),
-        }));
+        set((state) => {
+          const key = state.demoMode ? 'demoHabits' : 'habits';
+          return {
+            [key]: state[key].map((h) => {
+              if (h.id !== id) return h;
+              if (
+                !h.archived &&
+                typeof patch.startedAtMs === 'number' &&
+                Number.isFinite(patch.startedAtMs) &&
+                patch.startedAtMs > 0
+              ) {
+                const safeStart = Math.min(nowMs, Math.floor(patch.startedAtMs));
+                const computedDays = getCompletedDaysFromElapsed(nowMs - safeStart);
+                updated = {
+                  ...h,
+                  ...patch,
+                  startedAtMs: safeStart,
+                  days: computedDays,
+                  bestDays: Math.max(h.bestDays, computedDays),
+                  checkedDates: mergeCheckedDates(h.checkedDates, buildCleanDateList(safeStart, nowMs)),
+                  updatedAtMs: nowMs,
+                };
+              } else {
+                const { startedAtMs: _ignoredStart, ...safePatch } = patch;
+                updated = {
+                  ...h,
+                  ...(h.archived ? safePatch : patch),
+                  updatedAtMs: nowMs,
+                };
+              }
+              return updated;
+            }),
+          } as Partial<TimoraState>;
+        });
         return updated;
       },
 
@@ -629,10 +683,11 @@ export const useTimoraStore = create<TimoraState>()(
         set((state) => {
           const nextPrevBest = { ...state.prevBestBeforeToday };
           delete nextPrevBest[id];
+          const key = state.demoMode ? 'demoHabits' : 'habits';
           return {
-            habits: state.habits.filter((h) => h.id !== id),
+            [key]: state[key].filter((h) => h.id !== id),
             prevBestBeforeToday: nextPrevBest,
-          };
+          } as Partial<TimoraState>;
         }),
 
       toggleTodayCheckIn: (id, dateOverride) => {
@@ -781,7 +836,9 @@ export const useTimoraStore = create<TimoraState>()(
       },
 
       advanceDemoDay: (id, todayOverride) => {
-        const existing = get().habits.find((h) => h.id === id);
+        const key = get().demoMode ? 'demoHabits' : 'habits';
+        const list = get()[key];
+        const existing = list.find((h) => h.id === id);
         if (!existing || existing.archived) {
           return { didLevelUp: false, didUnlockSSJ: false, updated: null };
         }
@@ -794,7 +851,7 @@ export const useTimoraStore = create<TimoraState>()(
         const nextStart = prevStart - MS_PER_DAY;
         const newDays = getCompletedDaysFromElapsed(nowMs - nextStart);
         const prevDays = existing.days;
-        const prevOverall = computeOverallLevel(get().habits.filter((h) => !h.archived)).level;
+        const prevOverall = computeOverallLevel(list.filter((h) => !h.archived)).level;
         const nextChecked = mergeCheckedDates(
           existing.checkedDates,
           buildCleanDateList(nextStart, nowMs)
@@ -804,7 +861,7 @@ export const useTimoraStore = create<TimoraState>()(
         }
 
         let updated: Habit | null = null;
-        const nextHabits = get().habits.map((h) => {
+        const nextList = list.map((h) => {
           if (h.id !== id) return h;
           updated = {
             ...h,
@@ -818,7 +875,7 @@ export const useTimoraStore = create<TimoraState>()(
           return updated;
         });
 
-        const nextOverall = computeOverallLevel(nextHabits.filter((h) => !h.archived)).level;
+        const nextOverall = computeOverallLevel(nextList.filter((h) => !h.archived)).level;
         const queued = buildCelebrationsForDelta(
           existing,
           prevDays,
@@ -828,12 +885,12 @@ export const useTimoraStore = create<TimoraState>()(
         );
 
         set((state) => ({
-          habits: nextHabits,
+          [key]: nextList,
           celebrationQueue:
             queued.length > 0
               ? [...state.celebrationQueue, ...queued]
               : state.celebrationQueue,
-        }));
+        } as Partial<TimoraState>));
 
         return {
           didLevelUp: queued.length > 0,
@@ -843,7 +900,9 @@ export const useTimoraStore = create<TimoraState>()(
       },
 
       recordFall: (id, reason, xpPenalty, elapsedMs, nowMs = Date.now()) => {
-        const existing = get().habits.find((h) => h.id === id);
+        const key = get().demoMode ? 'demoHabits' : 'habits';
+        const list = get()[key];
+        const existing = list.find((h) => h.id === id);
         if (!existing) return null;
         const cleanReason = reason.trim().slice(0, 240) || 'Relapsed';
         const safePenalty = Math.max(0, Math.floor(xpPenalty));
@@ -863,7 +922,7 @@ export const useTimoraStore = create<TimoraState>()(
           const nextPrevBest = { ...state.prevBestBeforeToday };
           delete nextPrevBest[id];
           return {
-            habits: state.habits.map((h) => {
+            [key]: state[key].map((h) => {
               if (h.id !== id) return h;
               updated = {
                 ...h,
@@ -877,13 +936,14 @@ export const useTimoraStore = create<TimoraState>()(
             }),
             prevBestBeforeToday: nextPrevBest,
             lastSlipHabitTitle: `${existing.title} (−${safePenalty} XP)`,
-          };
+          } as Partial<TimoraState>;
         });
         return updated;
       },
 
       boostTop5DemoDay: () => {
-        const current = get().habits;
+        const key = get().demoMode ? 'demoHabits' : 'habits';
+        const current = get()[key];
         const active = current.filter((h) => !h.archived);
         if (active.length === 0) return [];
         const nowMs = Date.now();
@@ -895,7 +955,7 @@ export const useTimoraStore = create<TimoraState>()(
             .map((h) => h.id)
         );
         const changed: Habit[] = [];
-        const nextHabits = current.map((h) => {
+        const nextList = current.map((h) => {
           if (!top5Ids.has(h.id)) return h;
           const prevStart =
             typeof h.startedAtMs === 'number' && h.startedAtMs > 0
@@ -914,7 +974,7 @@ export const useTimoraStore = create<TimoraState>()(
           changed.push(updatedHabit);
           return updatedHabit;
         });
-        const nextOverall = computeOverallLevel(nextHabits.filter((h) => !h.archived)).level;
+        const nextOverall = computeOverallLevel(nextList.filter((h) => !h.archived)).level;
         const queued =
           changed.length > 0
             ? buildCelebrationsForDelta(
@@ -927,12 +987,12 @@ export const useTimoraStore = create<TimoraState>()(
             : [];
 
         set((state) => ({
-          habits: nextHabits,
+          [key]: nextList,
           celebrationQueue:
             queued.length > 0
               ? [...state.celebrationQueue, ...queued]
               : state.celebrationQueue,
-        }));
+        } as Partial<TimoraState>));
         return changed;
       },
 
@@ -964,11 +1024,14 @@ export const useTimoraStore = create<TimoraState>()(
       },
 
       clearAllHabits: () =>
-        set({
-          habits: [],
-          filterMode: 'all',
-          celebrationQueue: [],
-          prevBestBeforeToday: {},
+        set((state) => {
+          const key = state.demoMode ? 'demoHabits' : 'habits';
+          return {
+            [key]: [],
+            filterMode: 'all',
+            celebrationQueue: [],
+            prevBestBeforeToday: {},
+          } as Partial<TimoraState>;
         }),
     }),
     {
@@ -978,7 +1041,7 @@ export const useTimoraStore = create<TimoraState>()(
         userProfile: state.userProfile,
         hasSeenOnboarding: state.hasSeenOnboarding,
         lastSeenAppVersionCode: state.lastSeenAppVersionCode,
-        demoMode: state.demoMode,
+        demoMode: false,
         reminderEnabled: state.reminderEnabled,
         reminderTime: state.reminderTime,
         prevBestBeforeToday: state.prevBestBeforeToday,
@@ -995,6 +1058,10 @@ export const useTimoraStore = create<TimoraState>()(
         state.habits = (state.habits || [])
           .filter((h) => !h.id.startsWith('seed-'))
           .map((h) => migrateHabit(h, nowMs));
+        if (!Array.isArray(state.demoHabits)) {
+          state.demoHabits = [];
+        }
+        state.demoMode = false;
         if (!Array.isArray(state.celebrationQueue)) {
           state.celebrationQueue = [];
         }

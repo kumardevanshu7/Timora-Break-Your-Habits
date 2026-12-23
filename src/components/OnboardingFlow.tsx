@@ -12,6 +12,8 @@ interface OnboardingFlowProps {
   initialProfile?: UserProfile | null;
   skipProfileStep?: boolean;
   editProfileOnly?: boolean;
+  /** True only when user is actively signed in with Google (else generic "Friend" greeting until setup!) */
+  isSignedIn?: boolean;
   onCancelEdit?: () => void;
   onSaveProfile: (profile: UserProfile) => void;
   onComplete: () => void;
@@ -63,11 +65,11 @@ function buildContinuousRibbonPath(w: number, h: number): string {
   // Slide 2 (0.50 -> 0.75): sweeps along far-right margin (clear of quote text)
   // Slide 3 (0.75 -> 1.00): finishes cleanly centered ABOVE the Welcome pill & title
   return [
-    `M ${cx(0.46)} ${cy(0.02)}`,
-    `C ${cx(0.46)} ${cy(0.05)}, ${cx(0.68)} ${cy(0.06)}, ${cx(0.68)} ${cy(0.092)}`,
-    `C ${cx(0.68)} ${cy(0.118)}, ${cx(0.44)} ${cy(0.125)}, ${cx(0.34)} ${cy(0.105)}`,
-    `C ${cx(0.26)} ${cy(0.088)}, ${cx(0.3)} ${cy(0.058)}, ${cx(0.52)} ${cy(0.066)}`,
-    `C ${cx(0.88)} ${cy(0.082)}, ${cx(0.95)} ${cy(0.165)}, ${cx(0.86)} ${cy(0.235)}`,
+    `M ${cx(0.46)} ${cy(0.018)}`,
+    `C ${cx(0.46)} ${cy(0.04)}, ${cx(0.68)} ${cy(0.042)}, ${cx(0.68)} ${cy(0.068)}`,
+    `C ${cx(0.68)} ${cy(0.09)}, ${cx(0.42)} ${cy(0.092)}, ${cx(0.32)} ${cy(0.075)}`,
+    `C ${cx(0.24)} ${cy(0.06)}, ${cx(0.32)} ${cy(0.036)}, ${cx(0.54)} ${cy(0.044)}`,
+    `C ${cx(0.86)} ${cy(0.056)}, ${cx(0.96)} ${cy(0.145)}, ${cx(0.9)} ${cy(0.235)}`,
     `C ${cx(0.76)} ${cy(0.295)}, ${cx(0.12)} ${cy(0.265)}, ${cx(0.07)} ${cy(0.355)}`,
     `C ${cx(0.03)} ${cy(0.43)}, ${cx(0.08)} ${cy(0.48)}, ${cx(0.48)} ${cy(0.498)}`,
     `C ${cx(0.86)} ${cy(0.515)}, ${cx(0.95)} ${cy(0.555)}, ${cx(0.93)} ${cy(0.635)}`,
@@ -80,6 +82,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   initialProfile,
   skipProfileStep = false,
   editProfileOnly = false,
+  isSignedIn = false,
   onCancelEdit,
   onSaveProfile,
   onComplete,
@@ -88,8 +91,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     editProfileOnly ? 'profile' : skipProfileStep && initialProfile ? 'story' : 'profile'
   );
 
-  // Profile wizard state
-  const [name, setName] = useState(initialProfile?.name ?? '');
+  // Profile wizard state (never pre-fill developer/placeholder name on fresh guest open)
+  const initialCleanName =
+    initialProfile?.name && !/^Champion$/i.test(initialProfile.name.trim())
+      ? initialProfile.name
+      : '';
+  const [name, setName] = useState(initialCleanName);
   const [age, setAge] = useState(
     typeof initialProfile?.age === 'number' ? String(initialProfile.age) : ''
   );
@@ -111,7 +118,14 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   const [isLineComplete, setIsLineComplete] = useState(false);
   const [activeChipIdx, setActiveChipIdx] = useState(0);
 
-  const displayName = name.trim() || initialProfile?.name || 'Champion';
+  // Only personalize with a real name if user typed it or is actively signed in with Google
+  const cleanTypedName = name.trim();
+  const displayName =
+    cleanTypedName && !/^Champion$/i.test(cleanTypedName)
+      ? cleanTypedName
+      : isSignedIn && initialProfile?.name && !/^Champion$/i.test(initialProfile.name.trim())
+        ? initialProfile.name.trim()
+        : 'Friend';
   const ribbonPath = buildContinuousRibbonPath(svgDims.w, svgDims.h);
 
   // Helper that paints the line + moving dot directly via DOM (60fps, zero re-renders!)
@@ -356,7 +370,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                     setName(e.target.value);
                     if (formError) setFormError(null);
                   }}
-                  placeholder="e.g. Devanshu"
+                  placeholder="Enter your first name"
                   className="mt-1.5 w-full h-11 px-4 rounded-2xl bg-[#FAF9F6] border border-neutral-200 text-[14.5px] font-semibold text-[#171717] placeholder:text-neutral-400 focus:outline-none focus:border-sky-400 focus:bg-white transition"
                 />
               </div>
@@ -598,9 +612,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
           {/* SLIDE 0 */}
           <section
-            className="relative w-full min-h-[100dvh] flex flex-col justify-center px-8 z-10"
+            className="relative w-full min-h-[100dvh] flex flex-col justify-start px-8 z-10"
             style={{
-              paddingTop: 'calc(max(var(--sat), 16px) + 56px)',
+              paddingTop: 'calc(max(var(--sat), 16px) + 336px)',
               paddingBottom: 'calc(var(--sab) + 92px)',
             }}
           >
@@ -660,11 +674,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             </p>
           </section>
 
-          {/* SLIDE 3: Clean, Balanced, Executive-Grade Welcome Hero with Fist-Anchored Hanging Mascot! */}
+          {/* SLIDE 3: Generous gap below hanging mascot's feet so pill & "Timora" never collide! */}
           <section
-            className="relative w-full min-h-[100dvh] flex flex-col items-center justify-start gap-4 px-6 z-10"
+            className="relative w-full min-h-[100dvh] flex flex-col items-center justify-start gap-3.5 px-6 z-10"
             style={{
-              paddingTop: Math.max(196, Math.round(svgDims.h * 0.032 + 96)),
+              paddingTop: Math.max(256, Math.round(svgDims.h * 0.032 + 132)),
               paddingBottom: 'calc(var(--sab) + 34px)',
             }}
           >

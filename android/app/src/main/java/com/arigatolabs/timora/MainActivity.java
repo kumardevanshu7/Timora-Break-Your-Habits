@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(OtaUpdatePlugin.class);
         registerPlugin(TimoraAlarmPlugin.class);
         registerPlugin(TimoraBiometricPlugin.class);
+        registerPlugin(TimoraSharePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

@@ -1,5 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Award, Download, Share2, Trophy, X } from 'lucide-react';
+import { Award, Download, ExternalLink, Share2, Trophy, X } from 'lucide-react';
+import {
+  openSavedGalleryImage,
+  saveStoryPng,
+  shareStoryPng,
+} from '../services/shareStory';
 import type { AchievementStatus } from '../config/achievements';
 import type { CharacterGender } from '../config/evolution';
 import { getLevelInfo } from '../config/levels';
@@ -230,6 +235,7 @@ export const ShareStoryModal: React.FC<ShareStoryModalProps> = ({
   const [themeId, setThemeId] = useState<string>('lime');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [savedUri, setSavedUri] = useState<string | null>(null);
 
   useModalEffects(open, onClose);
   const drag = useSheetDragClose({ onClose });
@@ -238,6 +244,7 @@ export const ShareStoryModal: React.FC<ShareStoryModalProps> = ({
     if (open) {
       setSelectedId(initialHabitId ?? 'overall');
       setMsg(null);
+      setSavedUri(null);
     }
   }, [open, initialHabitId]);
 
@@ -265,6 +272,7 @@ export const ShareStoryModal: React.FC<ShareStoryModalProps> = ({
   const exportCard = async (mode: 'download' | 'share') => {
     setSaving(true);
     setMsg(null);
+    if (mode === 'download') setSavedUri(null);
     try {
       const blob = await renderStoryPngBlob({
         theme,
@@ -273,7 +281,7 @@ export const ShareStoryModal: React.FC<ShareStoryModalProps> = ({
         bottomStat,
         pillLabel,
         curveValues,
-        userName: userName || 'Champion',
+        userName: userName || 'Friend',
         titleBadge: equippedTitle.name,
         featuredBadgeTitle: featuredBadge?.title ?? null,
         levelLabel: `Lv ${overallStatus.level}/100`,
@@ -281,32 +289,20 @@ export const ShareStoryModal: React.FC<ShareStoryModalProps> = ({
       if (!blob) throw new Error('Canvas unavailable');
 
       const fileName = `timora-story-${Date.now()}.png`;
-      if (mode === 'share' && typeof navigator.share === 'function') {
-        const file = new File([blob], fileName, { type: 'image/png' });
-        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            title: 'Timora Milestone',
-            text: `${caption} — ${heroMetric} on Timora!`,
-            files: [file],
-          });
+      if (mode === 'share') {
+        const res = await shareStoryPng(blob, fileName, `${caption} — ${heroMetric} on Timora!`);
+        if (res.shared) hapticSuccess();
+        setMsg(res.message);
+      } else {
+        const res = await saveStoryPng(blob, fileName);
+        if (res.saved) {
           hapticSuccess();
-          setMsg('Story card shared!');
-          return;
+          setSavedUri(res.uri ?? null);
         }
+        setMsg(res.message);
       }
-
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      hapticSuccess();
-      setMsg('Story PNG saved to downloads!');
     } catch {
-      setMsg('Could not export right now — try Save PNG.');
+      setMsg('Could not export right now — try again.');
     } finally {
       setSaving(false);
     }
@@ -468,9 +464,21 @@ export const ShareStoryModal: React.FC<ShareStoryModalProps> = ({
           )}
 
           {msg && (
-            <p className="text-center text-[12px] font-bold text-emerald-700 animate-fade-pop">
-              {msg}
-            </p>
+            <div className="flex flex-col items-center gap-2 animate-fade-pop">
+              <p className="text-center text-[12px] font-bold text-emerald-700 leading-snug">
+                {msg}
+              </p>
+              {savedUri && (
+                <button
+                  type="button"
+                  onClick={() => void openSavedGalleryImage(savedUri)}
+                  className="h-8 px-3.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11.5px] font-bold inline-flex items-center gap-1.5 active:scale-95 transition"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Open in Gallery
+                </button>
+              )}
+            </div>
           )}
 
           <div className="flex gap-2.5 pt-1">
