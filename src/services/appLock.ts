@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { OTA_CONFIG } from '../config/otaConfig';
 
 const APP_LOCK_STORAGE_KEY = 'timora-app-lock-v1';
 
@@ -17,25 +18,45 @@ export interface AppLockConfig {
   biometricEnabled: boolean;
   pinHash: string;
   pinSalt: string;
+  /** Matches `OTA_CONFIG.currentVersionCode`; on app update, lock resets cleanly for fresh setup! */
+  configuredVersionCode?: number;
 }
 
-const DEFAULT_LOCK_CONFIG: AppLockConfig = {
+export const DEFAULT_LOCK_CONFIG: AppLockConfig = {
   enabled: false,
   biometricEnabled: false,
   pinHash: '',
   pinSalt: '',
+  configuredVersionCode: 0,
 };
+
+/**
+ * Pure helper: clears lock whenever app versionCode changed (so updates force fresh lock setup
+ * and never trap users behind an older build's lock state).
+ */
+export function shouldResetLockForVersion(
+  parsed: Partial<AppLockConfig>,
+  currentVersionCode: number
+): boolean {
+  if (!parsed.enabled) return false;
+  return Number(parsed.configuredVersionCode ?? 0) !== currentVersionCode;
+}
 
 export function readAppLockConfig(): AppLockConfig {
   try {
     const raw = localStorage.getItem(APP_LOCK_STORAGE_KEY);
     if (!raw) return DEFAULT_LOCK_CONFIG;
     const parsed = JSON.parse(raw) as Partial<AppLockConfig>;
+    if (shouldResetLockForVersion(parsed, OTA_CONFIG.currentVersionCode)) {
+      clearAppLockConfig();
+      return DEFAULT_LOCK_CONFIG;
+    }
     return {
       enabled: Boolean(parsed.enabled && parsed.pinHash && parsed.pinSalt),
       biometricEnabled: Boolean(parsed.biometricEnabled),
       pinHash: typeof parsed.pinHash === 'string' ? parsed.pinHash : '',
       pinSalt: typeof parsed.pinSalt === 'string' ? parsed.pinSalt : '',
+      configuredVersionCode: Number(parsed.configuredVersionCode ?? OTA_CONFIG.currentVersionCode),
     };
   } catch {
     return DEFAULT_LOCK_CONFIG;
@@ -44,7 +65,11 @@ export function readAppLockConfig(): AppLockConfig {
 
 export function saveAppLockConfig(cfg: AppLockConfig): void {
   try {
-    localStorage.setItem(APP_LOCK_STORAGE_KEY, JSON.stringify(cfg));
+    const stamped: AppLockConfig = {
+      ...cfg,
+      configuredVersionCode: cfg.enabled ? OTA_CONFIG.currentVersionCode : 0,
+    };
+    localStorage.setItem(APP_LOCK_STORAGE_KEY, JSON.stringify(stamped));
   } catch {
     // ignore storage errors
   }
@@ -75,7 +100,6 @@ export async function hashPinWithSalt(pin: string, salt: string): Promise<string
     const digest = await crypto.subtle.digest('SHA-256', encoded);
     return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
   }
-  // Deterministic fallback only for rare non-HTTPS dev contexts lacking Web Crypto
   let h1 = 0xdeadbeef ^ input.length;
   let h2 = 0x41c6ce57 ^ input.length;
   for (let i = 0; i < input.length; i++) {
@@ -99,6 +123,7 @@ export async function createAppLockConfig(
     biometricEnabled,
     pinHash,
     pinSalt: salt,
+    configuredVersionCode: OTA_CONFIG.currentVersionCode,
   };
 }
 

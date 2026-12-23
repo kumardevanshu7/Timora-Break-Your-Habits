@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Award, Check, Lock, Trophy, X } from 'lucide-react';
+import { Award, Check, Lock, Pin, Trophy, X } from 'lucide-react';
 import {
   ACHIEVEMENT_CATEGORIES,
   evaluateAchievements,
@@ -13,15 +13,20 @@ import { hapticTap } from '../utils/haptics';
 interface AchievementsModalProps {
   open: boolean;
   context: AchievementContext;
+  pinnedAchievementId?: string | null;
+  onPinAchievement?: (id: string | null) => void;
   onClose: () => void;
 }
 
 export const AchievementsModal: React.FC<AchievementsModalProps> = ({
   open,
   context,
+  pinnedAchievementId = null,
+  onPinAchievement,
   onClose,
 }) => {
   const [category, setCategory] = useState<AchievementCategory>('all');
+  const [pinToast, setPinToast] = useState<string | null>(null);
   useModalEffects(open, onClose);
   const drag = useSheetDragClose({ onClose });
 
@@ -126,6 +131,11 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
               );
             })}
           </div>
+
+          <p className="text-[11px] font-medium text-neutral-500 flex items-center gap-1">
+            <Pin className="w-3 h-3" />
+            {pinToast || 'Tap any unlocked badge to pin it on your Profile.'}
+          </p>
         </div>
 
         {/* Scrollable 40 Badges Grid */}
@@ -134,64 +144,88 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
           {...drag.bodyScrollTouchHandlers}
         >
           <div className="grid grid-cols-2 gap-2.5">
-            {visibleItems.map((item) => (
-              <div
-                key={item.id}
-                className={`rounded-2xl p-3 border transition-all flex flex-col justify-between gap-2 ${
-                  item.unlocked
-                    ? 'bg-white border-neutral-200/90 shadow-card'
-                    : 'bg-neutral-100/75 border-neutral-200/60 opacity-85'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <span
-                    className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                    style={{
-                      backgroundColor: item.unlocked ? `${item.accent}1A` : '#E5E7EB',
-                      color: item.unlocked ? item.accent : '#6B7280',
-                    }}
-                  >
-                    {item.unlocked ? (
-                      <Trophy className="w-[18px] h-[18px]" />
-                    ) : (
-                      <Lock className="w-4 h-4" />
-                    )}
-                  </span>
-                  {item.unlocked ? (
+            {visibleItems.map((item) => {
+              const isPinned = item.unlocked && pinnedAchievementId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={!item.unlocked}
+                  onClick={() => {
+                    if (!item.unlocked || !onPinAchievement) return;
+                    hapticTap();
+                    const next = isPinned ? null : item.id;
+                    onPinAchievement(next);
+                    setPinToast(
+                      next
+                        ? `Pinned "${item.title}" to your Profile!`
+                        : 'Unpinned — showing your latest badge'
+                    );
+                    window.setTimeout(() => setPinToast(null), 2200);
+                  }}
+                  className={`text-left rounded-2xl p-3 border transition-all flex flex-col justify-between gap-2 ${
+                    isPinned
+                      ? 'bg-white border-amber-400 ring-2 ring-amber-300/70 shadow-card'
+                      : item.unlocked
+                        ? 'bg-white border-neutral-200/90 shadow-card active:scale-[0.97]'
+                        : 'bg-neutral-100/75 border-neutral-200/60 opacity-85 cursor-default'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2 w-full">
                     <span
-                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-extrabold text-white"
-                      style={{ backgroundColor: item.accent }}
+                      className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                      style={{
+                        backgroundColor: item.unlocked ? `${item.accent}1A` : '#E5E7EB',
+                        color: item.unlocked ? item.accent : '#6B7280',
+                      }}
                     >
-                      <Check className="w-2.5 h-2.5 stroke-[3]" />
-                      Done
+                      {item.unlocked ? (
+                        <Trophy className="w-[18px] h-[18px]" />
+                      ) : (
+                        <Lock className="w-4 h-4" />
+                      )}
                     </span>
-                  ) : (
-                    <span className="text-[10px] font-bold text-neutral-500 tabular-nums">
-                      {item.current}/{item.target}
-                    </span>
-                  )}
-                </div>
+                    {isPinned ? (
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-400 text-amber-950">
+                        <Pin className="w-2.5 h-2.5" />
+                        Profile
+                      </span>
+                    ) : item.unlocked ? (
+                      <span
+                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-extrabold text-white"
+                        style={{ backgroundColor: item.accent }}
+                      >
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                        Done
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold text-neutral-500 tabular-nums">
+                        {item.current}/{item.target}
+                      </span>
+                    )}
+                  </div>
 
-                <div>
-                  <p className="text-[12.5px] font-extrabold text-[#171717] leading-tight">
-                    {item.title}
-                  </p>
-                  <p className="text-[10.5px] text-neutral-600 leading-snug mt-0.5">
-                    {item.description}
-                  </p>
-                </div>
+                  <div>
+                    <p className="text-[12.5px] font-extrabold text-[#171717] leading-tight">
+                      {item.title}
+                    </p>
+                    <p className="text-[10.5px] text-neutral-600 leading-snug mt-0.5">
+                      {item.description}
+                    </p>
+                  </div>
 
-                <div className="h-1.5 rounded-full bg-neutral-200/80 overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-500"
-                    style={{
-                      width: `${item.progressPct}%`,
-                      backgroundColor: item.unlocked ? item.accent : '#9CA3AF',
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
+                  <div className="h-1.5 w-full rounded-full bg-neutral-200/80 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${item.progressPct}%`,
+                        backgroundColor: item.unlocked ? item.accent : '#9CA3AF',
+                      }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

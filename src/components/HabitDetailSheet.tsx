@@ -9,6 +9,7 @@ import {
   FastForward,
   History,
   RotateCcw,
+  Share2,
   Timer,
   Trash2,
   X,
@@ -43,6 +44,7 @@ interface HabitDetailSheetProps {
   onAdvanceDemoDay: (habit: Habit) => void;
   onToggleArchive: (habit: Habit) => void;
   onEdit: (habit: Habit) => void;
+  onShareStory?: (habit: Habit) => void;
   onRequestDelete: (habit: Habit) => void;
 }
 
@@ -55,6 +57,7 @@ export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
   onAdvanceDemoDay,
   onToggleArchive,
   onEdit,
+  onShareStory,
   onRequestDelete,
 }) => {
   useModalEffects(Boolean(habit), onClose);
@@ -263,6 +266,20 @@ export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
                       <RotateCcw className="w-4 h-4" />
                       Fall — Log Reason & Restart Timer
                     </button>
+
+                    {onShareStory && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticTap();
+                          onShareStory(habit);
+                        }}
+                        className="h-10 rounded-2xl bg-[#171717] text-white font-bold text-[12.5px] flex items-center justify-center gap-2 transition active:scale-[0.98]"
+                      >
+                        <Share2 className="w-4 h-4" />
+                        Share Milestone Story Card
+                      </button>
+                    )}
 
                     {demoMode && (
                       <button

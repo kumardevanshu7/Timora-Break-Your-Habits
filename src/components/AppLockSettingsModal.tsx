@@ -289,7 +289,7 @@ export const AppLockSettingsModal: React.FC<AppLockSettingsModalProps> = ({
               <p className="text-[12px] font-semibold text-rose-600">{error}</p>
             )}
             <p className="text-[11px] text-neutral-500">
-              Stored securely as a salted SHA-256 hash on this device only.
+              Stored securely as a salted SHA-256 hash on this device. Resets automatically after app updates so you can set it up fresh.
             </p>
             <button
               type="button"

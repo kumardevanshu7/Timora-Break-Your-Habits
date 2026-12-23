@@ -1,11 +1,23 @@
 {
-  "versionCode": 20,
-  "versionName": "2.0.19",
+  "versionCode": 21,
+  "versionName": "2.0.20",
   "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "sha256": "d024639b406a3da0e219b86697c119ee48dc41d382e9da247e05e05bd258e8f2",
-  "notes": "40 Achievements wall, XP Card Shop with ticket greeting cards, Biometric/PIN App Lock & Coming Soon roadmap card.",
-  "updatedAt": "2026-12-23T19:46:27Z",
+  "sha256": "4c4e39efec0a05238307432e641fa3d938a39ae4868676cd7b770643aa0a5c2e",
+  "notes": "Fixed biometric loop, update-reset & cute Lock UI; added #18 Shareable Milestone Story Card & Profile badges.",
+  "updatedAt": "2026-12-23T20:00:45Z",
   "releases": [
+    {
+      "versionCode": 21,
+      "versionName": "2.0.20",
+      "updatedAt": "2026-12-23T20:00:45Z",
+      "points": [
+        "Fixed infinite biometric popup glitch loop (atomic native guard + single auto-prompt per lock session + stable callback refs)",
+        "App Lock now resets automatically on every app update so users are never trapped and re-configure fresh",
+        "Redesigned Lock Screen with cute pastel cloud theme, reacting companion mascot, and frosted rounded keypad",
+        "Added #18 Shareable Milestone Story Card (dark & neon-lime spline card with real 1080x1920 PNG save & share)",
+        "Fixed badges on Profile: pinned/featured achievement pill & earned trophy strip shown on Settings, Today bar, and Evolution sheet"
+      ]
+    },
     {
       "versionCode": 20,
       "versionName": "2.0.19",

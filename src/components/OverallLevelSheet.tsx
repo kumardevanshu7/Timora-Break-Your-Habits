@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Award, Check, FastForward, RotateCcw, Sparkles, Star, Trophy, X, Zap } from 'lucide-react';
+import { Award, Check, FastForward, RotateCcw, Share2, Sparkles, Star, Trophy, X, Zap } from 'lucide-react';
+import type { AchievementStatus } from '../config/achievements';
+import type { ShopTitleBadge } from '../config/xpShop';
 import {
   EVOLUTION_STAGES,
   getEvolutionStageByNumber,
@@ -22,6 +24,11 @@ interface OverallLevelSheetProps {
   status: OverallLevelStatus;
   gender: CharacterGender;
   demoMode: boolean;
+  equippedTitle?: ShopTitleBadge;
+  featuredBadge?: AchievementStatus | null;
+  unlockedBadgesCount?: number;
+  totalBadgesCount?: number;
+  onShareJourney?: () => void;
   onClose: () => void;
   onBoostTop5: () => void;
 }
@@ -31,6 +38,11 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
   status,
   gender,
   demoMode,
+  equippedTitle,
+  featuredBadge,
+  unlockedBadgesCount = 0,
+  totalBadgesCount = 40,
+  onShareJourney,
   onClose,
   onBoostTop5,
 }) => {
@@ -131,6 +143,48 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
         >
           {/* Hero Character Evolution Card */}
           <div className={`rounded-3xl p-4 text-center relative overflow-hidden ${heroBgClass}`}>
+            {/* Equipped Title Badge + Featured Achievement + Share Story */}
+            <div className="flex flex-wrap items-center justify-center gap-1.5 mb-2.5">
+              {equippedTitle && (
+                <span
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border"
+                  style={{
+                    backgroundColor: equippedTitle.badgeBg,
+                    color: equippedTitle.badgeText,
+                    borderColor: equippedTitle.borderColor,
+                  }}
+                >
+                  <Award className="w-3 h-3" />
+                  {equippedTitle.name}
+                </span>
+              )}
+              {featuredBadge && (
+                <span
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold text-white"
+                  style={{ backgroundColor: featuredBadge.accent }}
+                >
+                  <Trophy className="w-3 h-3" />
+                  {featuredBadge.title}
+                </span>
+              )}
+              {onShareJourney && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    onShareJourney();
+                  }}
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold transition active:scale-95 ${
+                    isDarkHero
+                      ? 'bg-white/20 text-white border border-white/25'
+                      : 'bg-[#171717] text-white'
+                  }`}
+                >
+                  <Share2 className="w-2.5 h-2.5" />
+                  Share • {unlockedBadgesCount}/{totalBadgesCount}
+                </button>
+              )}
+            </div>
             {/* Boy / Girl Toggle + Reset Preview Pill */}
             <div className="flex items-center justify-center gap-2 mb-1">
               <div

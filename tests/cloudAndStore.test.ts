@@ -12,7 +12,11 @@ import { HABIT_MILESTONES, MAX_FORM_DAY, getLevelInfo } from '../src/config/leve
 import { inferHabitIconFromTitle } from '../src/config/icons.ts';
 import { computeOverallLevel } from '../src/config/overallLevels.ts';
 import { ACHIEVEMENTS, evaluateAchievements } from '../src/config/achievements.ts';
-import { createAppLockConfig, verifyPin } from '../src/services/appLock.ts';
+import {
+  createAppLockConfig,
+  shouldResetLockForVersion,
+  verifyPin,
+} from '../src/services/appLock.ts';
 import {
   computeFallXpPenalty,
   formatHoldDaysLabel,
@@ -573,4 +577,16 @@ test('App Lock hashes 4-digit PIN with salt and rejects wrong PINs', async () =>
   assert.ok(cfg.pinSalt.length >= 12);
   assert.equal(await verifyPin('4829', cfg), true);
   assert.equal(await verifyPin('0000', cfg), false);
+  assert.equal(
+    shouldResetLockForVersion({ enabled: true, configuredVersionCode: 20 }, 21),
+    true
+  );
+  assert.equal(
+    shouldResetLockForVersion({ enabled: true }, 21),
+    true
+  );
+  assert.equal(
+    shouldResetLockForVersion({ enabled: true, configuredVersionCode: 21 }, 21),
+    false
+  );
 });

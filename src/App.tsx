@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { format } from 'date-fns';
@@ -26,11 +26,12 @@ import { OtaUpdateDialog } from './components/OtaUpdateDialog';
 import { OverallLevelBar } from './components/OverallLevelBar';
 import { OverallLevelSheet } from './components/OverallLevelSheet';
 import { SettingsView } from './components/SettingsView';
+import { ShareStoryModal } from './components/ShareStoryModal';
 import { StreakView } from './components/StreakView';
 import { XpShopModal } from './components/XpShopModal';
 import { evaluateAchievements } from './config/achievements';
 import { IS_PLAY_BUILD, isDemoAdminEmail } from './config/legal';
-import { DEFAULT_CARD_ID, DEFAULT_TITLE_ID } from './config/xpShop';
+import { DEFAULT_CARD_ID, DEFAULT_TITLE_ID, getShopTitleById } from './config/xpShop';
 import {
   checkBiometricAvailable,
   readAppLockConfig,
@@ -134,8 +135,10 @@ export function App() {
     unlockedShopIds,
     equippedCardId,
     equippedTitleId,
+    pinnedAchievementId,
     unlockShopItem,
     equipShopItem,
+    setPinnedAchievementId,
   } = useTimoraStore();
 
   const { currentDate, todayISO } = useCurrentDateKey();
@@ -176,6 +179,8 @@ export function App() {
   const [editingProfileModal, setEditingProfileModal] = useState(false);
   const [showAchievementsModal, setShowAchievementsModal] = useState(false);
   const [showXpShopModal, setShowXpShopModal] = useState(false);
+  const [showShareStory, setShowShareStory] = useState(false);
+  const [shareStoryHabitId, setShareStoryHabitId] = useState<string | null>(null);
   const [showAppLockSettings, setShowAppLockSettings] = useState(false);
   const [appLockCfg, setAppLockCfg] = useState<AppLockConfig>(() => readAppLockConfig());
   const [isAppLocked, setIsAppLocked] = useState<boolean>(() => readAppLockConfig().enabled);
@@ -184,6 +189,14 @@ export function App() {
   });
   const bioPromptActiveRef = useRef(false);
   const backgroundedAtRef = useRef<number | null>(null);
+
+  const handleUnlockApp = useCallback(() => {
+    setIsAppLocked(false);
+  }, []);
+
+  const handleBiometricPromptState = useCallback((active: boolean) => {
+    bioPromptActiveRef.current = active;
+  }, []);
   const [highlightOtaSignal, setHighlightOtaSignal] = useState(0);
   const [authUser, setAuthUser] = useState<FirebaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -582,6 +595,7 @@ export function App() {
     appLocked: false,
     achievementsOpen: false,
     xpShopOpen: false,
+    shareStoryOpen: false,
     appLockSettingsOpen: false,
     otaDialogOpen: false,
     otaDownloading: false,
@@ -603,6 +617,7 @@ export function App() {
     appLocked: isAppLocked && appLockCfg.enabled,
     achievementsOpen: showAchievementsModal,
     xpShopOpen: showXpShopModal,
+    shareStoryOpen: showShareStory,
     appLockSettingsOpen: showAppLockSettings,
     otaDialogOpen: !IS_PLAY_BUILD && ota.uiState.kind !== 'hidden',
     otaDownloading: !IS_PLAY_BUILD && ota.uiState.kind === 'downloading',
@@ -632,6 +647,8 @@ export function App() {
         CapApp.minimizeApp().catch(() => {});
       } else if (s.appLockSettingsOpen) {
         setShowAppLockSettings(false);
+      } else if (s.shareStoryOpen) {
+        setShowShareStory(false);
       } else if (s.xpShopOpen) {
         setShowXpShopModal(false);
       } else if (s.achievementsOpen) {
@@ -936,6 +953,21 @@ export function App() {
     () => evaluateAchievements(achievementContext),
     [achievementContext]
   );
+  const unlockedBadges = useMemo(
+    () => achievementSummary.items.filter((i) => i.unlocked),
+    [achievementSummary.items]
+  );
+  const featuredBadge = useMemo(() => {
+    if (pinnedAchievementId) {
+      const pinned = unlockedBadges.find((b) => b.id === pinnedAchievementId);
+      if (pinned) return pinned;
+    }
+    return unlockedBadges[unlockedBadges.length - 1] ?? null;
+  }, [pinnedAchievementId, unlockedBadges]);
+  const equippedTitleObj = useMemo(
+    () => getShopTitleById(equippedTitleId),
+    [equippedTitleId]
+  );
 
   const filteredHabits = useMemo(() => {
     switch (filterMode) {
@@ -1169,6 +1201,8 @@ export function App() {
               activeCount={activeHabits.length}
               closestDayProgressPct={closestDayProgressPct}
               bestStreakDays={bestStreakDays}
+              equippedTitle={equippedTitleObj}
+              unlockedBadgesCount={achievementSummary.unlockedCount}
               onOpen={() => setShowOverallSheet(true)}
             />
           )}
@@ -1306,12 +1340,18 @@ export function App() {
               lastSyncedLabel={lastSyncedLabel}
               achievementsUnlocked={achievementSummary.unlockedCount}
               achievementsTotal={achievementSummary.totalCount}
+              unlockedBadges={unlockedBadges}
+              featuredBadge={featuredBadge}
               spendableXp={spendableXp}
               equippedCardId={equippedCardId}
               equippedTitleId={equippedTitleId}
               appLockEnabled={appLockCfg.enabled}
               onOpenAchievements={() => setShowAchievementsModal(true)}
               onOpenXpShop={() => setShowXpShopModal(true)}
+              onOpenShareStory={() => {
+                setShareStoryHabitId(null);
+                setShowShareStory(true);
+              }}
               onOpenAppLock={() => setShowAppLockSettings(true)}
               onOpenEvolution={() => setShowOverallSheet(true)}
               onEditProfile={() => setEditingProfileModal(true)}
@@ -1396,6 +1436,11 @@ export function App() {
             setEditingHabit(h);
             setShowAddSheet(true);
           }}
+          onShareStory={(h) => {
+            setSelectedHabitId(null);
+            setShareStoryHabitId(h.id);
+            setShowShareStory(true);
+          }}
           onRequestDelete={(h) => setDeleteCandidate(h)}
         />
 
@@ -1421,6 +1466,15 @@ export function App() {
           status={overallStatus}
           gender={userProfile?.gender ?? 'boy'}
           demoMode={effectiveDemoMode}
+          equippedTitle={equippedTitleObj}
+          featuredBadge={featuredBadge}
+          unlockedBadgesCount={achievementSummary.unlockedCount}
+          totalBadgesCount={achievementSummary.totalCount}
+          onShareJourney={() => {
+            setShowOverallSheet(false);
+            setShareStoryHabitId(null);
+            setShowShareStory(true);
+          }}
           onClose={() => setShowOverallSheet(false)}
           onBoostTop5={handleBoostTop5}
         />
@@ -1548,7 +1602,21 @@ export function App() {
         <AchievementsModal
           open={showAchievementsModal}
           context={achievementContext}
+          pinnedAchievementId={pinnedAchievementId}
+          onPinAchievement={setPinnedAchievementId}
           onClose={() => setShowAchievementsModal(false)}
+        />
+
+        <ShareStoryModal
+          open={showShareStory}
+          habits={habits}
+          initialHabitId={shareStoryHabitId}
+          overallStatus={overallStatus}
+          userName={userProfile?.name || 'Champion'}
+          gender={userProfile?.gender ?? 'boy'}
+          equippedTitle={equippedTitleObj}
+          featuredBadge={featuredBadge}
+          onClose={() => setShowShareStory(false)}
         />
 
         <XpShopModal
@@ -1581,11 +1649,10 @@ export function App() {
         {isAppLocked && appLockCfg.enabled && (
           <AppLockScreen
             config={appLockCfg}
+            userName={userProfile?.name}
             biometricAvailable={biometricAvail.available}
-            onUnlock={() => setIsAppLocked(false)}
-            onBiometricPromptState={(active) => {
-              bioPromptActiveRef.current = active;
-            }}
+            onUnlock={handleUnlockApp}
+            onBiometricPromptState={handleBiometricPromptState}
           />
         )}
       </div>

@@ -1,7 +1,8 @@
 import React from 'react';
-import { ChevronRight, Zap } from 'lucide-react';
+import { ChevronRight, Trophy, Zap } from 'lucide-react';
 import type { CharacterGender } from '../config/evolution';
 import type { OverallLevelStatus } from '../config/overallLevels';
+import type { ShopTitleBadge } from '../config/xpShop';
 import { EvolutionCharacter } from './EvolutionCharacter';
 import { hapticTap } from '../utils/haptics';
 
@@ -11,6 +12,8 @@ interface OverallLevelBarProps {
   activeCount: number;
   closestDayProgressPct: number;
   bestStreakDays: number;
+  equippedTitle?: ShopTitleBadge;
+  unlockedBadgesCount?: number;
   onOpen: () => void;
 }
 
@@ -20,6 +23,8 @@ export const OverallLevelBar: React.FC<OverallLevelBarProps> = ({
   activeCount,
   closestDayProgressPct,
   bestStreakDays,
+  equippedTitle,
+  unlockedBadgesCount = 0,
   onOpen,
 }) => {
   const pct = Math.round(status.progressRatio * 100);
@@ -110,14 +115,36 @@ export const OverallLevelBar: React.FC<OverallLevelBarProps> = ({
             />
           </div>
 
-          <p
-            className="mt-1 text-[10.5px] font-semibold truncate"
-            style={{ color: subColor }}
-          >
-            {status.nextEvolution
-              ? `${evoTitle} • Next evolve at Lv ${status.nextEvolution.minLevel} (${status.totalXp.toLocaleString()} XP)`
-              : `${evoTitle} • Legend Max (${status.totalXp.toLocaleString()} XP)`}
-          </p>
+          <div className="mt-1 flex items-center justify-between gap-1.5">
+            <p
+              className="text-[10.5px] font-semibold truncate"
+              style={{ color: subColor }}
+            >
+              {status.nextEvolution
+                ? `${evoTitle} • Next Lv ${status.nextEvolution.minLevel} (${status.totalXp.toLocaleString()} XP)`
+                : `${evoTitle} • Legend Max (${status.totalXp.toLocaleString()} XP)`}
+            </p>
+            <div className="flex items-center gap-1 shrink-0">
+              {equippedTitle && (
+                <span
+                  className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[8.5px] font-extrabold border leading-none"
+                  style={{
+                    backgroundColor: equippedTitle.badgeBg,
+                    color: equippedTitle.badgeText,
+                    borderColor: equippedTitle.borderColor,
+                  }}
+                >
+                  {equippedTitle.name}
+                </span>
+              )}
+              {unlockedBadgesCount > 0 && (
+                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-100/90 text-amber-800 text-[9px] font-extrabold tabular-nums leading-none">
+                  <Trophy className="w-2.5 h-2.5" />
+                  {unlockedBadgesCount}
+                </span>
+              )}
+            </div>
+          </div>
         </div>
 
         <ChevronRight

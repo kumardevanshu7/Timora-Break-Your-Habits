@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Delete, Fingerprint, Lock } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Delete, Fingerprint, ShieldCheck, Sparkles } from 'lucide-react';
 import {
   promptBiometricUnlock,
   verifyPin,
@@ -10,155 +10,270 @@ import { hapticSuccess, hapticTap } from '../utils/haptics';
 
 interface AppLockScreenProps {
   config: AppLockConfig;
+  userName?: string;
   biometricAvailable: boolean;
   onUnlock: () => void;
   onBiometricPromptState?: (active: boolean) => void;
 }
 
+type MoodState = 'idle' | 'error' | 'unlocked';
+
+/**
+ * Playful, cute, rock-solid App Lock Screen:
+ * - Auto-triggers native BiometricPrompt AT MOST ONCE per lock session (immune to 1s timer ticks!)
+ * - Stores callbacks in refs so parent re-renders NEVER re-fire fingerprint popups
+ * - Dreamy pastel cloud backdrop, reacting companion mascot, springy PIN dots & frosted keypad
+ */
 export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   config,
+  userName,
   biometricAvailable,
   onUnlock,
   onBiometricPromptState,
 }) => {
   const [pin, setPin] = useState('');
+  const [mood, setMood] = useState<MoodState>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [shake, setShake] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
+
+  const onUnlockRef = useRef(onUnlock);
+  const onBioStateRef = useRef(onBiometricPromptState);
+  onUnlockRef.current = onUnlock;
+  onBioStateRef.current = onBiometricPromptState;
+
+  const hasAutoPromptedRef = useRef(false);
+  const promptRunningRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const canUseBio = config.biometricEnabled && biometricAvailable;
 
-  const tryBiometric = useCallback(async () => {
-    if (!canUseBio) return;
-    onBiometricPromptState?.(true);
+  const triggerBiometric = useCallback(async () => {
+    if (!canUseBio || promptRunningRef.current) return;
+    promptRunningRef.current = true;
+    setBioBusy(true);
+    setErrorMsg(null);
+    onBioStateRef.current?.(true);
     try {
       const res = await promptBiometricUnlock();
+      if (!mountedRef.current) return;
       if (res.success) {
+        setMood('unlocked');
         hapticSuccess();
-        onUnlock();
-      } else if (res.error && !res.error.toLowerCase().includes('use your')) {
+        window.setTimeout(() => onUnlockRef.current(), 220);
+      } else if (
+        res.error &&
+        res.error !== 'BUSY' &&
+        !res.error.toLowerCase().includes('use your') &&
+        !res.error.toLowerCase().includes('cancel')
+      ) {
         setErrorMsg(res.error);
       }
     } finally {
-      window.setTimeout(() => onBiometricPromptState?.(false), 350);
+      promptRunningRef.current = false;
+      if (mountedRef.current) setBioBusy(false);
+      // Generous grace window so system prompt dismissal never triggers a re-lock loop
+      window.setTimeout(() => onBioStateRef.current?.(false), 1200);
     }
-  }, [canUseBio, onBiometricPromptState, onUnlock]);
+  }, [canUseBio]);
 
+  // Fire biometric auto-prompt STRICTLY ONCE when lock screen mounts
   useEffect(() => {
-    if (canUseBio) {
-      const t = window.setTimeout(() => {
-        void tryBiometric();
-      }, 280);
-      return () => window.clearTimeout(t);
-    }
-  }, [canUseBio, tryBiometric]);
+    if (!canUseBio || hasAutoPromptedRef.current) return;
+    hasAutoPromptedRef.current = true;
+    const t = window.setTimeout(() => {
+      void triggerBiometric();
+    }, 380);
+    return () => window.clearTimeout(t);
+  }, [canUseBio, triggerBiometric]);
 
   const handleDigit = async (digit: string) => {
-    if (pin.length >= 4) return;
+    if (pin.length >= 4 || mood === 'unlocked') return;
     hapticTap();
     setErrorMsg(null);
+    setMood('idle');
     const next = pin + digit;
     setPin(next);
     if (next.length === 4) {
       const ok = await verifyPin(next, config);
       if (ok) {
+        setMood('unlocked');
         hapticSuccess();
-        onUnlock();
+        window.setTimeout(() => onUnlockRef.current(), 260);
       } else {
-        setShake(true);
-        setErrorMsg('Wrong PIN — try again');
+        setMood('error');
+        setErrorMsg('Oops, wrong PIN — try once more!');
         window.setTimeout(() => {
-          setShake(false);
+          if (!mountedRef.current) return;
+          setMood('idle');
           setPin('');
-        }, 420);
+        }, 550);
       }
     }
   };
 
+  const dotColors = ['#38BDF8', '#A78BFA', '#34D399', '#FB7185'];
+
   return (
     <div
-      className="fixed inset-0 z-[95] bg-[#FAF9F6] flex flex-col items-center justify-between px-6 py-10"
+      className="fixed inset-0 z-[95] overflow-hidden flex flex-col items-center justify-between px-5"
       style={{
-        paddingTop: 'calc(max(var(--sat), 20px) + 32px)',
-        paddingBottom: 'calc(var(--sab) + 28px)',
+        background:
+          'radial-gradient(circle at 15% 18%, #E0F2FE 0%, transparent 45%), radial-gradient(circle at 86% 22%, #FCE7F3 0%, transparent 42%), radial-gradient(circle at 50% 92%, #DCFCE7 0%, transparent 48%), #FAF9F6',
+        paddingTop: 'calc(max(var(--sat), 18px) + 26px)',
+        paddingBottom: 'calc(var(--sab) + 22px)',
       }}
     >
-      <div className="flex flex-col items-center text-center">
-        <CloudBallMascot variant="focused" size={96} showMotionLines={false} />
-        <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-neutral-200/80 text-[11px] font-bold text-neutral-600">
-          <Lock className="w-3 h-3" />
-          App Lock
-        </div>
-        <h1 className="font-serif text-[28px] text-[#171717] mt-2 leading-tight">
-          Timora is locked
-        </h1>
-        <p className="text-[12.5px] text-neutral-500 mt-1">
-          {errorMsg || 'Enter your 4-digit PIN to view your private habits.'}
-        </p>
+      {/* Cute floating cloud blobs */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-16 -left-10 w-36 h-36 rounded-full bg-white/60 blur-2xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-24 -right-10 w-44 h-44 rounded-full bg-sky-100/70 blur-2xl"
+      />
 
-        {/* 4 PIN dots */}
-        <div
-          className={`mt-6 flex items-center gap-4 ${shake ? 'animate-bounce' : ''}`}
-          aria-label={`Entered ${pin.length} of 4 digits`}
-        >
-          {[0, 1, 2, 3].map((idx) => (
-            <span
-              key={idx}
-              className={`w-4 h-4 rounded-full transition-all duration-150 ${
-                idx < pin.length
-                  ? 'bg-[#171717] scale-110'
-                  : 'bg-neutral-200 border border-neutral-300'
-              }`}
-            />
-          ))}
+      {/* Top cute badge */}
+      <div className="relative z-10 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white shadow-sm text-[11px] font-extrabold text-neutral-600">
+        {mood === 'unlocked' ? (
+          <>
+            <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
+            <span className="text-emerald-700">Welcome back!</span>
+          </>
+        ) : (
+          <>
+            <ShieldCheck className="w-3.5 h-3.5 text-sky-500" />
+            <span>Private Vault • Timora</span>
+          </>
+        )}
+      </div>
+
+      {/* Mascot + Greeting + Frosted PIN Dots Card */}
+      <div className="relative z-10 w-full max-w-[330px] flex flex-col items-center">
+        <div className="-mb-4 relative z-10 drop-shadow-[0_12px_22px_rgba(14,165,233,0.18)]">
+          <CloudBallMascot
+            variant={
+              mood === 'unlocked' ? 'proud' : mood === 'error' ? 'comfort' : 'happy'
+            }
+            size={108}
+            showMotionLines={false}
+          />
+        </div>
+
+        <div className="w-full rounded-[30px] bg-white/82 backdrop-blur-xl border border-white shadow-[0_18px_40px_rgba(15,23,42,0.08)] pt-7 pb-5 px-5 text-center">
+          <h1 className="font-serif text-[26px] leading-tight text-[#171717]">
+            {mood === 'unlocked'
+              ? 'All clear!'
+              : userName && userName !== 'Champion'
+                ? `Hi ${userName}!`
+                : 'Welcome back'}
+          </h1>
+          <p
+            className={`text-[12.5px] mt-1 font-medium ${
+              mood === 'error' ? 'text-rose-600 font-semibold' : 'text-neutral-500'
+            }`}
+          >
+            {errorMsg ||
+              (canUseBio
+                ? 'Tap fingerprint or enter your 4-digit PIN'
+                : 'Enter your 4-digit PIN to unlock')}
+          </p>
+
+          {/* Animated pastel PIN dots */}
+          <div
+            className={`mt-5 flex items-center justify-center gap-4 ${
+              mood === 'error' ? 'animate-bounce' : ''
+            }`}
+            aria-label={`Entered ${pin.length} of 4 digits`}
+          >
+            {[0, 1, 2, 3].map((idx) => {
+              const filled = idx < pin.length;
+              return (
+                <span
+                  key={idx}
+                  className="w-4 h-4 rounded-full transition-all duration-150"
+                  style={{
+                    backgroundColor:
+                      mood === 'unlocked'
+                        ? '#22C55E'
+                        : mood === 'error'
+                          ? '#F43F5E'
+                          : filled
+                            ? dotColors[idx]
+                            : '#E5E7EB',
+                    transform: filled ? 'scale(1.22)' : 'scale(1)',
+                    boxShadow: filled
+                      ? `0 4px 12px ${mood === 'error' ? '#F43F5E55' : dotColors[idx] + '66'}`
+                      : 'inset 0 1px 2px rgba(0,0,0,0.06)',
+                  }}
+                />
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      {/* Circular Keypad */}
-      <div className="w-full max-w-[290px] grid grid-cols-3 gap-4 place-items-center">
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+      {/* Playful Rounded Frosted Keypad */}
+      <div className="relative z-10 w-full max-w-[292px] space-y-3">
+        <div className="grid grid-cols-3 gap-3.5 place-items-center">
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => void handleDigit(d)}
+              className="w-[74px] h-[74px] rounded-[26px] bg-white/90 backdrop-blur-md border border-white text-[24px] font-bold text-[#171717] shadow-[0_8px_18px_rgba(15,23,42,0.06)] active:scale-90 active:bg-sky-50 transition"
+            >
+              {d}
+            </button>
+          ))}
+
+          {canUseBio ? (
+            <button
+              type="button"
+              disabled={bioBusy}
+              aria-label="Unlock with fingerprint"
+              onClick={() => void triggerBiometric()}
+              className="w-[74px] h-[74px] rounded-[26px] bg-emerald-50 border border-emerald-200/90 text-emerald-700 flex items-center justify-center shadow-[0_8px_18px_rgba(16,185,129,0.12)] active:scale-90 transition disabled:opacity-60"
+            >
+              <Fingerprint className="w-8 h-8" />
+            </button>
+          ) : (
+            <div className="w-[74px] h-[74px]" />
+          )}
+
           <button
-            key={d}
             type="button"
-            onClick={() => void handleDigit(d)}
-            className="w-[74px] h-[74px] rounded-full bg-white border border-neutral-200/80 text-[24px] font-semibold text-[#171717] shadow-sm active:scale-90 active:bg-neutral-100 transition"
+            onClick={() => void handleDigit('0')}
+            className="w-[74px] h-[74px] rounded-[26px] bg-white/90 backdrop-blur-md border border-white text-[24px] font-bold text-[#171717] shadow-[0_8px_18px_rgba(15,23,42,0.06)] active:scale-90 active:bg-sky-50 transition"
           >
-            {d}
+            0
           </button>
-        ))}
 
-        {canUseBio ? (
           <button
             type="button"
-            aria-label="Unlock with biometrics"
-            onClick={() => void tryBiometric()}
-            className="w-[74px] h-[74px] rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center active:scale-90 transition"
+            aria-label="Delete digit"
+            onClick={() => {
+              hapticTap();
+              setPin((p) => p.slice(0, -1));
+              setErrorMsg(null);
+              setMood('idle');
+            }}
+            className="w-[74px] h-[74px] rounded-[26px] bg-white/55 border border-white/80 flex items-center justify-center text-neutral-600 active:scale-90 transition"
           >
-            <Fingerprint className="w-8 h-8" />
+            <Delete className="w-6 h-6" />
           </button>
-        ) : (
-          <div className="w-[74px] h-[74px]" />
-        )}
+        </div>
 
-        <button
-          type="button"
-          onClick={() => void handleDigit('0')}
-          className="w-[74px] h-[74px] rounded-full bg-white border border-neutral-200/80 text-[24px] font-semibold text-[#171717] shadow-sm active:scale-90 active:bg-neutral-100 transition"
-        >
-          0
-        </button>
-
-        <button
-          type="button"
-          aria-label="Delete digit"
-          onClick={() => {
-            hapticTap();
-            setPin((p) => p.slice(0, -1));
-            setErrorMsg(null);
-          }}
-          className="w-[74px] h-[74px] rounded-full flex items-center justify-center text-neutral-600 active:scale-90 transition"
-        >
-          <Delete className="w-6 h-6" />
-        </button>
+        <p className="text-center text-[10.5px] font-medium text-neutral-400">
+          App Lock resets automatically after each app update
+        </p>
       </div>
     </div>
   );

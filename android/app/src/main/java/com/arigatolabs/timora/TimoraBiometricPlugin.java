@@ -14,10 +14,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Lightweight offline native BiometricPrompt bridge (API 28+, zero external Gradle deps).
- * Play Store safe — uses standard normal permission USE_BIOMETRIC.
+ * Guards against stacked/looping prompts with a class-level `promptInFlight` atomic flag.
  */
 @CapacitorPlugin(name = "TimoraBiometric")
 public class TimoraBiometricPlugin extends Plugin {
+    private final AtomicBoolean promptInFlight = new AtomicBoolean(false);
+    private CancellationSignal activeSignal = null;
 
     @PluginMethod
     public void isAvailable(PluginCall call) {
@@ -51,7 +53,6 @@ public class TimoraBiometricPlugin extends Plugin {
                 }
                 call.resolve(out);
             } else {
-                // Android 9-10: let BiometricPrompt report hardware/enrollment at auth time
                 out.put("available", true);
                 call.resolve(out);
             }
@@ -72,6 +73,15 @@ public class TimoraBiometricPlugin extends Plugin {
             return;
         }
 
+        // Prevent concurrent/stacked BiometricPrompt sheets that caused glitch loops
+        if (!promptInFlight.compareAndSet(false, true)) {
+            JSObject busy = new JSObject();
+            busy.put("success", false);
+            busy.put("error", "BUSY");
+            call.resolve(busy);
+            return;
+        }
+
         String title = call.getString("title", "Unlock Timora");
         String subtitle = call.getString("subtitle", "Verify your identity");
 
@@ -79,6 +89,7 @@ public class TimoraBiometricPlugin extends Plugin {
             final AtomicBoolean settled = new AtomicBoolean(false);
             try {
                 CancellationSignal signal = new CancellationSignal();
+                activeSignal = signal;
                 BiometricPrompt prompt = new BiometricPrompt.Builder(getActivity())
                     .setTitle(title)
                     .setSubtitle(subtitle)
@@ -87,6 +98,8 @@ public class TimoraBiometricPlugin extends Plugin {
                         ContextCompat.getMainExecutor(getActivity()),
                         (dialog, which) -> {
                             if (settled.compareAndSet(false, true)) {
+                                activeSignal = null;
+                                promptInFlight.set(false);
                                 JSObject res = new JSObject();
                                 res.put("success", false);
                                 res.put("error", "Use your 4-digit PIN");
@@ -104,6 +117,8 @@ public class TimoraBiometricPlugin extends Plugin {
                         public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
                             super.onAuthenticationSucceeded(result);
                             if (settled.compareAndSet(false, true)) {
+                                activeSignal = null;
+                                promptInFlight.set(false);
                                 JSObject res = new JSObject();
                                 res.put("success", true);
                                 call.resolve(res);
@@ -114,6 +129,8 @@ public class TimoraBiometricPlugin extends Plugin {
                         public void onAuthenticationError(int errorCode, CharSequence errString) {
                             super.onAuthenticationError(errorCode, errString);
                             if (settled.compareAndSet(false, true)) {
+                                activeSignal = null;
+                                promptInFlight.set(false);
                                 JSObject res = new JSObject();
                                 res.put("success", false);
                                 res.put("error", errString != null ? errString.toString() : "Cancelled");
@@ -130,6 +147,8 @@ public class TimoraBiometricPlugin extends Plugin {
                 );
             } catch (Exception e) {
                 if (settled.compareAndSet(false, true)) {
+                    activeSignal = null;
+                    promptInFlight.set(false);
                     JSObject res = new JSObject();
                     res.put("success", false);
                     res.put("error", "Biometric prompt unavailable");
@@ -137,5 +156,15 @@ public class TimoraBiometricPlugin extends Plugin {
                 }
             }
         });
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        try {
+            if (activeSignal != null) activeSignal.cancel();
+        } catch (Exception ignored) {}
+        activeSignal = null;
+        promptInFlight.set(false);
+        super.handleOnDestroy();
     }
 }

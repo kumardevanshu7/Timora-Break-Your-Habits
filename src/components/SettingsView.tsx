@@ -28,8 +28,10 @@ import {
   UserX,
   Volume2,
 } from 'lucide-react';
+import type { AchievementStatus } from '../config/achievements';
 import { getShopCardById, getShopTitleById } from '../config/xpShop';
 import { GreetingTicketCard } from './GreetingTicketCard';
+import { SPLINE_THEMES, SplineStoryCard } from './SplineStoryCard';
 import type { CharacterGender } from '../config/evolution';
 import {
   COMPANY_NAME,
@@ -69,12 +71,15 @@ interface SettingsViewProps {
   lastSyncedLabel: string | null;
   achievementsUnlocked: number;
   achievementsTotal: number;
+  unlockedBadges: AchievementStatus[];
+  featuredBadge: AchievementStatus | null;
   spendableXp: number;
   equippedCardId: string;
   equippedTitleId: string;
   appLockEnabled: boolean;
   onOpenAchievements: () => void;
   onOpenXpShop: () => void;
+  onOpenShareStory: () => void;
   onOpenAppLock: () => void;
   onOpenEvolution: () => void;
   onEditProfile: () => void;
@@ -106,12 +111,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   lastSyncedLabel,
   achievementsUnlocked,
   achievementsTotal,
+  unlockedBadges,
+  featuredBadge,
   spendableXp,
   equippedCardId,
   equippedTitleId,
   appLockEnabled,
   onOpenAchievements,
   onOpenXpShop,
+  onOpenShareStory,
   onOpenAppLock,
   onOpenEvolution,
   onEditProfile,
@@ -227,17 +235,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <p className="text-[11.5px] text-neutral-600 truncate">
               Lv {overallStatus.level}/100 • {evo.label} ({evoTitle})
             </p>
-            <span
-              className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border"
-              style={{
-                backgroundColor: equippedTitle.badgeBg,
-                color: equippedTitle.badgeText,
-                borderColor: equippedTitle.borderColor,
-              }}
-            >
-              <Award className="w-2.5 h-2.5" />
-              {equippedTitle.name}
-            </span>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <span
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border"
+                style={{
+                  backgroundColor: equippedTitle.badgeBg,
+                  color: equippedTitle.badgeText,
+                  borderColor: equippedTitle.borderColor,
+                }}
+              >
+                <Award className="w-2.5 h-2.5" />
+                {equippedTitle.name}
+              </span>
+              {featuredBadge && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    onOpenAchievements();
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white active:scale-95 transition"
+                  style={{ backgroundColor: featuredBadge.accent }}
+                >
+                  <Trophy className="w-2.5 h-2.5" />
+                  {featuredBadge.title}
+                </button>
+              )}
+            </div>
             {isPreviewingOther && (
               <p className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full bg-white/90 border border-black/10 text-[10px] font-bold text-neutral-700">
                 Previewing {shownGender === 'girl' ? 'Girl' : 'Boy'} • Chosen:{' '}
@@ -281,6 +305,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <ChevronRight className="w-3.5 h-3.5 shrink-0" />
           </button>
         </div>
+
+        {/* Earned Profile Badges Showcase Row */}
+        {unlockedBadges.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              onOpenAchievements();
+            }}
+            className="w-full pt-2.5 border-t border-black/[0.06] flex items-center justify-between gap-2 text-left active:opacity-80 transition"
+          >
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {unlockedBadges.slice(0, 4).map((b) => (
+                <span
+                  key={b.id}
+                  title={b.title}
+                  className="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-white shadow-sm"
+                  style={{ backgroundColor: b.accent }}
+                >
+                  <Trophy className="w-3.5 h-3.5" />
+                </span>
+              ))}
+              {unlockedBadges.length > 4 && (
+                <span className="shrink-0 px-2 h-7 rounded-full bg-white/90 border border-black/10 text-[10.5px] font-extrabold text-neutral-700 inline-flex items-center tabular-nums">
+                  +{unlockedBadges.length - 4}
+                </span>
+              )}
+            </div>
+            <span className="shrink-0 text-[10.5px] font-bold text-neutral-600 inline-flex items-center gap-0.5">
+              {unlockedBadges.length}/{achievementsTotal} badges
+              <ChevronRight className="w-3 h-3" />
+            </span>
+          </button>
+        )}
       </div>
 
       {/* 40 Achievements Badges Wall Shortcut Card */}
@@ -315,6 +373,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </p>
         </div>
         <ChevronRight className="w-4 h-4 text-neutral-400 shrink-0" />
+      </button>
+
+      {/* Milestone Story Card Shortcut (#18 — Pic-1 Dark & Lime Spline Card) */}
+      <button
+        type="button"
+        onClick={() => {
+          hapticTap();
+          onOpenShareStory();
+        }}
+        className="w-full rounded-[26px] bg-[#F2F4F0] border border-neutral-200/80 p-3.5 shadow-card flex items-center justify-between gap-3 text-left active:scale-[0.985] transition"
+      >
+        <div className="flex-1 min-w-0 space-y-1.5">
+          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-widest text-emerald-700">
+            <Share2 className="w-3 h-3" />
+            Share Story Card
+          </span>
+          <p className="font-serif text-[20px] leading-tight text-[#171717]">
+            Milestone Poster
+          </p>
+          <p className="text-[11.5px] text-neutral-600 leading-snug">
+            Save a clean 9:16 card with your growth curve & badges.
+          </p>
+        </div>
+        <div className="w-[126px] shrink-0">
+          <SplineStoryCard
+            theme={SPLINE_THEMES[0]}
+            heroMetric={`${overallStatus.totalCleanDays}d`}
+            caption="Clean Progress"
+            bottomStat={`Lv ${overallStatus.level}`}
+            pillLabel="Timora"
+            curveValues={[0.15, 0.25, 0.22, 0.42, 0.38, 0.62, 0.58, 0.88]}
+            compact
+          />
+        </div>
       </button>
 
       {/* XP Collectible Card Shop (Pic-1 Layered Ticket Greeting Card Preview) */}

@@ -269,12 +269,14 @@ interface TimoraState {
   unlockedShopIds: string[];
   equippedCardId: string;
   equippedTitleId: string;
+  pinnedAchievementId: string | null;
 
   unlockShopItem: (
     id: string,
     totalEarnedXp: number
   ) => { ok: boolean; reason?: 'owned' | 'insufficient_xp' };
   equipShopItem: (id: string, kind: 'card' | 'title') => void;
+  setPinnedAchievementId: (id: string | null) => void;
 
   completeOnboarding: () => void;
   saveUserProfile: (profile: UserProfile) => void;
@@ -349,6 +351,9 @@ export const useTimoraStore = create<TimoraState>()(
       unlockedShopIds: getDefaultUnlockedShopIds(),
       equippedCardId: DEFAULT_CARD_ID,
       equippedTitleId: DEFAULT_TITLE_ID,
+      pinnedAchievementId: null,
+
+      setPinnedAchievementId: (id) => set({ pinnedAchievementId: id }),
 
       unlockShopItem: (id, totalEarnedXp) => {
         const state = get();
@@ -492,6 +497,7 @@ export const useTimoraStore = create<TimoraState>()(
           unlockedShopIds: getDefaultUnlockedShopIds(),
           equippedCardId: DEFAULT_CARD_ID,
           equippedTitleId: DEFAULT_TITLE_ID,
+          pinnedAchievementId: null,
         }),
 
       setActiveTab: (tab) => set({ activeTab: tab }),
@@ -980,6 +986,7 @@ export const useTimoraStore = create<TimoraState>()(
         unlockedShopIds: state.unlockedShopIds,
         equippedCardId: state.equippedCardId,
         equippedTitleId: state.equippedTitleId,
+        pinnedAchievementId: state.pinnedAchievementId,
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) return;
@@ -1008,6 +1015,9 @@ export const useTimoraStore = create<TimoraState>()(
         }
         if (!state.equippedTitleId || !state.unlockedShopIds.includes(state.equippedTitleId)) {
           state.equippedTitleId = DEFAULT_TITLE_ID;
+        }
+        if (typeof state.pinnedAchievementId !== 'string') {
+          state.pinnedAchievementId = null;
         }
         if (state.userProfile) {
           const a = state.userProfile.age;
