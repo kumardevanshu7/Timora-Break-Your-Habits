@@ -15,11 +15,12 @@ import {
   Zap,
 } from 'lucide-react';
 import { getPastelColor } from '../config/colors';
-import { getHabitIcon } from '../config/icons';
 import { getHabitSaiyanForm, getLevelInfo, LEVEL_STAGES } from '../config/levels';
 import { SAIYAN_FORM_META } from '../config/mascotAssets';
 import type { Habit } from '../types';
+import { isNoFapHabit, NOFAP_STREAK_UNLOCK_DAYS } from '../utils/nofapDetector';
 import { CloudBallMascot } from './CloudBallMascot';
+import { HabitIconGlyph } from './HabitIconGlyph';
 import { hapticTap } from '../utils/haptics';
 import {
   formatLiveTimer,
@@ -62,10 +63,11 @@ export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
   if (!habit) return null;
 
   const color = getPastelColor(habit.colorId);
-  const Icon = getHabitIcon(habit.icon);
 
   const elapsedMs = getHabitElapsedMs(habit, nowMs);
   const liveDays = habit.archived ? habit.days : getCompletedDaysFromElapsed(elapsedMs);
+  const hasRedFlame =
+    liveDays >= NOFAP_STREAK_UNLOCK_DAYS && (habit.icon === 'flame' || isNoFapHabit(habit));
   const fracDays = getFractionalDaysFromElapsed(elapsedMs);
   const dayPct = Math.round(getCurrentDayProgress(elapsedMs) * 100);
   const remainingMs = getRemainingToNextDayMs(elapsedMs);
@@ -120,7 +122,9 @@ export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
                 style={
                   formMeta
                     ? undefined
-                    : { backgroundColor: color.fill, color: color.iconTint }
+                    : hasRedFlame
+                      ? { backgroundColor: '#FEE2E2', color: '#DC2626' }
+                      : { backgroundColor: color.fill, color: color.iconTint }
                 }
               >
                 {isSaiyan ? (
@@ -128,8 +132,14 @@ export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
                     className="w-6 h-6 fill-current"
                     style={{ color: formMeta ? formMeta.badgeBg : '#92400E' }}
                   />
+                ) : hasRedFlame ? (
+                  <img
+                    src="/icons/flame.png"
+                    alt="Red Flame"
+                    className="w-7 h-7 object-contain animate-fire-flicker drop-shadow-[0_2px_8px_rgba(239,68,68,0.45)]"
+                  />
                 ) : (
-                  <Icon className="w-6 h-6" />
+                  <HabitIconGlyph icon={habit.icon} days={liveDays} className="w-6 h-6" />
                 )}
               </div>
               <div className="min-w-0">

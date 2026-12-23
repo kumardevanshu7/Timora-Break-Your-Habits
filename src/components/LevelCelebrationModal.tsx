@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { Sparkles, X, Zap } from 'lucide-react';
+import { Flame, RotateCcw, Sparkles, X, Zap } from 'lucide-react';
 import {
   getEvolutionStageForLevel,
   type CharacterGender,
@@ -30,16 +30,31 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
   gender,
   onClose,
 }) => {
+  const [flameAnimKey, setFlameAnimKey] = useState(0);
+  const [flamePhaseDone, setFlamePhaseDone] = useState(false);
+
   useModalEffects(Boolean(payload), onClose);
+
+  useEffect(() => {
+    if (!payload?.isRedFlameUnlock) {
+      setFlamePhaseDone(false);
+      return;
+    }
+    setFlamePhaseDone(false);
+    const doneTimer = window.setTimeout(() => setFlamePhaseDone(true), 3000);
+    return () => window.clearTimeout(doneTimer);
+  }, [payload, flameAnimKey]);
 
   useEffect(() => {
     if (!payload) return;
     hapticLevelUp();
 
     const isSSJ = payload.isSuperSaiyanUnlock;
+    const isRedFlame = Boolean(payload.isRedFlameUnlock);
     const activeForm = payload.saiyanForm;
-    const colors =
-      activeForm === 'blue'
+    const colors = isRedFlame
+      ? ['#EF4444', '#F97316', '#FDE047', '#FFFFFF']
+      : activeForm === 'blue'
         ? ['#67E8F9', '#38BDF8', '#0284C7', '#FFFFFF']
         : activeForm === 'rose'
           ? ['#F9A8D4', '#F472B6', '#DB2777', '#FFFFFF']
@@ -79,6 +94,7 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
   if (!payload) return null;
 
   const isSSJ = payload.isSuperSaiyanUnlock;
+  const isRedFlame = Boolean(payload.isRedFlameUnlock);
   const isOverall = payload.kind === 'overall';
   const isEvoUnlock = Boolean(isOverall && payload.isEvolutionStageUnlock);
   const activeForm =
@@ -96,21 +112,25 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
       ? getEvolutionStageForLevel(payload.overallLevel)
       : null;
 
-  const badgeClass = isBlue
-    ? 'bg-cyan-300 text-cyan-950'
-    : isRose
-      ? 'bg-pink-300 text-pink-950'
-      : isSSJ
-        ? 'bg-amber-300 text-amber-950 shadow-[0_0_16px_rgba(253,224,71,0.75)]'
-        : 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+  const badgeClass = isRedFlame
+    ? 'bg-red-100 text-red-700 border border-red-200'
+    : isBlue
+      ? 'bg-cyan-300 text-cyan-950'
+      : isRose
+        ? 'bg-pink-300 text-pink-950'
+        : isSSJ
+          ? 'bg-amber-300 text-amber-950 shadow-[0_0_16px_rgba(253,224,71,0.75)]'
+          : 'bg-emerald-50 text-emerald-700 border border-emerald-200';
 
-  const ctaClass = isBlue
-    ? 'bg-gradient-to-r from-cyan-300 via-sky-300 to-cyan-400 text-cyan-950'
-    : isRose
-      ? 'bg-gradient-to-r from-pink-300 via-rose-300 to-pink-400 text-pink-950'
-      : isSSJ
-        ? 'bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 text-amber-950 shadow-[0_8px_24px_rgba(251,191,36,0.45)]'
-        : 'bg-[#171717] text-white';
+  const ctaClass = isRedFlame
+    ? 'bg-gradient-to-r from-[#FF5252] via-[#EF4444] to-[#DC2626] text-white shadow-[0_10px_24px_rgba(239,68,68,0.38)]'
+    : isBlue
+      ? 'bg-gradient-to-r from-cyan-300 via-sky-300 to-cyan-400 text-cyan-950'
+      : isRose
+        ? 'bg-gradient-to-r from-pink-300 via-rose-300 to-pink-400 text-pink-950'
+        : isSSJ
+          ? 'bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 text-amber-950 shadow-[0_8px_24px_rgba(251,191,36,0.45)]'
+          : 'bg-[#171717] text-white';
 
   const evoTitle = overallEvo
     ? gender === 'girl'
@@ -180,7 +200,12 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
         <div
           className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-extrabold tracking-widest uppercase mb-4 ${badgeClass}`}
         >
-          {isSSJ ? (
+          {isRedFlame ? (
+            <>
+              <Flame className="w-3.5 h-3.5 fill-red-500 text-red-600" />
+              {flamePhaseDone ? 'DAY 9 • RED FLAME UNLOCKED' : 'DAY 9 • IGNITING RED FLAME...'}
+            </>
+          ) : isSSJ ? (
             <>
               <Zap className="w-3.5 h-3.5 fill-current" />
               {isOverall
@@ -199,9 +224,55 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
           )}
         </div>
 
-        {/* Centerpiece: Real Evolved Character for Overall Evolutions, Flame Mascot for Habit Bars */}
-        <div className="flex justify-center my-2">
-          {overallEvo ? (
+        {/* Centerpiece: 3-Second Normal Flame -> Red Flame Morph, Evolved Character, or Mascot */}
+        <div className="flex flex-col items-center justify-center my-2">
+          {isRedFlame ? (
+            <>
+              <div
+                key={flameAnimKey}
+                className="relative w-[156px] h-[156px] flex items-center justify-center"
+              >
+                {/* Fiery shockwave ring */}
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-6 rounded-full border-4 border-red-500/80 animate-flame-shockwave pointer-events-none"
+                />
+                {/* Soft crimson ambient glow */}
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-4 rounded-full bg-red-400/25 blur-2xl animate-fire-glow pointer-events-none"
+                />
+                {/* Phase 1 (0 -> 1.8s): Normal orange flame charging up */}
+                <div className="absolute inset-0 flex items-center justify-center animate-flame-normal-phase pointer-events-none">
+                  <Flame className="w-[106px] h-[106px] text-orange-500 fill-amber-400 stroke-[1.6]" />
+                </div>
+                {/* Phase 2 (1.3s -> 3s): User's crisp Red Flame PNG bursting through */}
+                <div className="absolute inset-0 flex items-center justify-center animate-flame-red-phase pointer-events-none">
+                  <img
+                    src="/icons/flame.png"
+                    alt="Unlocked Red Flame"
+                    className="w-[126px] h-[126px] object-contain"
+                  />
+                </div>
+              </div>
+
+              {/* 3-second transformation progress indicator */}
+              <div className="w-40 h-1.5 rounded-full bg-orange-100 overflow-hidden mt-1">
+                <div key={`bar-${flameAnimKey}`} className="h-full rounded-full animate-flame-bar-3s" />
+              </div>
+
+              {flamePhaseDone && (
+                <button
+                  type="button"
+                  onClick={() => setFlameAnimKey((k) => k + 1)}
+                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:text-red-700"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Replay 3s flame morph
+                </button>
+              )}
+            </>
+          ) : overallEvo ? (
             <EvolutionCharacter
               stage={overallEvo}
               gender={gender}
@@ -220,24 +291,28 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
         {/* Headline */}
         <h2
           className={`font-serif leading-[1.08] tracking-[-0.02em] mt-3 whitespace-pre-line ${
-            isBlue
-              ? 'text-[31px] text-cyan-200'
-              : isRose
-                ? 'text-[31px] text-pink-200'
-                : isSSJ
-                  ? 'text-[33px] text-amber-200'
-                  : 'text-[29px] text-[#171717]'
+            isRedFlame
+              ? 'text-[31px] text-[#B91C1C]'
+              : isBlue
+                ? 'text-[31px] text-cyan-200'
+                : isRose
+                  ? 'text-[31px] text-pink-200'
+                  : isSSJ
+                    ? 'text-[33px] text-amber-200'
+                    : 'text-[29px] text-[#171717]'
           }`}
         >
-          {isMaxLegend100
-            ? 'Level 100\nMax Legend!'
-            : overallEvo && isEvoUnlock
-              ? `${overallEvo.label}\nUnlocked!`
-              : overallEvo
-                ? `Congratulations!\nLevel ${payload.overallLevel}!`
-                : formMeta
-                  ? `${formMeta.label}\nUnlocked!`
-                  : `Now for ${payload.level.targetDays} days!`}
+          {isRedFlame
+            ? 'Red Flame\nUnlocked!'
+            : isMaxLegend100
+              ? 'Level 100\nMax Legend!'
+              : overallEvo && isEvoUnlock
+                ? `${overallEvo.label}\nUnlocked!`
+                : overallEvo
+                  ? `Congratulations!\nLevel ${payload.overallLevel}!`
+                  : formMeta
+                    ? `${formMeta.label}\nUnlocked!`
+                    : `Now for ${payload.level.targetDays} days!`}
         </h2>
 
         {/* Habit or Evolution Title */}
@@ -254,7 +329,12 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
         </p>
 
         {/* Details pill */}
-        {isSSJ ? (
+        {isRedFlame ? (
+          <div className="mt-4 rounded-2xl bg-red-50 border border-red-200/85 px-4 py-3 text-[13px] font-semibold text-red-900 leading-snug">
+            Day 9 complete! Your normal flame ignited into the <strong>Red Flame</strong>. You can keep going even further — next stop:{' '}
+            <span className="font-extrabold">11d → 21d → 50d → 365d</span>!
+          </div>
+        ) : isSSJ ? (
           <div className="mt-4 rounded-2xl bg-white/10 border border-white/20 px-4 py-3 text-[13px] font-medium text-white/95">
             {isOverall ? (
               <>
@@ -303,7 +383,7 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
           onClick={onClose}
           className={`mt-6 w-full py-3.5 rounded-full text-[15px] font-bold active:scale-[0.97] transition ${ctaClass}`}
         >
-          {isSSJ ? 'Feel the Aura ⚡' : 'Keep climbing!'}
+          {isRedFlame ? 'Continue Streak →' : isSSJ ? 'Feel the Aura ⚡' : 'Keep climbing!'}
         </button>
       </div>
     </div>

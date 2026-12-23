@@ -2,10 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Pencil, RotateCcw, Trash2, Zap } from 'lucide-react';
 import { getPastelColor } from '../config/colors';
-import { getHabitIcon } from '../config/icons';
 import { getHabitSaiyanForm, getLevelInfo } from '../config/levels';
 import { SAIYAN_FORM_META } from '../config/mascotAssets';
 import type { Habit } from '../types';
+import { isNoFapHabit, NOFAP_STREAK_UNLOCK_DAYS } from '../utils/nofapDetector';
+import { HabitIconGlyph } from './HabitIconGlyph';
 import { hapticTap } from '../utils/haptics';
 import {
   formatHoldDaysLabel,
@@ -48,10 +49,11 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
   onRequestDelete,
 }) => {
   const color = getPastelColor(habit.colorId);
-  const Icon = getHabitIcon(habit.icon);
 
   const elapsedMs = getHabitElapsedMs(habit, nowMs);
   const liveDays = habit.archived ? habit.days : getCompletedDaysFromElapsed(elapsedMs);
+  const hasRedFlame =
+    liveDays >= NOFAP_STREAK_UNLOCK_DAYS && (habit.icon === 'flame' || isNoFapHabit(habit));
   const fracDays = getFractionalDaysFromElapsed(elapsedMs);
   const level = getLevelInfo(liveDays);
   const saiyanForm = getHabitSaiyanForm(liveDays);
@@ -375,20 +377,30 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
                 style={{
                   backgroundColor: isSaiyan
                     ? 'rgba(255, 255, 255, 0.72)'
-                    : fillPercent > 0
-                      ? 'rgba(255, 255, 255, 0.65)'
-                      : '#F3F4F6',
+                    : hasRedFlame
+                      ? 'rgba(254, 226, 226, 0.92)'
+                      : fillPercent > 0
+                        ? 'rgba(255, 255, 255, 0.65)'
+                        : '#F3F4F6',
                   color: isSaiyan
                     ? '#92400E'
-                    : fillPercent > 0
-                      ? color.iconTint
-                      : '#6B7280',
+                    : hasRedFlame
+                      ? '#DC2626'
+                      : fillPercent > 0
+                        ? color.iconTint
+                        : '#6B7280',
                 }}
               >
                 {isSaiyan ? (
                   <Zap className="w-5 h-5 fill-amber-400 text-amber-700" />
+                ) : hasRedFlame ? (
+                  <img
+                    src="/icons/flame.png"
+                    alt="Red Flame"
+                    className="w-[22px] h-[22px] object-contain animate-fire-flicker drop-shadow-[0_2px_6px_rgba(239,68,68,0.45)]"
+                  />
                 ) : (
-                  <Icon className="w-[19px] h-[19px]" />
+                  <HabitIconGlyph icon={habit.icon} days={liveDays} className="w-[20px] h-[20px]" />
                 )}
               </div>
 

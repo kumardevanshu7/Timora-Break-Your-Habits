@@ -121,48 +121,22 @@ export const StreakView: React.FC<StreakViewProps> = ({
           Fire Streak Unlocked • {habit.title}
         </div>
 
-        {/* Big Animated Glowing Flame Mark (Pic 6 inspired!) */}
-        <div className="relative mx-auto w-[118px] h-[118px] flex items-center justify-center my-0.5">
-          <div className="absolute bottom-1.5 w-20 h-4 rounded-full bg-amber-300/60 blur-sm animate-fire-glow" />
-          <svg
-            viewBox="0 0 120 120"
-            className="w-[112px] h-[112px] animate-fire-flicker drop-shadow-[0_12px_24px_rgba(255,120,0,0.32)]"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id="timoraBigFlameOuter" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#FFE047" />
-                <stop offset="55%" stopColor="#FFB000" />
-                <stop offset="100%" stopColor="#FF8A00" />
-              </linearGradient>
-              <linearGradient id="timoraBigFlameMid" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#FF5252" />
-                <stop offset="100%" stopColor="#FF8C00" />
-              </linearGradient>
-            </defs>
-            {/* Outer golden flame crown */}
-            <path
-              d="M60 12 C48 28, 30 34, 28 58 C26 84, 42 104, 60 104 C82 104, 96 84, 92 56 C89 37, 79 28, 72 20 C70 28, 66 32, 62 32 C65 23, 64 17, 60 12 Z"
-              fill="url(#timoraBigFlameOuter)"
-            />
-            {/* Inner coral-red core flame */}
-            <path
-              d="M60 36 C51 48, 39 54, 39 70 C39 87, 49 97, 60 97 C73 97, 82 86, 81 69 C80 56, 72 48, 66 41 C65 46, 62 49, 59 49 C61 44, 61 40, 60 36 Z"
-              fill="url(#timoraBigFlameMid)"
-            />
-            {/* White-hot teardrop spark */}
-            <path
-              d="M60 61 C54 68, 49 73, 49 80 C49 87, 54 91, 60 91 C66 91, 71 87, 71 80 C71 73, 66 68, 60 61 Z"
-              fill="#FFFFFF"
-            />
-          </svg>
+        {/* Custom User Red Flame Mark (Unlocked at Day 9!) */}
+        <div className="relative mx-auto w-[124px] h-[124px] flex items-center justify-center my-0.5">
+          <div className="absolute bottom-1 w-20 h-4 rounded-full bg-red-400/50 blur-md animate-fire-glow" />
+          <div className="absolute inset-2 rounded-full bg-red-500/15 blur-2xl animate-fire-glow pointer-events-none" />
+          <img
+            src="/icons/flame.png"
+            alt="Red Flame Streak"
+            className="relative z-10 w-[104px] h-[104px] object-contain animate-fire-flicker drop-shadow-[0_12px_26px_rgba(239,68,68,0.42)]"
+          />
         </div>
 
         {/* Giant Streak Number + Live Timer */}
-        <p className="text-[64px] leading-none font-black tracking-[-0.04em] bg-gradient-to-b from-[#FF9F0A] to-[#FF6A00] bg-clip-text text-transparent tabular-nums">
+        <p className="text-[64px] leading-none font-black tracking-[-0.04em] bg-gradient-to-b from-[#FF4D4D] to-[#DC2626] bg-clip-text text-transparent tabular-nums">
           {liveDays}
         </p>
-        <p className="text-[21px] font-extrabold tracking-tight text-[#FF8A00] -mt-0.5">
+        <p className="text-[21px] font-extrabold tracking-tight text-[#DC2626] -mt-0.5">
           day streak
         </p>
         <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 border border-orange-200/80 font-sans font-bold text-[13.5px] text-orange-700 tabular-nums tracking-[0.01em]">

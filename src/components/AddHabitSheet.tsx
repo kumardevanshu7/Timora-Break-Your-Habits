@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { PASTEL_COLORS, getPastelColor } from '../config/colors';
-import { HABIT_ICONS, HABIT_PRESETS, getHabitIcon } from '../config/icons';
+import { HABIT_ICONS, HABIT_PRESETS } from '../config/icons';
 import type { Habit, HabitIconId } from '../types';
 import { CloudBallMascot } from './CloudBallMascot';
+import { HabitIconGlyph } from './HabitIconGlyph';
 import { ModernTimePicker } from './ModernTimePicker';
 import { hapticTap } from '../utils/haptics';
 import { formatTotalHoursTimer, getCompletedDaysFromElapsed } from '../utils/timer';
@@ -61,7 +62,7 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
   if (!open) return null;
 
   const selectedColor = getPastelColor(colorId);
-  const PreviewIcon = getHabitIcon(icon);
+  const previewDays = getCompletedDaysFromElapsed(Math.max(0, Date.now() - startedAtMs));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -144,11 +145,14 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
                 <div
                   className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
                   style={{
-                    backgroundColor: 'rgba(255,255,255,0.68)',
+                    backgroundColor:
+                      icon === 'flame' && previewDays >= 9
+                        ? 'rgba(254,226,226,0.9)'
+                        : 'rgba(255,255,255,0.68)',
                     color: selectedColor.iconTint,
                   }}
                 >
-                  <PreviewIcon className="w-5 h-5" />
+                  <HabitIconGlyph icon={icon} days={previewDays} className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-[15px] font-semibold truncate text-[#171717]">
@@ -277,11 +281,18 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
 
         {/* Icon Picker */}
         <div className="px-5 mt-5">
-          <label className="text-[12px] font-bold text-neutral-600 block mb-2">
-            Habit icon
-          </label>
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-[12px] font-bold text-neutral-600">
+              Habit icon
+            </label>
+            {icon === 'flame' && (
+              <span className="text-[10.5px] font-bold text-rose-600">
+                {previewDays >= 9 ? 'Red Flame active!' : 'Turns Red Flame at Day 9'}
+              </span>
+            )}
+          </div>
           <div className="grid grid-cols-6 gap-2 bg-white rounded-3xl p-3 border border-neutral-200/75">
-            {HABIT_ICONS.map(({ id, label, Icon }) => {
+            {HABIT_ICONS.map(({ id, label }) => {
               const active = id === icon;
               return (
                 <button
@@ -299,7 +310,12 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
                       : 'bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
                   }`}
                 >
-                  <Icon className="w-[18px] h-[18px]" />
+                  <HabitIconGlyph
+                    icon={id}
+                    days={id === 'flame' ? previewDays : 0}
+                    invert={active}
+                    className="w-[20px] h-[20px]"
+                  />
                 </button>
               );
             })}

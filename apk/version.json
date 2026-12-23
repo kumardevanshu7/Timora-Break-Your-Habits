@@ -1,11 +1,22 @@
 {
-  "versionCode": 17,
-  "versionName": "2.0.16",
+  "versionCode": 18,
+  "versionName": "2.0.17",
   "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "sha256": "3d1e25706a857cae1a1945dded7df73f823643121fc9e4e92661a0127e461651",
-  "notes": "Alarm Engine polish & bug fixes: single non-overlapping alarm audio, instant Dismiss sync, clean WakeLock, locked-screen unlock launch fix, Android 14+ settings check, and guest launch alarm re-sync.",
-  "updatedAt": "2026-12-22T22:30:07Z",
+  "sha256": "7ab2a1276242cc5d857f1f59e5caf7fd91f4e75f22755546846eed263c2caa83",
+  "notes": "Custom habit icons, Day 9 Red Flame 3s morph, onboarding & gender preview fix, and Google avatar fallback.",
+  "updatedAt": "2026-12-23T17:50:37Z",
   "releases": [
+    {
+      "versionCode": 18,
+      "versionName": "2.0.17",
+      "updatedAt": "2026-12-23T17:50:37Z",
+      "points": [
+        "Custom habit icons added from public/icons (Flame, Snapchat, Instagram, Facebook, Junk Food)",
+        "Day 9 Red Flame transformation with 3-second normal-to-red morph animation and completion popup",
+        "Restored onboarding profile wizard & locked chosen gender while allowing non-destructive preview",
+        "Fixed broken Google profile photo fallback in Settings with clean initial avatar"
+      ]
+    },
     {
       "versionCode": 17,
       "versionName": "2.0.16",

@@ -10,6 +10,7 @@ import {
   Info,
   LogIn,
   LogOut,
+  Pencil,
   PlayCircle,
   RefreshCw,
   Share2,
@@ -57,7 +58,7 @@ interface SettingsViewProps {
   syncStatus: 'idle' | 'syncing' | 'synced' | 'error';
   lastSyncedLabel: string | null;
   onOpenEvolution: () => void;
-  onSelectGender: (gender: CharacterGender) => void;
+  onEditProfile: () => void;
   onOpenAuth: () => void;
   onSyncNow: () => void;
   onRequestSignOut: () => void;
@@ -85,7 +86,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   syncStatus,
   lastSyncedLabel,
   onOpenEvolution,
-  onSelectGender,
+  onEditProfile,
   onOpenAuth,
   onSyncNow,
   onRequestSignOut,
@@ -106,6 +107,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [footerLogoFailed, setFooterLogoFailed] = useState(false);
   const [alarmTestMsg, setAlarmTestMsg] = useState<string | null>(null);
   const [showOverlayBtn, setShowOverlayBtn] = useState(false);
+  const [previewGender, setPreviewGender] = useState<CharacterGender | null>(null);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [authUser?.photoURL]);
 
   useEffect(() => {
     if (highlightOtaSignal <= 0) return;
@@ -128,9 +135,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     };
   }, [highlightOtaSignal]);
 
-  const gender: CharacterGender = userProfile?.gender ?? 'boy';
+  const chosenGender: CharacterGender = userProfile?.gender ?? 'boy';
+  useEffect(() => {
+    setPreviewGender(null);
+  }, [chosenGender]);
+  const shownGender: CharacterGender = previewGender ?? chosenGender;
+  const isPreviewingOther = shownGender !== chosenGender;
   const evo = overallStatus.evolution;
-  const evoTitle = gender === 'girl' ? evo.girlTitle : evo.boyTitle;
+  const evoTitle = shownGender === 'girl' ? evo.girlTitle : evo.boyTitle;
 
   const handleShareTimora = async () => {
     hapticTap();
@@ -162,16 +174,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               Arigato Labs • v{installedVersionName}
             </p>
             <h2 className="font-serif text-[28px] leading-tight text-[#171717]">Timora</h2>
-            <p className="text-[12.5px] font-semibold text-neutral-700 mt-0.5 truncate">
-              {userProfile?.name || 'Champion'}
-              {typeof userProfile?.age === 'number' ? ` • ${userProfile.age} yrs` : ''}
-            </p>
+            <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+              <p className="text-[12.5px] font-semibold text-neutral-700 truncate">
+                {userProfile?.name || 'Champion'}
+                {typeof userProfile?.age === 'number' ? ` • ${userProfile.age} yrs` : ''}
+              </p>
+              <button
+                type="button"
+                aria-label="Edit profile"
+                onClick={() => {
+                  hapticTap();
+                  onEditProfile();
+                }}
+                className="w-6 h-6 rounded-full bg-white/90 border border-black/10 flex items-center justify-center shrink-0 active:scale-90 transition"
+              >
+                <Pencil className="w-3 h-3 text-neutral-700" />
+              </button>
+            </div>
             <p className="text-[11.5px] text-neutral-600 truncate">
               Lv {overallStatus.level}/100 • {evo.label} ({evoTitle})
             </p>
+            {isPreviewingOther && (
+              <p className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full bg-white/90 border border-black/10 text-[10px] font-bold text-neutral-700">
+                Previewing {shownGender === 'girl' ? 'Girl' : 'Boy'} • Chosen:{' '}
+                {chosenGender === 'girl' ? 'Girl' : 'Boy'}
+              </p>
+            )}
           </div>
           <div className="shrink-0">
-            <EvolutionCharacter stage={evo} gender={gender} size={94} />
+            <EvolutionCharacter stage={evo} gender={shownGender} size={94} />
           </div>
         </div>
 
@@ -183,10 +214,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 onClick={() => {
                   hapticTap();
-                  onSelectGender(g);
+                  setPreviewGender(g === chosenGender ? null : g);
                 }}
                 className={`px-3.5 py-1.5 rounded-full text-[11px] font-extrabold transition ${
-                  gender === g ? 'bg-[#171717] text-white' : 'text-neutral-600'
+                  shownGender === g ? 'bg-[#171717] text-white' : 'text-neutral-600'
                 }`}
               >
                 {g === 'boy' ? 'Boy' : 'Girl'}
@@ -213,14 +244,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {authUser ? (
           <div className="space-y-3">
             <div className="flex items-center gap-3">
-              {authUser.photoURL ? (
+              {authUser.photoURL && !avatarFailed ? (
                 <img
                   src={authUser.photoURL}
-                  alt={authUser.displayName ?? 'Account'}
-                  className="w-11 h-11 rounded-full object-cover border border-neutral-200"
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
+                  className="w-11 h-11 rounded-full object-cover border border-neutral-200 shrink-0 bg-neutral-100"
                 />
               ) : (
-                <div className="w-11 h-11 rounded-full bg-sky-100 text-sky-700 font-bold flex items-center justify-center">
+                <div className="w-11 h-11 rounded-full bg-sky-100 text-sky-700 text-[16px] font-extrabold flex items-center justify-center shrink-0">
                   {(authUser.displayName || authUser.email || 'T')[0].toUpperCase()}
                 </div>
               )}

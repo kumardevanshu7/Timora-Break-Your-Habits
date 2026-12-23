@@ -23,7 +23,6 @@ interface OverallLevelSheetProps {
   gender: CharacterGender;
   demoMode: boolean;
   onClose: () => void;
-  onSelectGender: (gender: CharacterGender) => void;
   onBoostTop5: () => void;
 }
 
@@ -33,27 +32,32 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
   gender,
   demoMode,
   onClose,
-  onSelectGender,
   onBoostTop5,
 }) => {
   const [previewStageNum, setPreviewStageNum] = useState<number | null>(null);
+  const [previewGender, setPreviewGender] = useState<CharacterGender | null>(null);
   useModalEffects(open, onClose);
   const drag = useSheetDragClose({ onClose });
 
   useEffect(() => {
-    if (!open) setPreviewStageNum(null);
+    if (!open) {
+      setPreviewStageNum(null);
+      setPreviewGender(null);
+    }
   }, [open]);
 
   if (!open) return null;
 
+  const shownGender: CharacterGender = previewGender ?? gender;
+  const isPreviewingOtherGender = shownGender !== gender;
   const isPreviewing =
     previewStageNum !== null && previewStageNum !== status.evolution.stage;
   const shownStage =
     previewStageNum !== null
       ? getEvolutionStageByNumber(previewStageNum)
       : status.evolution;
-  const shownTitle = gender === 'girl' ? shownStage.girlTitle : shownStage.boyTitle;
-  const shownHasArt = hasEvolutionImage(shownStage, gender);
+  const shownTitle = shownGender === 'girl' ? shownStage.girlTitle : shownStage.boyTitle;
+  const shownHasArt = hasEvolutionImage(shownStage, shownGender);
 
   const pct = Math.round(status.progressRatio * 100);
   const xpRemainingForLevel = Math.max(0, status.xpForNext - status.xpIntoLevel);
@@ -137,14 +141,14 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
                 }`}
               >
                 {(['boy', 'girl'] as CharacterGender[]).map((g) => {
-                  const active = gender === g;
+                  const active = shownGender === g;
                   return (
                     <button
                       key={g}
                       type="button"
                       onClick={() => {
                         hapticTap();
-                        onSelectGender(g);
+                        setPreviewGender(g === gender ? null : g);
                       }}
                       className={`px-3.5 py-1 rounded-full text-[11px] font-extrabold transition ${
                         active
@@ -184,10 +188,21 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
             <div className="flex justify-center py-2.5">
               <EvolutionCharacter
                 stage={shownStage}
-                gender={gender}
+                gender={shownGender}
                 size={162}
               />
             </div>
+
+            {isPreviewingOtherGender && (
+              <p
+                className={`mb-1.5 text-[10.5px] font-bold ${
+                  isDarkHero ? 'text-white/80' : 'text-sky-700'
+                }`}
+              >
+                Previewing {shownGender === 'girl' ? 'Girl' : 'Boy'} • Your active avatar stays{' '}
+                {gender === 'girl' ? 'Girl' : 'Boy'}
+              </p>
+            )}
 
             <div className="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-white/95 text-[#0F2540]">
               {isDarkHero ? (
@@ -435,7 +450,7 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
               const isCurrent = status.evolution.stage === stage.stage;
               const isSelected = shownStage.stage === stage.stage;
               const isFinal = stage.stage === EVOLUTION_STAGES.length;
-              const stageTitle = gender === 'girl' ? stage.girlTitle : stage.boyTitle;
+              const stageTitle = shownGender === 'girl' ? stage.girlTitle : stage.boyTitle;
               const rangeText =
                 stage.stage === 1 ? 'Lv 1–9' : `Lv ${stage.minLevel}–${stage.maxLevel}`;
 
@@ -470,7 +485,7 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
                   >
                     <EvolutionCharacter
                       stage={stage}
-                      gender={gender}
+                      gender={shownGender}
                       size={44}
                       compact
                       lockedSilhouette={!unlocked && !isSelected}

@@ -12,6 +12,8 @@ import { MIN_USER_AGE } from '../config/legal';
 import { OTA_CONFIG } from '../config/otaConfig';
 import { computeOverallLevel, MAX_OVERALL_LEVEL } from '../config/overallLevels';
 import { getPastelColor } from '../config/colors';
+import { inferHabitIconFromTitle } from '../config/icons';
+import { isNoFapHabit, NOFAP_STREAK_UNLOCK_DAYS } from '../utils/nofapDetector';
 import type {
   ActiveTab,
   CelebrationPayload,
@@ -131,6 +133,10 @@ function buildCelebrationsForDelta(
   const prevForm = getHabitSaiyanForm(prevDays);
   const newForm = getHabitSaiyanForm(newDays);
   const unlockedNewForm = newForm !== 'none' && newForm !== prevForm;
+  const didUnlockRedFlame =
+    prevDays < NOFAP_STREAK_UNLOCK_DAYS &&
+    newDays >= NOFAP_STREAK_UNLOCK_DAYS &&
+    (habit.icon === 'flame' || isNoFapHabit(habit));
 
   if (didUnlockSSJ || unlockedNewForm) {
     queue.push({
@@ -148,6 +154,18 @@ function buildCelebrationsForDelta(
       isSuperSaiyanUnlock: true,
       kind: 'habit',
       saiyanForm: newForm,
+    });
+  } else if (didUnlockRedFlame) {
+    queue.push({
+      habitId: habit.id,
+      habitTitle: habit.title,
+      colorHex: '#EF4444',
+      newDays,
+      previousDays: prevDays,
+      level,
+      isSuperSaiyanUnlock: false,
+      isRedFlameUnlock: true,
+      kind: 'habit',
     });
   } else if (didLevelUp) {
     queue.push({
@@ -360,7 +378,7 @@ export const useTimoraStore = create<TimoraState>()(
             id: `habit-focus-${nowMs}`,
             title: formattedTitle.slice(0, 40),
             note: 'My #1 habit to break first.',
-            icon: 'flame',
+            icon: inferHabitIconFromTitle(formattedTitle),
             colorId: nextProfile.gender === 'girl' ? 'sakura' : 'sky-breeze',
             days: 0,
             startedAtMs: nowMs,
@@ -927,11 +945,14 @@ export const useTimoraStore = create<TimoraState>()(
             state.userProfile = { ...state.userProfile, age: null };
           }
         }
-        // Show scroll intro story on FIRST LAUNCH OR whenever the app updates!
+        // Show full onboarding on FIRST LAUNCH, when profile is still missing ("Champion"), OR whenever app updates!
         const isFirstOpen = !state.hasSeenOnboarding;
+        const isMissingProfile =
+          !state.userProfile ||
+          (state.userProfile.name === 'Champion' && !state.userProfile.biggestHabit);
         const isAppUpdated =
           (state.lastSeenAppVersionCode ?? 0) < OTA_CONFIG.currentVersionCode;
-        state.showOnboardingOverlay = isFirstOpen || isAppUpdated;
+        state.showOnboardingOverlay = isFirstOpen || isMissingProfile || isAppUpdated;
       },
     }
   )

@@ -24,6 +24,10 @@ export type SaiyanForm = 'none' | 'ssj1' | 'ssj2' | 'ssj3' | 'blue' | 'rose';
 export type HabitIconId =
   | 'smartphone-off'
   | 'flame'
+  | 'snapchat'
+  | 'insta'
+  | 'fb'
+  | 'junk-food'
   | 'candy-off'
   | 'coffee'
   | 'moon'
@@ -120,5 +124,6 @@ export interface CelebrationPayload {
   overallLevel?: number;
   overallTargetDays?: number;
   isEvolutionStageUnlock?: boolean;
+  isRedFlameUnlock?: boolean;
   saiyanForm?: SaiyanForm;
 }

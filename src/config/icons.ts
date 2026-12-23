@@ -31,13 +31,21 @@ export interface HabitIconOption {
   id: HabitIconId;
   label: string;
   Icon: LucideIcon;
+  /** Optional custom PNG icon inside public/icons/ */
+  imageSrc?: string;
+  /** Alternate custom PNG shown once streak hits Day 9+ (used by flame -> red flame) */
+  redFlameSrc?: string;
 }
 
 export const HABIT_ICONS: HabitIconOption[] = [
   { id: 'smartphone-off', label: 'Phone', Icon: Smartphone },
-  { id: 'flame', label: 'Streak', Icon: Flame },
+  { id: 'flame', label: 'Fire', Icon: Flame, redFlameSrc: '/icons/flame.png' },
+  { id: 'snapchat', label: 'Snapchat', Icon: Smartphone, imageSrc: '/icons/snapchat.png' },
+  { id: 'insta', label: 'Instagram', Icon: Smartphone, imageSrc: '/icons/insta.png' },
+  { id: 'fb', label: 'Facebook', Icon: Smartphone, imageSrc: '/icons/fb.png' },
+  { id: 'junk-food', label: 'Junk Food', Icon: Pizza, imageSrc: '/icons/junk-food.png' },
   { id: 'candy-off', label: 'Sugar', Icon: CandyOff },
-  { id: 'pizza', label: 'Junk Food', Icon: Pizza },
+  { id: 'pizza', label: 'Pizza', Icon: Pizza },
   { id: 'cigarette-off', label: 'Smoking', Icon: CigaretteOff },
   { id: 'wine-off', label: 'Alcohol', Icon: WineOff },
   { id: 'coffee', label: 'Caffeine', Icon: Coffee },
@@ -60,8 +68,28 @@ export const HABIT_ICONS: HabitIconOption[] = [
   { id: 'clock', label: 'Time', Icon: Clock },
 ];
 
+export function getHabitIconOption(iconId: HabitIconId): HabitIconOption {
+  return HABIT_ICONS.find((i) => i.id === iconId) ?? HABIT_ICONS[0];
+}
+
 export function getHabitIcon(iconId: HabitIconId): LucideIcon {
   return HABIT_ICONS.find((i) => i.id === iconId)?.Icon ?? Sparkles;
+}
+
+/** Smart icon selector for newly typed habit titles during onboarding. */
+export function inferHabitIconFromTitle(title: string): HabitIconId {
+  const s = title.toLowerCase();
+  if (/snapchat|\bsnap\b/.test(s)) return 'snapchat';
+  if (/instagram|\binsta\b|\breels\b/.test(s)) return 'insta';
+  if (/facebook|\bfb\b/.test(s)) return 'fb';
+  if (/junk\s*food|fast\s*food|burger|fries|pizza/.test(s)) return 'junk-food';
+  if (/sugar|sweet|candy|soda/.test(s)) return 'candy-off';
+  if (/smok|cigar|vape|nicotin/.test(s)) return 'cigarette-off';
+  if (/alcohol|drink|beer|wine/.test(s)) return 'wine-off';
+  if (/doomscroll|scroll|phone/.test(s)) return 'smartphone-off';
+  if (/snooze|alarm|wake/.test(s)) return 'alarm-clock';
+  if (/coffee|caffeine/.test(s)) return 'coffee';
+  return 'flame';
 }
 
 export const HABIT_PRESETS: Array<{
@@ -90,9 +118,27 @@ export const HABIT_PRESETS: Array<{
   },
   {
     title: 'No Junk Food',
-    icon: 'pizza',
+    icon: 'junk-food',
     colorId: 'apricot-milk',
     note: 'Fuel my body like I respect it.',
+  },
+  {
+    title: 'No Instagram Reels',
+    icon: 'insta',
+    colorId: 'lavender-silk',
+    note: 'Spend time living, not endlessly scrolling.',
+  },
+  {
+    title: 'No Snapchat Streaks',
+    icon: 'snapchat',
+    colorId: 'butter-yellow',
+    note: 'Real friendships over artificial streaks.',
+  },
+  {
+    title: 'No Facebook',
+    icon: 'fb',
+    colorId: 'cloud-blue',
+    note: 'Protect attention and mental peace.',
   },
   {
     title: 'No Snooze Button',

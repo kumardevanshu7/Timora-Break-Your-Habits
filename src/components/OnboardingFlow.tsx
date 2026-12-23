@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Lenis from 'lenis';
-import { ArrowDown, ArrowRight, Check, Sparkles, User } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, Sparkles, User, X } from 'lucide-react';
 import { getEvolutionStageByNumber, type CharacterGender } from '../config/evolution';
 import { MIN_USER_AGE } from '../config/legal';
 import type { UserProfile } from '../store/useTimoraStore';
@@ -11,6 +11,8 @@ import { hapticTap } from '../utils/haptics';
 interface OnboardingFlowProps {
   initialProfile?: UserProfile | null;
   skipProfileStep?: boolean;
+  editProfileOnly?: boolean;
+  onCancelEdit?: () => void;
   onSaveProfile: (profile: UserProfile) => void;
   onComplete: () => void;
 }
@@ -77,11 +79,13 @@ function buildContinuousRibbonPath(w: number, h: number): string {
 export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   initialProfile,
   skipProfileStep = false,
+  editProfileOnly = false,
+  onCancelEdit,
   onSaveProfile,
   onComplete,
 }) => {
   const [phase, setPhase] = useState<'profile' | 'story'>(
-    skipProfileStep || initialProfile ? 'story' : 'profile'
+    editProfileOnly ? 'profile' : skipProfileStep && initialProfile ? 'story' : 'profile'
   );
 
   // Profile wizard state
@@ -283,6 +287,10 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       biggestHabit: biggestHabit.trim(),
       gender,
     });
+    if (editProfileOnly) {
+      onComplete();
+      return;
+    }
     setActiveAct(0);
     setPhase('story');
   };
@@ -315,8 +323,18 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                   Start clean at Level 1. Evolve all the way to Level 100.
                 </p>
               </div>
-              <div className="shrink-0">
-                <CloudBallMascot variant="happy" size={82} />
+              <div className="shrink-0 flex flex-col items-end gap-1">
+                {editProfileOnly && onCancelEdit && (
+                  <button
+                    type="button"
+                    aria-label="Close profile editor"
+                    onClick={onCancelEdit}
+                    className="w-9 h-9 rounded-full bg-white border border-neutral-200 flex items-center justify-center active:scale-95 transition"
+                  >
+                    <X className="w-4 h-4 text-neutral-600" />
+                  </button>
+                )}
+                <CloudBallMascot variant="happy" size={editProfileOnly ? 64 : 82} />
               </div>
             </div>
 
@@ -476,8 +494,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             type="submit"
             className="w-full h-14 rounded-full bg-[#171717] text-white text-[15.5px] font-semibold shadow-[0_14px_30px_rgba(23,23,23,0.2)] flex items-center justify-center gap-2 active:scale-[0.97] transition"
           >
-            Begin My Story
-            <ArrowRight className="w-[18px] h-[18px]" />
+            {editProfileOnly ? 'Save Profile' : 'Begin My Story'}
+            {!editProfileOnly && <ArrowRight className="w-[18px] h-[18px]" />}
           </button>
         </form>
       </div>

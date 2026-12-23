@@ -100,7 +100,6 @@ export function App() {
     lastSlipHabitTitle,
     completeOnboarding,
     saveUserProfile,
-    setGender,
     replayOnboarding,
     replaceHabitsFromCloud,
     applyCloudMeta,
@@ -157,6 +156,7 @@ export function App() {
   const [fallCandidate, setFallCandidate] = useState<Habit | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [showOverallSheet, setShowOverallSheet] = useState(false);
+  const [editingProfileModal, setEditingProfileModal] = useState(false);
   const [highlightOtaSignal, setHighlightOtaSignal] = useState(0);
   const [authUser, setAuthUser] = useState<FirebaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -538,6 +538,7 @@ export function App() {
     addOpen: false,
     overallOpen: false,
     detailOpen: false,
+    editProfileOpen: false,
     replayOpen: false,
     activeTab: 'today' as ActiveTab,
   });
@@ -554,6 +555,7 @@ export function App() {
     addOpen: showAddSheet,
     overallOpen: showOverallSheet,
     detailOpen: Boolean(selectedHabitId),
+    editProfileOpen: editingProfileModal,
     replayOpen: showOnboardingOverlay && hasSeenOnboarding,
     activeTab,
   };
@@ -589,6 +591,8 @@ export function App() {
         setShowOverallSheet(false);
       } else if (s.detailOpen) {
         setSelectedHabitId(null);
+      } else if (s.editProfileOpen) {
+        setEditingProfileModal(false);
       } else if (s.replayOpen) {
         completeOnboarding();
       } else if (s.activeTab !== 'today') {
@@ -631,11 +635,6 @@ export function App() {
     setReminder(res.enabled, nextTime);
     if (res.message) setReminderNotice(res.message);
     syncMetaIfSignedIn(undefined, res.enabled, nextTime);
-  };
-
-  const handleSelectGender = (gender: 'boy' | 'girl') => {
-    setGender(gender);
-    syncMetaIfSignedIn(useTimoraStore.getState().userProfile);
   };
 
   const handleSaveProfile = (profile: UserProfile) => {
@@ -1216,7 +1215,7 @@ export function App() {
               syncStatus={syncStatus}
               lastSyncedLabel={lastSyncedLabel}
               onOpenEvolution={() => setShowOverallSheet(true)}
-              onSelectGender={handleSelectGender}
+              onEditProfile={() => setEditingProfileModal(true)}
               onOpenAuth={() => setShowAuthModal(true)}
               onSyncNow={() => void handleManualSync()}
               onRequestSignOut={() => {
@@ -1324,7 +1323,6 @@ export function App() {
           gender={userProfile?.gender ?? 'boy'}
           demoMode={effectiveDemoMode}
           onClose={() => setShowOverallSheet(false)}
-          onSelectGender={handleSelectGender}
           onBoostTop5={handleBoostTop5}
         />
 
@@ -1393,13 +1391,28 @@ export function App() {
           </>
         )}
 
-        {/* First-launch OR post-update scroll-driven story — goes STRAIGHT into clean app afterward! */}
-        {showOnboardingOverlay && (
+        {/* First-launch, missing-profile, OR post-update onboarding wizard + story! */}
+        {(showOnboardingOverlay || editingProfileModal) && (
           <OnboardingFlow
             initialProfile={userProfile}
-            skipProfileStep={hasSeenOnboarding}
+            skipProfileStep={
+              !editingProfileModal &&
+              Boolean(
+                hasSeenOnboarding &&
+                  userProfile &&
+                  !(userProfile.name === 'Champion' && !userProfile.biggestHabit)
+              )
+            }
+            editProfileOnly={editingProfileModal}
+            onCancelEdit={() => setEditingProfileModal(false)}
             onSaveProfile={handleSaveProfile}
-            onComplete={completeOnboarding}
+            onComplete={() => {
+              if (editingProfileModal) {
+                setEditingProfileModal(false);
+              } else {
+                completeOnboarding();
+              }
+            }}
           />
         )}
 

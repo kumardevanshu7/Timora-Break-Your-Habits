@@ -9,6 +9,7 @@ import { useTimoraStore } from '../src/store/useTimoraStore.ts';
 import { isDemoAdminEmail } from '../src/config/legal.ts';
 import { OTA_CONFIG } from '../src/config/otaConfig.ts';
 import { HABIT_MILESTONES, MAX_FORM_DAY, getLevelInfo } from '../src/config/levels.ts';
+import { inferHabitIconFromTitle } from '../src/config/icons.ts';
 import { computeOverallLevel } from '../src/config/overallLevels.ts';
 import {
   computeFallXpPenalty,
@@ -458,4 +459,28 @@ test('recordFall preserves historical checkedDates while resetting streak days t
   assert.equal(fell.days, 0);
   assert.equal(fell.slips, 1);
   assert.deepEqual(fell.checkedDates, beforeDates);
+});
+
+test('custom icon inference maps social/junk habits and Day 9 triggers Red Flame unlock popup', () => {
+  assert.equal(inferHabitIconFromTitle('No Snapchat streaks'), 'snapchat');
+  assert.equal(inferHabitIconFromTitle('No Instagram Reels'), 'insta');
+  assert.equal(inferHabitIconFromTitle('No Facebook'), 'fb');
+  assert.equal(inferHabitIconFromTitle('No Junk Food'), 'junk-food');
+  assert.equal(inferHabitIconFromTitle('NoFap'), 'flame');
+
+  const store = useTimoraStore.getState();
+  store.resetLocalAccountSession();
+  const now = Date.now();
+  const h = store.addHabit({
+    title: 'Daily Focus Fire',
+    note: '',
+    icon: 'flame',
+    colorId: 'sky-breeze',
+    startedAtMs: now - 8 * MS_PER_DAY,
+  })!;
+  assert.equal(h.days, 8);
+  useTimoraStore.setState({ celebrationQueue: [] });
+  store.advanceDemoDay(h.id);
+  const queue = useTimoraStore.getState().celebrationQueue;
+  assert.ok(queue.some((c) => c.kind === 'habit' && c.isRedFlameUnlock === true));
 });

@@ -13,32 +13,19 @@ interface BottomNavProps {
 }
 
 /**
- * Animated dual-layer flame icon unlocked inside the bottom nav at Day 9+ of a NoFap habit.
+ * Animated custom Red Flame icon unlocked inside the bottom nav at Day 9+.
  */
 const AnimatedFireballIcon: React.FC<{ active: boolean }> = ({ active }) => (
-  <svg
-    viewBox="0 0 28 28"
-    className={`w-[20px] h-[20px] animate-fire-flicker ${
-      active ? 'drop-shadow-[0_2px_6px_rgba(255,106,0,0.6)]' : 'drop-shadow-[0_1px_4px_rgba(255,106,0,0.4)]'
-    }`}
+  <img
+    src="/icons/flame.png"
+    alt=""
     aria-hidden="true"
-  >
-    <defs>
-      <linearGradient id="navFireOuter" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor="#FFE047" />
-        <stop offset="55%" stopColor="#FF9500" />
-        <stop offset="100%" stopColor="#FF4500" />
-      </linearGradient>
-    </defs>
-    <path
-      d="M14 2 C10.8 6.4 6.5 8.5 6.2 14.8 C6 21.2 9.8 25.5 14 25.5 C19 25.5 22.3 21 21.5 14.2 C20.8 9.2 18.2 6.8 16.7 4.8 C16.3 6.8 15.4 7.8 14.4 7.8 C15.1 5.6 14.9 3.6 14 2 Z"
-      fill="url(#navFireOuter)"
-    />
-    <path
-      d="M14 13 C12.2 15.5 10.6 17 10.6 19.3 C10.6 21.5 12.1 23 14 23 C15.9 23 17.4 21.5 17.4 19.3 C17.4 17 15.8 15.5 14 13 Z"
-      fill="#FFF9E6"
-    />
-  </svg>
+    className={`w-[20px] h-[20px] object-contain animate-fire-flicker ${
+      active
+        ? 'drop-shadow-[0_2px_6px_rgba(239,68,68,0.65)]'
+        : 'drop-shadow-[0_1px_4px_rgba(239,68,68,0.4)]'
+    }`}
+  />
 );
 
 /**
