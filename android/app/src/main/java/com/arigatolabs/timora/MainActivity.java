@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(OtaUpdatePlugin.class);
         registerPlugin(TimoraAlarmPlugin.class);
+        registerPlugin(TimoraBiometricPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

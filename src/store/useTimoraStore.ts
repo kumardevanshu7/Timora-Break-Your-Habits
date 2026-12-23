@@ -14,6 +14,12 @@ import { computeOverallLevel, MAX_OVERALL_LEVEL } from '../config/overallLevels'
 import { getPastelColor } from '../config/colors';
 import { inferHabitIconFromTitle } from '../config/icons';
 import { isNoFapHabit, NOFAP_STREAK_UNLOCK_DAYS } from '../utils/nofapDetector';
+import {
+  DEFAULT_CARD_ID,
+  DEFAULT_TITLE_ID,
+  getDefaultUnlockedShopIds,
+  getShopItemCost,
+} from '../config/xpShop';
 import type {
   ActiveTab,
   CelebrationPayload,
@@ -259,6 +265,16 @@ interface TimoraState {
   celebrationQueue: CelebrationPayload[];
   lastSlipHabitTitle: string | null;
   prevBestBeforeToday: Record<string, PrevBestEntry>;
+  spentXp: number;
+  unlockedShopIds: string[];
+  equippedCardId: string;
+  equippedTitleId: string;
+
+  unlockShopItem: (
+    id: string,
+    totalEarnedXp: number
+  ) => { ok: boolean; reason?: 'owned' | 'insufficient_xp' };
+  equipShopItem: (id: string, kind: 'card' | 'title') => void;
 
   completeOnboarding: () => void;
   saveUserProfile: (profile: UserProfile) => void;
@@ -329,6 +345,37 @@ export const useTimoraStore = create<TimoraState>()(
       celebrationQueue: [],
       lastSlipHabitTitle: null,
       prevBestBeforeToday: {},
+      spentXp: 0,
+      unlockedShopIds: getDefaultUnlockedShopIds(),
+      equippedCardId: DEFAULT_CARD_ID,
+      equippedTitleId: DEFAULT_TITLE_ID,
+
+      unlockShopItem: (id, totalEarnedXp) => {
+        const state = get();
+        if (state.unlockedShopIds.includes(id)) {
+          return { ok: false, reason: 'owned' };
+        }
+        const cost = getShopItemCost(id);
+        const spendable = Math.max(0, totalEarnedXp - state.spentXp);
+        if (cost > spendable) {
+          return { ok: false, reason: 'insufficient_xp' };
+        }
+        set({
+          spentXp: state.spentXp + cost,
+          unlockedShopIds: [...state.unlockedShopIds, id],
+        });
+        return { ok: true };
+      },
+
+      equipShopItem: (id, kind) => {
+        const state = get();
+        if (!state.unlockedShopIds.includes(id)) return;
+        if (kind === 'card') {
+          set({ equippedCardId: id });
+        } else {
+          set({ equippedTitleId: id });
+        }
+      },
 
       completeOnboarding: () =>
         set({
@@ -441,6 +488,10 @@ export const useTimoraStore = create<TimoraState>()(
           celebrationQueue: [],
           lastSlipHabitTitle: null,
           prevBestBeforeToday: {},
+          spentXp: 0,
+          unlockedShopIds: getDefaultUnlockedShopIds(),
+          equippedCardId: DEFAULT_CARD_ID,
+          equippedTitleId: DEFAULT_TITLE_ID,
         }),
 
       setActiveTab: (tab) => set({ activeTab: tab }),
@@ -925,6 +976,10 @@ export const useTimoraStore = create<TimoraState>()(
         reminderEnabled: state.reminderEnabled,
         reminderTime: state.reminderTime,
         prevBestBeforeToday: state.prevBestBeforeToday,
+        spentXp: state.spentXp,
+        unlockedShopIds: state.unlockedShopIds,
+        equippedCardId: state.equippedCardId,
+        equippedTitleId: state.equippedTitleId,
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) return;
@@ -938,6 +993,21 @@ export const useTimoraStore = create<TimoraState>()(
         }
         if (!state.prevBestBeforeToday || typeof state.prevBestBeforeToday !== 'object') {
           state.prevBestBeforeToday = {};
+        }
+        if (typeof state.spentXp !== 'number' || !Number.isFinite(state.spentXp) || state.spentXp < 0) {
+          state.spentXp = 0;
+        }
+        if (!Array.isArray(state.unlockedShopIds) || state.unlockedShopIds.length === 0) {
+          state.unlockedShopIds = getDefaultUnlockedShopIds();
+        } else {
+          const merged = new Set([...getDefaultUnlockedShopIds(), ...state.unlockedShopIds]);
+          state.unlockedShopIds = Array.from(merged);
+        }
+        if (!state.equippedCardId || !state.unlockedShopIds.includes(state.equippedCardId)) {
+          state.equippedCardId = DEFAULT_CARD_ID;
+        }
+        if (!state.equippedTitleId || !state.unlockedShopIds.includes(state.equippedTitleId)) {
+          state.equippedTitleId = DEFAULT_TITLE_ID;
         }
         if (state.userProfile) {
           const a = state.userProfile.age;

@@ -11,6 +11,8 @@ import { OTA_CONFIG } from '../src/config/otaConfig.ts';
 import { HABIT_MILESTONES, MAX_FORM_DAY, getLevelInfo } from '../src/config/levels.ts';
 import { inferHabitIconFromTitle } from '../src/config/icons.ts';
 import { computeOverallLevel } from '../src/config/overallLevels.ts';
+import { ACHIEVEMENTS, evaluateAchievements } from '../src/config/achievements.ts';
+import { createAppLockConfig, verifyPin } from '../src/services/appLock.ts';
 import {
   computeFallXpPenalty,
   formatHoldDaysLabel,
@@ -465,6 +467,10 @@ test('custom icon inference maps social/junk habits and Day 9 triggers Red Flame
   assert.equal(inferHabitIconFromTitle('No Snapchat streaks'), 'snapchat');
   assert.equal(inferHabitIconFromTitle('No Instagram Reels'), 'insta');
   assert.equal(inferHabitIconFromTitle('No Facebook'), 'fb');
+  assert.equal(inferHabitIconFromTitle('No YouTube Shorts'), 'youtube');
+  assert.equal(inferHabitIconFromTitle('No Netflix Binge'), 'netflix');
+  assert.equal(inferHabitIconFromTitle('No Reddit scrolling'), 'reddit');
+  assert.equal(inferHabitIconFromTitle('No Gambling apps'), 'dice');
   assert.equal(inferHabitIconFromTitle('No Junk Food'), 'junk-food');
   assert.equal(inferHabitIconFromTitle('NoFap'), 'flame');
 
@@ -483,4 +489,88 @@ test('custom icon inference maps social/junk habits and Day 9 triggers Red Flame
   store.advanceDemoDay(h.id);
   const queue = useTimoraStore.getState().celebrationQueue;
   assert.ok(queue.some((c) => c.kind === 'habit' && c.isRedFlameUnlock === true));
+});
+
+test('achievements catalog has exactly 40 unique badges and evaluates live progress', () => {
+  assert.equal(ACHIEVEMENTS.length, 40);
+  const uniqueIds = new Set(ACHIEVEMENTS.map((a) => a.id));
+  assert.equal(uniqueIds.size, 40);
+
+  const store = useTimoraStore.getState();
+  store.resetLocalAccountSession();
+  const now = Date.now();
+  const h1 = store.addHabit({
+    title: 'NoFap',
+    note: '',
+    icon: 'flame',
+    colorId: 'coral-blush',
+    startedAtMs: now - 9 * MS_PER_DAY,
+  })!;
+  const h2 = store.addHabit({
+    title: 'No Instagram Reels',
+    note: '',
+    icon: 'insta',
+    colorId: 'lavender-silk',
+    startedAtMs: now - 7 * MS_PER_DAY,
+  })!;
+  assert.ok(h1 && h2);
+  const overall = computeOverallLevel(useTimoraStore.getState().habits);
+  const res = evaluateAchievements({
+    habits: useTimoraStore.getState().habits,
+    totalXp: overall.totalXp,
+    overallLevel: overall.level,
+    fifthHighestDays: overall.fifthHighestDays,
+    unlockedShopCount: 1,
+  });
+  const byId = new Map(res.items.map((i) => [i.id, i]));
+  assert.equal(res.totalCount, 40);
+  assert.equal(byId.get('first-step')?.unlocked, true);
+  assert.equal(byId.get('week-one')?.unlocked, true);
+  assert.equal(byId.get('lv1-9d')?.unlocked, true);
+  assert.equal(byId.get('red-flame')?.unlocked, true);
+  assert.equal(byId.get('scroll-breaker')?.unlocked, true);
+  assert.equal(byId.get('collector-1')?.unlocked, true);
+  assert.equal(byId.get('year-legend')?.unlocked, false);
+});
+
+test('XP shop unlocks cosmetics using spendable XP without lowering overall level', () => {
+  const store = useTimoraStore.getState();
+  store.resetLocalAccountSession();
+  const now = Date.now();
+  store.addHabit({
+    title: 'No Junk Food',
+    note: '',
+    icon: 'junk-food',
+    colorId: 'apricot-milk',
+    startedAtMs: now - 15 * MS_PER_DAY,
+  });
+  const overallBefore = computeOverallLevel(useTimoraStore.getState().habits);
+  assert.ok(overallBefore.totalXp >= 200);
+
+  const tooExpensive = store.unlockShopItem('crimson-legend', overallBefore.totalXp);
+  assert.equal(tooExpensive.ok, false);
+  assert.equal(tooExpensive.reason, 'insufficient_xp');
+
+  const bought = store.unlockShopItem('aurora-mint', overallBefore.totalXp);
+  assert.equal(bought.ok, true);
+  assert.equal(useTimoraStore.getState().spentXp, 120);
+
+  const dup = store.unlockShopItem('aurora-mint', overallBefore.totalXp);
+  assert.equal(dup.ok, false);
+  assert.equal(dup.reason, 'owned');
+
+  store.equipShopItem('aurora-mint', 'card');
+  assert.equal(useTimoraStore.getState().equippedCardId, 'aurora-mint');
+
+  const overallAfter = computeOverallLevel(useTimoraStore.getState().habits);
+  assert.equal(overallAfter.level, overallBefore.level);
+});
+
+test('App Lock hashes 4-digit PIN with salt and rejects wrong PINs', async () => {
+  const cfg = await createAppLockConfig('4829', false);
+  assert.equal(cfg.enabled, true);
+  assert.notEqual(cfg.pinHash, '4829');
+  assert.ok(cfg.pinSalt.length >= 12);
+  assert.equal(await verifyPin('4829', cfg), true);
+  assert.equal(await verifyPin('0000', cfg), false);
 });

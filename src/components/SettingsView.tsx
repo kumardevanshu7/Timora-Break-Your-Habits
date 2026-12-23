@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Award,
   BookOpen,
   ChevronRight,
   Clock,
@@ -7,9 +8,13 @@ import {
   DownloadCloud,
   ExternalLink,
   FastForward,
+  FileDown,
+  GripVertical,
   Info,
+  Lock,
   LogIn,
   LogOut,
+  Moon,
   Pencil,
   PlayCircle,
   RefreshCw,
@@ -18,8 +23,13 @@ import {
   Sparkles,
   Star,
   Trash2,
+  Trophy,
+  Users,
   UserX,
+  Volume2,
 } from 'lucide-react';
+import { getShopCardById, getShopTitleById } from '../config/xpShop';
+import { GreetingTicketCard } from './GreetingTicketCard';
 import type { CharacterGender } from '../config/evolution';
 import {
   COMPANY_NAME,
@@ -57,6 +67,15 @@ interface SettingsViewProps {
   authUser: FirebaseUser | null;
   syncStatus: 'idle' | 'syncing' | 'synced' | 'error';
   lastSyncedLabel: string | null;
+  achievementsUnlocked: number;
+  achievementsTotal: number;
+  spendableXp: number;
+  equippedCardId: string;
+  equippedTitleId: string;
+  appLockEnabled: boolean;
+  onOpenAchievements: () => void;
+  onOpenXpShop: () => void;
+  onOpenAppLock: () => void;
   onOpenEvolution: () => void;
   onEditProfile: () => void;
   onOpenAuth: () => void;
@@ -85,6 +104,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   authUser,
   syncStatus,
   lastSyncedLabel,
+  achievementsUnlocked,
+  achievementsTotal,
+  spendableXp,
+  equippedCardId,
+  equippedTitleId,
+  appLockEnabled,
+  onOpenAchievements,
+  onOpenXpShop,
+  onOpenAppLock,
   onOpenEvolution,
   onEditProfile,
   onOpenAuth,
@@ -143,6 +171,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const isPreviewingOther = shownGender !== chosenGender;
   const evo = overallStatus.evolution;
   const evoTitle = shownGender === 'girl' ? evo.girlTitle : evo.boyTitle;
+  const equippedCard = getShopCardById(equippedCardId);
+  const equippedTitle = getShopTitleById(equippedTitleId);
+  const achievementPct = Math.round(
+    (achievementsUnlocked / Math.max(1, achievementsTotal)) * 100
+  );
 
   const handleShareTimora = async () => {
     hapticTap();
@@ -194,6 +227,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <p className="text-[11.5px] text-neutral-600 truncate">
               Lv {overallStatus.level}/100 • {evo.label} ({evoTitle})
             </p>
+            <span
+              className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border"
+              style={{
+                backgroundColor: equippedTitle.badgeBg,
+                color: equippedTitle.badgeText,
+                borderColor: equippedTitle.borderColor,
+              }}
+            >
+              <Award className="w-2.5 h-2.5" />
+              {equippedTitle.name}
+            </span>
             {isPreviewingOther && (
               <p className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full bg-white/90 border border-black/10 text-[10px] font-bold text-neutral-700">
                 Previewing {shownGender === 'girl' ? 'Girl' : 'Boy'} • Chosen:{' '}
@@ -238,6 +282,85 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* 40 Achievements Badges Wall Shortcut Card */}
+      <button
+        type="button"
+        onClick={() => {
+          hapticTap();
+          onOpenAchievements();
+        }}
+        className="w-full rounded-[24px] bg-gradient-to-r from-[#FFFBEB] via-white to-[#FFF7ED] border border-amber-200/80 p-3.5 shadow-card flex items-center gap-3 text-left active:scale-[0.985] transition"
+      >
+        <span className="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <Trophy className="w-5 h-5" />
+        </span>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[14.5px] font-bold text-[#171717]">
+              Achievements
+            </p>
+            <span className="text-[11.5px] font-extrabold text-amber-800 tabular-nums shrink-0">
+              {achievementsUnlocked} / {achievementsTotal}
+            </span>
+          </div>
+          <div className="mt-1.5 h-2 rounded-full bg-amber-100 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-500"
+              style={{ width: `${Math.max(achievementsUnlocked > 0 ? 5 : 0, achievementPct)}%` }}
+            />
+          </div>
+          <p className="mt-1 text-[11px] text-neutral-600">
+            Streaks, forms, grit & XP badges wall
+          </p>
+        </div>
+        <ChevronRight className="w-4 h-4 text-neutral-400 shrink-0" />
+      </button>
+
+      {/* XP Collectible Card Shop (Pic-1 Layered Ticket Greeting Card Preview) */}
+      <button
+        type="button"
+        onClick={() => {
+          hapticTap();
+          onOpenXpShop();
+        }}
+        className="w-full rounded-[26px] bg-[#1C1C1E] border border-white/10 p-4 shadow-[0_14px_30px_rgba(0,0,0,0.22)] flex items-center justify-between gap-3 text-left active:scale-[0.985] transition overflow-hidden"
+      >
+        <div className="flex-1 min-w-0 space-y-2">
+          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-widest text-orange-400">
+            <Sparkles className="w-3 h-3" />
+            XP Shop • Free
+          </span>
+          <div>
+            <p className="font-serif text-[21px] leading-tight text-white">
+              Greeting Cards
+            </p>
+            <p className="text-[11.5px] text-white/65 leading-snug mt-0.5">
+              Unlock cards & titles with earned XP — zero real money.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <span className="px-2.5 py-1 rounded-full bg-white/10 text-white text-[11px] font-extrabold tabular-nums">
+              {spendableXp.toLocaleString()} XP
+            </span>
+            <span className="inline-flex items-center gap-0.5 text-[11.5px] font-bold text-orange-300">
+              Open shop
+              <ChevronRight className="w-3.5 h-3.5" />
+            </span>
+          </div>
+        </div>
+        <div className="w-[126px] shrink-0">
+          <GreetingTicketCard
+            theme={equippedCard}
+            title={equippedCard.name}
+            subtitle={userProfile?.name || 'Champion'}
+            notchBg="#1C1C1E"
+            stateKind="equipped"
+            stateLabel="Active"
+            compact
+          />
+        </div>
+      </button>
 
       {/* Account & Cloud Backup Card */}
       <div className="rounded-[26px] bg-white border border-neutral-200/70 p-4 shadow-card">
@@ -591,6 +714,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           type="button"
           onClick={() => {
             hapticTap();
+            onOpenAppLock();
+          }}
+          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 active:bg-neutral-50 transition"
+        >
+          <div className="flex items-center gap-3 text-left min-w-0">
+            <span className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+              <Lock className="w-5 h-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[14.5px] font-semibold text-[#171717]">
+                App Lock
+              </p>
+              <p className="text-[12px] text-neutral-600 truncate">
+                {appLockEnabled
+                  ? 'Protected with PIN / Biometrics'
+                  : 'Fingerprint, Face or 4-digit PIN'}
+              </p>
+            </div>
+          </div>
+          <span
+            className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold shrink-0 ${
+              appLockEnabled
+                ? 'bg-emerald-100 text-emerald-800'
+                : 'bg-neutral-100 text-neutral-500'
+            }`}
+          >
+            {appLockEnabled ? 'ON' : 'OFF'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
             setShowGuide(true);
           }}
           className="w-full px-4 py-3.5 flex items-center justify-between gap-3 active:bg-neutral-50 transition"
@@ -632,6 +789,80 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
           <ChevronRight className="w-4 h-4 text-neutral-400 shrink-0" />
         </button>
+      </div>
+
+      {/* Coming soon feature card (#21, #23, #24, #29, #30) */}
+      <div className="rounded-[26px] bg-white border border-neutral-200/70 p-4 shadow-card space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-[14.5px] font-bold text-[#171717]">
+              Coming soon feature
+            </p>
+            <p className="text-[11.5px] text-neutral-500">
+              Planned upgrades arriving in upcoming updates
+            </p>
+          </div>
+          <span className="px-2.5 py-1 rounded-full bg-violet-50 border border-violet-200/80 text-violet-700 text-[10px] font-extrabold uppercase tracking-wider shrink-0">
+            Roadmap
+          </span>
+        </div>
+
+        <div className="divide-y divide-neutral-100">
+          {[
+            {
+              icon: Moon,
+              tone: 'bg-slate-100 text-slate-700',
+              title: 'True Dark Mode & OLED Theme',
+              desc: 'AMOLED black night theme',
+            },
+            {
+              icon: Volume2,
+              tone: 'bg-amber-50 text-amber-700',
+              title: 'Sound Effects & Haptic Packs',
+              desc: 'Zen chimes, clicks & level-up chords',
+            },
+            {
+              icon: GripVertical,
+              tone: 'bg-sky-50 text-sky-700',
+              title: 'Drag-to-Reorder & Habit Groups',
+              desc: 'Custom priority order & category folders',
+            },
+            {
+              icon: Users,
+              tone: 'bg-rose-50 text-rose-700',
+              title: 'Private Friend Challenge Rooms',
+              desc: '2–5 friend 7d/30d streak challenges',
+            },
+            {
+              icon: FileDown,
+              tone: 'bg-emerald-50 text-emerald-700',
+              title: 'Backup & Report Export',
+              desc: 'Download full history as JSON, CSV or PDF',
+            },
+          ].map(({ icon: Icon, tone, title, desc }) => (
+            <div
+              key={title}
+              className="py-2.5 first:pt-1 last:pb-0 flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${tone}`}
+                >
+                  <Icon className="w-[18px] h-[18px]" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-[#171717] truncate">
+                    {title}
+                  </p>
+                  <p className="text-[11px] text-neutral-500 truncate">{desc}</p>
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-neutral-100 border border-neutral-200/70 text-[9.5px] font-extrabold uppercase tracking-wider text-neutral-500 shrink-0">
+                Soon
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Interactive Support / Share & Rate Card */}

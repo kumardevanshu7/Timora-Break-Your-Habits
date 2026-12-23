@@ -22,23 +22,48 @@ export type MascotVariant =
 export type SaiyanForm = 'none' | 'ssj1' | 'ssj2' | 'ssj3' | 'blue' | 'rose';
 
 export type HabitIconId =
+  // Social & Media (12)
+  | 'insta'
+  | 'snapchat'
+  | 'fb'
+  | 'youtube'
+  | 'tiktok'
+  | 'x-twitter'
+  | 'reddit'
+  | 'whatsapp'
+  | 'discord'
+  | 'telegram'
+  | 'netflix'
+  | 'twitch'
+  // Food & Drink (12)
+  | 'junk-food'
+  | 'pizza'
+  | 'candy-off'
+  | 'cookie'
+  | 'ice-cream'
+  | 'soda'
+  | 'coffee'
+  | 'wine-off'
+  | 'beer-off'
+  | 'meat-off'
+  | 'bottle-off'
+  | 'lollipop-off'
+  // Habits & Vices (12)
   | 'smartphone-off'
   | 'flame'
-  | 'snapchat'
-  | 'insta'
-  | 'fb'
-  | 'junk-food'
-  | 'candy-off'
-  | 'coffee'
-  | 'moon'
-  | 'alarm-clock'
   | 'cigarette-off'
+  | 'pill-off'
+  | 'dice'
+  | 'eye-off'
+  | 'cash-off'
+  | 'shopping-bag'
   | 'tv'
   | 'gamepad-2'
-  | 'shopping-bag'
-  | 'pizza'
-  | 'wine-off'
+  | 'alarm-clock'
   | 'ban'
+  // Mind & Focus (12)
+  | 'clock'
+  | 'moon'
   | 'brain'
   | 'heart'
   | 'leaf'
@@ -48,8 +73,7 @@ export type HabitIconId =
   | 'sun'
   | 'book-open'
   | 'headphones'
-  | 'zap'
-  | 'clock';
+  | 'zap';
 
 export interface FallLogEntry {
   id: string;

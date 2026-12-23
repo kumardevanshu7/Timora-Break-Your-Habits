@@ -1,11 +1,33 @@
 {
-  "versionCode": 18,
-  "versionName": "2.0.17",
+  "versionCode": 20,
+  "versionName": "2.0.19",
   "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "sha256": "7ab2a1276242cc5d857f1f59e5caf7fd91f4e75f22755546846eed263c2caa83",
-  "notes": "Custom habit icons, Day 9 Red Flame 3s morph, onboarding & gender preview fix, and Google avatar fallback.",
-  "updatedAt": "2026-12-23T17:50:37Z",
+  "sha256": "d024639b406a3da0e219b86697c119ee48dc41d382e9da247e05e05bd258e8f2",
+  "notes": "40 Achievements wall, XP Card Shop with ticket greeting cards, Biometric/PIN App Lock & Coming Soon roadmap card.",
+  "updatedAt": "2026-12-23T19:46:27Z",
   "releases": [
+    {
+      "versionCode": 20,
+      "versionName": "2.0.19",
+      "updatedAt": "2026-12-23T19:46:27Z",
+      "points": [
+        "40 live-calculated Achievements wall across 5 categories (Streaks, Forms, Discipline, Grit, XP & Shop)",
+        "XP Cosmetic Shop with 8 layered frosted ticket greeting cards & 6 title badges (spending XP never lowers level)",
+        "Native Android Biometric (Fingerprint/Face) + salted SHA-256 4-digit PIN App Lock with resume protection",
+        "Added Coming soon feature roadmap card in Settings (Dark Mode, Sound Packs, Drag/Groups, Friend Rooms, Export)"
+      ]
+    },
+    {
+      "versionCode": 19,
+      "versionName": "2.0.18",
+      "updatedAt": "2026-12-23T18:58:09Z",
+      "points": [
+        "Replaced the 4 mismatched PNG icons with 48 uniform MIT-licensed Tabler vector icons (offline bundled)",
+        "Added Social & Media icons: Instagram, Snapchat, Facebook, YouTube, TikTok, X, Reddit, WhatsApp, Discord, Telegram, Netflix, Twitch",
+        "Added Food, Drink, Habits & Mind icons plus category filter tabs (All / Social / Food / Habits / Mind) in Add Habit sheet",
+        "Deleted the 4 old PNG files (snapchat, insta, fb, junk-food); kept custom red flame.png for Day 9+ transformation"
+      ]
+    },
     {
       "versionCode": 18,
       "versionName": "2.0.17",

@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { PASTEL_COLORS, getPastelColor } from '../config/colors';
-import { HABIT_ICONS, HABIT_PRESETS } from '../config/icons';
+import {
+  HABIT_ICON_CATEGORIES,
+  HABIT_ICONS,
+  HABIT_PRESETS,
+  getHabitIconOption,
+  type HabitIconCategory,
+} from '../config/icons';
 import type { Habit, HabitIconId } from '../types';
 import { CloudBallMascot } from './CloudBallMascot';
 import { HabitIconGlyph } from './HabitIconGlyph';
@@ -34,11 +40,13 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
   const [icon, setIcon] = useState<HabitIconId>('smartphone-off');
+  const [iconCategory, setIconCategory] = useState<HabitIconCategory>('all');
   const [colorId, setColorId] = useState<string>(PASTEL_COLORS[16].id);
   const [startedAtMs, setStartedAtMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
     if (!open) return;
+    setIconCategory('all');
     if (editingHabit) {
       setTitle(editingHabit.title);
       setNote(editingHabit.note);
@@ -279,46 +287,79 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
           </div>
         </div>
 
-        {/* Icon Picker */}
+        {/* Icon Picker — Uniform Tabler vector icons with category filter */}
         <div className="px-5 mt-5">
           <div className="flex items-center justify-between mb-2">
             <label className="text-[12px] font-bold text-neutral-600">
               Habit icon
             </label>
-            {icon === 'flame' && (
-              <span className="text-[10.5px] font-bold text-rose-600">
-                {previewDays >= 9 ? 'Red Flame active!' : 'Turns Red Flame at Day 9'}
-              </span>
-            )}
+            <span className={`text-[11px] font-semibold ${icon === 'flame' ? 'text-rose-600' : 'text-neutral-500'}`}>
+              {icon === 'flame'
+                ? previewDays >= 9
+                  ? 'Red Flame active!'
+                  : 'Fire • Red Flame at Day 9'
+                : getHabitIconOption(icon).label}
+            </span>
           </div>
-          <div className="grid grid-cols-6 gap-2 bg-white rounded-3xl p-3 border border-neutral-200/75">
-            {HABIT_ICONS.map(({ id, label }) => {
-              const active = id === icon;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  title={label}
-                  aria-label={label}
-                  onClick={() => {
-                    hapticTap();
-                    setIcon(id);
-                  }}
-                  className={`h-10 w-full rounded-xl flex items-center justify-center transition active:scale-90 ${
-                    active
-                      ? 'bg-[#171717] text-white'
-                      : 'bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
-                  }`}
-                >
-                  <HabitIconGlyph
-                    icon={id}
-                    days={id === 'flame' ? previewDays : 0}
-                    invert={active}
-                    className="w-[20px] h-[20px]"
-                  />
-                </button>
-              );
-            })}
+
+          <div className="bg-white rounded-3xl p-3 border border-neutral-200/75 space-y-2.5">
+            {/* Category filter pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {HABIT_ICON_CATEGORIES.map((cat) => {
+                const selected = iconCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      hapticTap();
+                      setIconCategory(cat.id);
+                    }}
+                    className={`shrink-0 px-3 py-1 rounded-full text-[11.5px] font-bold transition active:scale-95 ${
+                      selected
+                        ? 'bg-[#171717] text-white shadow-sm'
+                        : 'bg-neutral-100/90 text-neutral-600 hover:bg-neutral-200/70'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Crisp uniform 6-column icon grid */}
+            <div className="grid grid-cols-6 gap-2">
+              {HABIT_ICONS.filter(
+                (opt) => iconCategory === 'all' || opt.category === iconCategory
+              ).map(({ id, label }) => {
+                const active = id === icon;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    title={label}
+                    aria-label={label}
+                    aria-pressed={active}
+                    onClick={() => {
+                      hapticTap();
+                      setIcon(id);
+                    }}
+                    className={`h-11 w-full rounded-2xl flex items-center justify-center transition-all active:scale-90 ${
+                      active
+                        ? 'bg-[#171717] text-white shadow-[0_6px_14px_rgba(23,23,23,0.22)] scale-[1.03]'
+                        : 'bg-[#F6F6F5] text-neutral-700 hover:bg-neutral-200/60 border border-black/[0.03]'
+                    }`}
+                  >
+                    <HabitIconGlyph
+                      icon={id}
+                      days={id === 'flame' ? previewDays : 0}
+                      strokeWidth={active ? 2.1 : 1.85}
+                      className="w-[22px] h-[22px]"
+                    />
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 

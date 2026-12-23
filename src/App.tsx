@@ -4,7 +4,10 @@ import { Capacitor } from '@capacitor/core';
 import { format } from 'date-fns';
 import Lenis from 'lenis';
 import { ListFilter, LogIn, Timer, X } from 'lucide-react';
+import { AchievementsModal } from './components/AchievementsModal';
 import { AddHabitSheet } from './components/AddHabitSheet';
+import { AppLockScreen } from './components/AppLockScreen';
+import { AppLockSettingsModal } from './components/AppLockSettingsModal';
 import { AuthScreen } from './components/AuthScreen';
 import { BottomNav } from './components/BottomNav';
 import { CalendarView } from './components/CalendarView';
@@ -24,7 +27,15 @@ import { OverallLevelBar } from './components/OverallLevelBar';
 import { OverallLevelSheet } from './components/OverallLevelSheet';
 import { SettingsView } from './components/SettingsView';
 import { StreakView } from './components/StreakView';
+import { XpShopModal } from './components/XpShopModal';
+import { evaluateAchievements } from './config/achievements';
 import { IS_PLAY_BUILD, isDemoAdminEmail } from './config/legal';
+import { DEFAULT_CARD_ID, DEFAULT_TITLE_ID } from './config/xpShop';
+import {
+  checkBiometricAvailable,
+  readAppLockConfig,
+  type AppLockConfig,
+} from './services/appLock';
 import { computeOverallLevel } from './config/overallLevels';
 import { useCurrentDateKey } from './hooks/useCurrentDateKey';
 import {
@@ -119,6 +130,12 @@ export function App() {
     boostTop5DemoDay,
     recordFall,
     clearAllHabits,
+    spentXp,
+    unlockedShopIds,
+    equippedCardId,
+    equippedTitleId,
+    unlockShopItem,
+    equipShopItem,
   } = useTimoraStore();
 
   const { currentDate, todayISO } = useCurrentDateKey();
@@ -157,6 +174,16 @@ export function App() {
   const [showFilters, setShowFilters] = useState(false);
   const [showOverallSheet, setShowOverallSheet] = useState(false);
   const [editingProfileModal, setEditingProfileModal] = useState(false);
+  const [showAchievementsModal, setShowAchievementsModal] = useState(false);
+  const [showXpShopModal, setShowXpShopModal] = useState(false);
+  const [showAppLockSettings, setShowAppLockSettings] = useState(false);
+  const [appLockCfg, setAppLockCfg] = useState<AppLockConfig>(() => readAppLockConfig());
+  const [isAppLocked, setIsAppLocked] = useState<boolean>(() => readAppLockConfig().enabled);
+  const [biometricAvail, setBiometricAvail] = useState<{ available: boolean; reason?: string }>({
+    available: false,
+  });
+  const bioPromptActiveRef = useRef(false);
+  const backgroundedAtRef = useRef<number | null>(null);
   const [highlightOtaSignal, setHighlightOtaSignal] = useState(0);
   const [authUser, setAuthUser] = useState<FirebaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -230,6 +257,32 @@ export function App() {
     void otaController.initializeAndSilentCheck();
     return () => otaController.dispose();
   }, []);
+
+  // Check native biometric availability & re-lock on resume when App Lock is enabled
+  useEffect(() => {
+    void checkBiometricAvailable().then(setBiometricAvail);
+  }, []);
+
+  useEffect(() => {
+    if (!appLockCfg.enabled) {
+      setIsAppLocked(false);
+      return;
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        backgroundedAtRef.current = Date.now();
+      } else if (document.visibilityState === 'visible') {
+        if (bioPromptActiveRef.current) return;
+        const leftAt = backgroundedAtRef.current;
+        backgroundedAtRef.current = null;
+        if (leftAt && Date.now() - leftAt >= 1500) {
+          setIsAppLocked(true);
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [appLockCfg.enabled]);
 
   // Ensure existing guest/local daily alarms re-register cleanly on native launch (e.g. after app update)
   useEffect(() => {
@@ -526,6 +579,10 @@ export function App() {
 
   // Android Hardware Back Button hierarchy
   const backStateRef = useRef({
+    appLocked: false,
+    achievementsOpen: false,
+    xpShopOpen: false,
+    appLockSettingsOpen: false,
     otaDialogOpen: false,
     otaDownloading: false,
     deleteOpen: false,
@@ -543,6 +600,10 @@ export function App() {
     activeTab: 'today' as ActiveTab,
   });
   backStateRef.current = {
+    appLocked: isAppLocked && appLockCfg.enabled,
+    achievementsOpen: showAchievementsModal,
+    xpShopOpen: showXpShopModal,
+    appLockSettingsOpen: showAppLockSettings,
     otaDialogOpen: !IS_PLAY_BUILD && ota.uiState.kind !== 'hidden',
     otaDownloading: !IS_PLAY_BUILD && ota.uiState.kind === 'downloading',
     deleteOpen: Boolean(deleteCandidate),
@@ -567,7 +628,15 @@ export function App() {
 
     CapApp.addListener('backButton', () => {
       const s = backStateRef.current;
-      if (s.otaDialogOpen) {
+      if (s.appLocked) {
+        CapApp.minimizeApp().catch(() => {});
+      } else if (s.appLockSettingsOpen) {
+        setShowAppLockSettings(false);
+      } else if (s.xpShopOpen) {
+        setShowXpShopModal(false);
+      } else if (s.achievementsOpen) {
+        setShowAchievementsModal(false);
+      } else if (s.otaDialogOpen) {
         if (!s.otaDownloading) otaController.closeDialog();
       } else if (s.confirmOpen) {
         setPendingConfirm(null);
@@ -845,6 +914,27 @@ export function App() {
   const overallStatus = useMemo(
     () => computeOverallLevel(activeHabits),
     [activeHabits]
+  );
+
+  const spendableXp = Math.max(0, overallStatus.totalXp - spentXp);
+  const paidShopUnlockCount = useMemo(
+    () =>
+      unlockedShopIds.filter((id) => id !== DEFAULT_CARD_ID && id !== DEFAULT_TITLE_ID).length,
+    [unlockedShopIds]
+  );
+  const achievementContext = useMemo(
+    () => ({
+      habits,
+      totalXp: overallStatus.totalXp,
+      overallLevel: overallStatus.level,
+      fifthHighestDays: overallStatus.fifthHighestDays,
+      unlockedShopCount: paidShopUnlockCount,
+    }),
+    [habits, overallStatus.totalXp, overallStatus.level, overallStatus.fifthHighestDays, paidShopUnlockCount]
+  );
+  const achievementSummary = useMemo(
+    () => evaluateAchievements(achievementContext),
+    [achievementContext]
   );
 
   const filteredHabits = useMemo(() => {
@@ -1214,6 +1304,15 @@ export function App() {
               authUser={authUser}
               syncStatus={syncStatus}
               lastSyncedLabel={lastSyncedLabel}
+              achievementsUnlocked={achievementSummary.unlockedCount}
+              achievementsTotal={achievementSummary.totalCount}
+              spendableXp={spendableXp}
+              equippedCardId={equippedCardId}
+              equippedTitleId={equippedTitleId}
+              appLockEnabled={appLockCfg.enabled}
+              onOpenAchievements={() => setShowAchievementsModal(true)}
+              onOpenXpShop={() => setShowXpShopModal(true)}
+              onOpenAppLock={() => setShowAppLockSettings(true)}
               onOpenEvolution={() => setShowOverallSheet(true)}
               onEditProfile={() => setEditingProfileModal(true)}
               onOpenAuth={() => setShowAuthModal(true)}
@@ -1443,6 +1542,50 @@ export function App() {
             }}
             onContinueGuest={() => setShowAuthModal(false)}
             onClose={() => setShowAuthModal(false)}
+          />
+        )}
+
+        <AchievementsModal
+          open={showAchievementsModal}
+          context={achievementContext}
+          onClose={() => setShowAchievementsModal(false)}
+        />
+
+        <XpShopModal
+          open={showXpShopModal}
+          totalEarnedXp={overallStatus.totalXp}
+          overallLevel={overallStatus.level}
+          spentXp={spentXp}
+          unlockedShopIds={unlockedShopIds}
+          equippedCardId={equippedCardId}
+          equippedTitleId={equippedTitleId}
+          userName={userProfile?.name || 'Champion'}
+          onUnlock={(id) => unlockShopItem(id, overallStatus.totalXp)}
+          onEquip={(id, kind) => equipShopItem(id, kind)}
+          onClose={() => setShowXpShopModal(false)}
+        />
+
+        <AppLockSettingsModal
+          open={showAppLockSettings}
+          config={appLockCfg}
+          biometricAvailable={biometricAvail.available}
+          biometricReason={biometricAvail.reason}
+          onConfigChange={(next) => {
+            setAppLockCfg(next);
+            if (!next.enabled) setIsAppLocked(false);
+          }}
+          onLockNow={() => setIsAppLocked(true)}
+          onClose={() => setShowAppLockSettings(false)}
+        />
+
+        {isAppLocked && appLockCfg.enabled && (
+          <AppLockScreen
+            config={appLockCfg}
+            biometricAvailable={biometricAvail.available}
+            onUnlock={() => setIsAppLocked(false)}
+            onBiometricPromptState={(active) => {
+              bioPromptActiveRef.current = active;
+            }}
           />
         )}
       </div>
