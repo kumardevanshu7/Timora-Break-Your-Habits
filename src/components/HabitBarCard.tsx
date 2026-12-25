@@ -334,7 +334,7 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
         >
           {/* Dynamic continuous progress bar fill */}
           <div
-            className={`absolute inset-y-0 left-0 transition-[width] duration-700 ease-out ${
+            className={`absolute inset-y-0 left-0 overflow-hidden transition-[width] duration-700 ease-out ${
               formMeta ? formMeta.barClass : ''
             }`}
             style={{
@@ -342,7 +342,112 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
               backgroundColor: isSaiyan ? undefined : color.fill,
               borderRadius: '21px',
             }}
-          />
+          >
+            {/* SSJ 2: Subtle crackling electric lightning sparks INSIDE the bar */}
+            {saiyanForm === 'ssj2' && (
+              <svg
+                viewBox="0 0 260 76"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                className="absolute inset-0 w-full h-full pointer-events-none"
+              >
+                <path
+                  d="M28 6 L19 28 L31 28 L20 56 L42 32 L30 32 Z"
+                  fill="#0EA5E9"
+                  opacity="0.32"
+                  className="animate-ssj2-bolt-a"
+                />
+                <path
+                  d="M92 4 L80 28 L96 27 L83 68"
+                  fill="none"
+                  stroke="#0284C7"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="animate-ssj2-bolt-b"
+                  style={{ animationDelay: '-0.8s' }}
+                />
+                <path
+                  d="M92 4 L80 28 L96 27 L83 68"
+                  fill="none"
+                  stroke="#E0F2FE"
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="animate-ssj2-bolt-b"
+                  style={{ animationDelay: '-0.8s' }}
+                />
+                <path
+                  d="M156 10 L144 34 L159 33 L147 68"
+                  fill="none"
+                  stroke="#0EA5E9"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="animate-ssj2-bolt-a"
+                  style={{ animationDelay: '-0.4s' }}
+                />
+                <path
+                  d="M156 10 L144 34 L159 33 L147 68"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="1.15"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="animate-ssj2-bolt-a"
+                  style={{ animationDelay: '-0.4s' }}
+                />
+                <path
+                  d="M214 6 L203 26 L218 27 L204 58"
+                  fill="none"
+                  stroke="#0284C7"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="animate-ssj2-bolt-b"
+                />
+                <path
+                  d="M214 6 L203 26 L218 27 L204 58"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="animate-ssj2-bolt-b"
+                />
+                <path
+                  d="M54 60 L68 44 L78 54 L96 36"
+                  fill="none"
+                  stroke="#0EA5E9"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  className="animate-ssj2-bolt-a"
+                  style={{ animationDelay: '-1.3s' }}
+                />
+              </svg>
+            )}
+
+            {/* SSJ 3: Soft light-opacity rising golden-amber flames INSIDE the bar */}
+            {saiyanForm === 'ssj3' && (
+              <svg
+                viewBox="0 0 260 76"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                className="absolute inset-0 w-full h-full pointer-events-none"
+              >
+                <path
+                  d="M0 76 Q14 30 26 50 Q38 10 54 42 Q72 18 88 48 Q106 6 124 40 Q142 16 160 46 Q178 10 198 44 Q216 20 236 50 Q248 26 260 42 L260 76 Z"
+                  fill="rgba(255, 247, 194, 0.62)"
+                  className="animate-ssj3-flame-a"
+                />
+                <path
+                  d="M0 76 Q18 44 34 56 Q56 22 76 52 Q98 28 118 56 Q144 20 168 54 Q192 26 214 52 Q236 30 260 50 L260 76 Z"
+                  fill="rgba(234, 88, 12, 0.34)"
+                  className="animate-ssj3-flame-b"
+                />
+              </svg>
+            )}
+          </div>
 
           {isSaiyan && (
             <div
@@ -371,50 +476,56 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
             className="relative z-10 w-full flex items-center justify-between gap-3 px-4 py-3 min-h-[76px] text-left active:scale-[0.99] transition-transform"
           >
             {/* Left: icon + title + concise tier */}
-            <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-1">
               <div
                 className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-colors"
                 style={{
-                  backgroundColor: isSaiyan
-                    ? 'rgba(255, 255, 255, 0.72)'
-                    : hasRedFlame
-                      ? 'rgba(254, 226, 226, 0.92)'
+                  backgroundColor: hasRedFlame
+                    ? isSaiyan
+                      ? 'rgba(255, 241, 242, 0.92)'
+                      : 'rgba(254, 226, 226, 0.92)'
+                    : isSaiyan
+                      ? 'rgba(255, 255, 255, 0.72)'
                       : fillPercent > 0
                         ? 'rgba(255, 255, 255, 0.65)'
                         : '#F3F4F6',
-                  color: isSaiyan
-                    ? '#92400E'
-                    : hasRedFlame
-                      ? '#DC2626'
+                  color: hasRedFlame
+                    ? '#DC2626'
+                    : isSaiyan
+                      ? '#92400E'
                       : fillPercent > 0
                         ? color.iconTint
                         : '#6B7280',
+                  boxShadow:
+                    hasRedFlame && isSaiyan
+                      ? '0 0 0 2px rgba(251, 191, 36, 0.6), 0 4px 12px rgba(239, 68, 68, 0.28)'
+                      : undefined,
                 }}
               >
-                {isSaiyan ? (
-                  <Zap className="w-5 h-5 fill-amber-400 text-amber-700" />
-                ) : hasRedFlame ? (
+                {hasRedFlame ? (
                   <img
                     src="/icons/flame.png"
                     alt="Red Flame"
                     className="w-[22px] h-[22px] object-contain animate-fire-flicker drop-shadow-[0_2px_6px_rgba(239,68,68,0.45)]"
                   />
+                ) : isSaiyan ? (
+                  <Zap className="w-5 h-5 fill-amber-400 text-amber-700" />
                 ) : (
                   <HabitIconGlyph icon={habit.icon} days={liveDays} className="w-[20px] h-[20px]" />
                 )}
               </div>
 
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 min-w-0 max-w-full">
                   <p
-                    className="text-[15.5px] font-semibold leading-tight truncate"
+                    className="min-w-0 truncate text-[15px] font-semibold leading-tight"
                     style={{ color: isSaiyan ? '#3D2200' : color.text }}
                   >
                     {habit.title}
                   </p>
                   {formMeta && (
                     <span
-                      className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold tracking-wider uppercase"
+                      className="shrink-0 whitespace-nowrap inline-flex items-center px-1.5 py-0.5 rounded-full text-[8.5px] font-extrabold tracking-wide uppercase"
                       style={{ backgroundColor: formMeta.badgeBg, color: formMeta.badgeText }}
                     >
                       {formMeta.shortLabel}
@@ -422,7 +533,7 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
                   )}
                 </div>
                 <p
-                  className="text-[11.5px] font-medium mt-0.5 truncate"
+                  className="text-[11px] font-medium mt-0.5 truncate"
                   style={{
                     color: isSaiyan
                       ? 'rgba(61,34,0,0.75)'
@@ -436,16 +547,22 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
               </div>
             </div>
 
-            {/* Right: Crisp modern geometric HH:MM:SS timer + X/Y underneath */}
-            <div className="text-right shrink-0 pl-1 pr-0.5">
+            {/* Right: Crisp modern geometric HH:MM:SS timer (auto-scales for 4-digit hours!) */}
+            <div className="text-right shrink-0 pl-1">
               <p
-                className="font-sans font-semibold text-[18.5px] leading-none tracking-[0.01em] tabular-nums"
+                className={`font-sans font-semibold ${
+                  timerText.length >= 10
+                    ? 'text-[14.5px]'
+                    : timerText.length === 9
+                      ? 'text-[16px]'
+                      : 'text-[18px]'
+                } leading-none tracking-[0.01em] tabular-nums whitespace-nowrap`}
                 style={{ color: isSaiyan ? '#451A03' : '#171717' }}
               >
                 {timerText}
               </p>
               <p
-                className="text-[11px] font-semibold leading-none tabular-nums mt-1.5"
+                className="text-[10.5px] font-semibold leading-none tabular-nums mt-1.5"
                 style={{
                   color: isSaiyan
                     ? 'rgba(69,26,3,0.72)'

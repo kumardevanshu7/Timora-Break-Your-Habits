@@ -1,11 +1,24 @@
 {
-  "versionCode": 23,
-  "versionName": "2.0.22",
+  "versionCode": 24,
+  "versionName": "2.0.23",
   "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "sha256": "5dbaea23271106dae9cdfa2475cf2204d30c1c0dda9c7f9b8f6ddcba2b038e20",
-  "notes": "Onboarding greeting/spacing fix, native Gallery Save & Share Story image preview, isolated Demo Sandbox & live alarm permission refresh.",
-  "updatedAt": "2026-12-23T20:35:59Z",
+  "sha256": "d3e9cbdebf79bba33e2e90c8771a1e9f0060c2415438343b117c2f6dbb387489",
+  "notes": "Full habit titles, SSJ 2 electric sparks, SSJ 3 light flames, permanent NoFap Red Flame, badge/timer fit & clean Fall Log cards.",
+  "updatedAt": "2026-12-25T08:52:59Z",
   "releases": [
+    {
+      "versionCode": 24,
+      "versionName": "2.0.23",
+      "updatedAt": "2026-12-25T08:52:59Z",
+      "points": [
+        "Habit Detail header now wraps long habit titles in full without truncation (e.g. \"No Snap Request & Accounts\")",
+        "Added subtle crackling cyan-blue electric lightning sparks inside SSJ 2 progress bars (Day 70+)",
+        "Added soft light-opacity rising golden flames inside SSJ 3 progress bars (Day 90+)",
+        "Kept custom Red Flame icon on NoFap/flame habits even after reaching Day 50+ Super Saiyan (with golden halo ring)",
+        "Fixed SSJ 1/2/3 badge clipping and auto-scaled 4-digit hour timers so 1200:xx:xx / 2160:xx:xx fit cleanly on narrow screens",
+        "Redesigned Fall & Restart Log cards with spacious layout, clean XP pill, quote box, and fixed \"1 day\" singular grammar"
+      ]
+    },
     {
       "versionCode": 23,
       "versionName": "2.0.22",

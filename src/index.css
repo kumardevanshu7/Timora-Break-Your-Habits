@@ -584,6 +584,69 @@ body,
   animation: flameIgnitionBar 3s linear forwards;
 }
 
+/* ============ SSJ 2 Electric Sparks inside progress bar ============ */
+@keyframes ssj2BoltFlashA {
+  0%, 100% { opacity: 0.22; transform: translateX(0) scaleY(0.95); }
+  12% { opacity: 0.95; transform: translateX(-2px) scaleY(1.06); }
+  19% { opacity: 0.28; }
+  28% { opacity: 0.85; transform: translateX(1px) scaleY(1); }
+  45% { opacity: 0.18; }
+  74% { opacity: 0.25; }
+  81% { opacity: 0.92; transform: translateX(-1px) scaleY(1.04); }
+  89% { opacity: 0.24; }
+}
+
+@keyframes ssj2BoltFlashB {
+  0%, 30%, 100% { opacity: 0.18; transform: translateY(0) scale(0.96); }
+  40% { opacity: 0.94; transform: translateY(-2px) scale(1.06); }
+  48% { opacity: 0.25; }
+  56% { opacity: 0.84; transform: translateY(1px) scale(1); }
+  68% { opacity: 0.20; }
+}
+
+.animate-ssj2-bolt-a {
+  transform-origin: center;
+  animation: ssj2BoltFlashA 2.1s ease-in-out infinite;
+}
+
+.animate-ssj2-bolt-b {
+  transform-origin: center;
+  animation: ssj2BoltFlashB 2.5s ease-in-out infinite;
+}
+
+/* ============ SSJ 3 Soft-Opacity Rising Flames inside progress bar ============ */
+@keyframes ssj3FlameWave {
+  0%, 100% {
+    opacity: 0.36;
+    transform: translateY(2px) scaleY(0.96);
+  }
+  50% {
+    opacity: 0.52;
+    transform: translateY(-4px) scaleY(1.08);
+  }
+}
+
+@keyframes ssj3FlameWaveAlt {
+  0%, 100% {
+    opacity: 0.26;
+    transform: translateY(0px) scaleY(1.03);
+  }
+  50% {
+    opacity: 0.44;
+    transform: translateY(-5px) scaleY(0.94);
+  }
+}
+
+.animate-ssj3-flame-a {
+  transform-origin: bottom center;
+  animation: ssj3FlameWave 2.4s ease-in-out infinite;
+}
+
+.animate-ssj3-flame-b {
+  transform-origin: bottom center;
+  animation: ssj3FlameWaveAlt 3.1s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

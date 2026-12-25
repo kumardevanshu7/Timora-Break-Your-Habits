@@ -117,39 +117,49 @@ export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
           </div>
 
           <div className="px-5 pt-2 pb-3.5 flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-start gap-3 min-w-0 flex-1">
               <div
-                className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                  formMeta ? `${formMeta.barClass} shadow-saiyan` : ''
+                className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 mt-0.5 ${
+                  formMeta && !hasRedFlame ? `${formMeta.barClass} shadow-saiyan` : ''
                 }`}
                 style={
-                  formMeta
-                    ? undefined
-                    : hasRedFlame
-                      ? { backgroundColor: '#FEE2E2', color: '#DC2626' }
+                  hasRedFlame
+                    ? {
+                        backgroundColor: '#FEE2E2',
+                        color: '#DC2626',
+                        boxShadow: isSaiyan
+                          ? '0 0 0 2px rgba(251, 191, 36, 0.7), 0 6px 14px rgba(239, 68, 68, 0.25)'
+                          : undefined,
+                      }
+                    : formMeta
+                      ? undefined
                       : { backgroundColor: color.fill, color: color.iconTint }
                 }
               >
-                {isSaiyan ? (
-                  <Zap
-                    className="w-6 h-6 fill-current"
-                    style={{ color: formMeta ? formMeta.badgeBg : '#92400E' }}
-                  />
-                ) : hasRedFlame ? (
+                {hasRedFlame ? (
                   <img
                     src="/icons/flame.png"
                     alt="Red Flame"
                     className="w-7 h-7 object-contain animate-fire-flicker drop-shadow-[0_2px_8px_rgba(239,68,68,0.45)]"
                   />
+                ) : isSaiyan ? (
+                  <Zap
+                    className="w-6 h-6 fill-current"
+                    style={{ color: formMeta ? formMeta.badgeBg : '#92400E' }}
+                  />
                 ) : (
                   <HabitIconGlyph icon={habit.icon} days={liveDays} className="w-6 h-6" />
                 )}
               </div>
-              <div className="min-w-0">
-                <h3 className="font-serif text-[24px] leading-tight text-[#171717] truncate">
+              <div className="min-w-0 flex-1">
+                <h3
+                  className={`font-serif ${
+                    habit.title.length > 22 ? 'text-[20px]' : 'text-[23px]'
+                  } leading-[1.2] text-[#171717] break-words`}
+                >
                   {habit.title}
                 </h3>
-                <p className="text-[12px] font-medium text-neutral-500 mt-0.5 truncate">
+                <p className="text-[12px] font-medium text-neutral-500 mt-1 leading-snug break-words">
                   {habit.note || `Timer started ${startedLabel}`}
                 </p>
               </div>
@@ -301,44 +311,52 @@ export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
           </div>
 
           {/* Fall & Restart Log History inside the Habit! */}
-          <div className="px-5">
-            <div className="flex items-center justify-between mb-2">
-              <h4 className="text-[12px] font-extrabold uppercase tracking-wider text-neutral-500 inline-flex items-center gap-1.5">
-                <History className="w-3.5 h-3.5" />
+          <div className="px-5 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mb-3">
+              <h4 className="text-[12px] font-extrabold uppercase tracking-wider text-neutral-600 inline-flex items-center gap-1.5">
+                <History className="w-3.5 h-3.5 text-neutral-500" />
                 Fall & Restart Log ({fallLogs.length})
               </h4>
-              <span className="text-[11px] font-semibold text-neutral-500">
+              <span className="px-2.5 py-0.5 rounded-full bg-white border border-neutral-200/80 text-[10.5px] font-semibold text-neutral-500 whitespace-nowrap">
                 Started {startedLabel}
               </span>
             </div>
 
             {fallLogs.length === 0 ? (
-              <div className="rounded-2xl bg-white border border-neutral-200/70 px-4 py-3.5 text-center">
+              <div className="rounded-[22px] bg-white border border-neutral-200/70 px-4 py-4 text-center">
                 <p className="text-[12.5px] font-semibold text-neutral-600">
                   Zero falls logged yet. Keep that timer climbing!
                 </p>
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-3">
                 {fallLogs.map((log) => (
                   <div
                     key={log.id}
-                    className="rounded-2xl bg-white border border-rose-200/70 px-3.5 py-2.5 shadow-sm"
+                    className="rounded-[22px] bg-white border border-rose-200/75 p-4 shadow-sm space-y-2.5"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold text-neutral-500">
-                        {format(new Date(log.atMs), 'MMM d, h:mm a')} • Lasted{' '}
-                        <span className="text-[#171717]">
-                          {formatShortDuration(log.streakDurationMs)}
-                        </span>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[11.5px] font-bold text-neutral-600">
+                        {format(new Date(log.atMs), 'MMM d, h:mm a')}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10.5px] font-extrabold tabular-nums shrink-0">
+                      <span className="px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200/80 text-rose-700 text-[11px] font-extrabold tabular-nums shrink-0">
                         −{log.xpPenalty} XP
                       </span>
                     </div>
-                    <p className="text-[13px] font-medium text-[#171717] mt-1 leading-snug">
+
+                    <p className="rounded-xl bg-[#FAF9F6] border border-neutral-200/60 px-3 py-2 text-[13px] font-medium text-[#171717] leading-relaxed break-words">
                       “{log.reason}”
                     </p>
+
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-500">
+                      <Clock className="w-3 h-3 shrink-0" />
+                      <span>
+                        Streak lasted{' '}
+                        <span className="text-[#171717] font-bold">
+                          {formatShortDuration(log.streakDurationMs)}
+                        </span>
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -350,7 +368,8 @@ export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
             <div className="rounded-2xl bg-white border border-neutral-200/70 px-4 py-3">
               <p className="text-[11px] font-semibold text-neutral-500">Best Streak</p>
               <p className="text-[20px] font-extrabold text-[#171717] tabular-nums">
-                {Math.max(habit.bestDays, liveDays)} days
+                {Math.max(habit.bestDays, liveDays)}{' '}
+                {Math.max(habit.bestDays, liveDays) === 1 ? 'day' : 'days'}
               </p>
             </div>
             <div className="rounded-2xl bg-white border border-neutral-200/70 px-4 py-3">
