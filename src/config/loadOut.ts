@@ -130,6 +130,28 @@ export const LOAD_OUT_PRESETS: LoadOutPreset[] = [
     pillBg: '#FAF5F0',
     pillText: '#6B3E26',
   },
+  {
+    id: 'sweets',
+    label: 'Cake / Chips',
+    category: 'food',
+    icon: 'cookie',
+    fillTop: '#FDE68A',
+    fillBottom: '#B45309',
+    iconTint: '#451A03',
+    pillBg: '#FFFBEB',
+    pillText: '#92400E',
+  },
+  {
+    id: 'energy-drink',
+    label: 'Energy Drink',
+    category: 'food',
+    icon: 'bottle-off',
+    fillTop: '#6EE7B7',
+    fillBottom: '#047857',
+    iconTint: '#064E3B',
+    pillBg: '#ECFDF5',
+    pillText: '#065F46',
+  },
 
   // Digital (5)
   {
@@ -187,6 +209,17 @@ export const LOAD_OUT_PRESETS: LoadOutPreset[] = [
     pillBg: '#FEF2F2',
     pillText: '#7F1D1D',
   },
+  {
+    id: 'doomscroll',
+    label: 'Doomscroll',
+    category: 'digital',
+    icon: 'eye-off',
+    fillTop: '#A5B4FC',
+    fillBottom: '#3730A3',
+    iconTint: '#1E1B4B',
+    pillBg: '#EEF2FF',
+    pillText: '#312E81',
+  },
 
   // Habits (4)
   {
@@ -232,6 +265,28 @@ export const LOAD_OUT_PRESETS: LoadOutPreset[] = [
     iconTint: '#134E4A',
     pillBg: '#F0FDFA',
     pillText: '#115E59',
+  },
+  {
+    id: 'procrastination',
+    label: 'Procrastination',
+    category: 'habits',
+    icon: 'alarm-clock',
+    fillTop: '#FDBA74',
+    fillBottom: '#C2410C',
+    iconTint: '#7C2D12',
+    pillBg: '#FFF7ED',
+    pillText: '#9A3412',
+  },
+  {
+    id: 'overthinking',
+    label: 'Overthinking',
+    category: 'habits',
+    icon: 'brain',
+    fillTop: '#DDD6FE',
+    fillBottom: '#6D28D9',
+    iconTint: '#4C1D95',
+    pillBg: '#F5F3FF',
+    pillText: '#5B21B6',
   },
 ];
 

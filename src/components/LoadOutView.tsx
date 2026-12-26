@@ -1,5 +1,5 @@
 import React from 'react';
-import { Droplets, Plus, Sparkles } from 'lucide-react';
+import { BookOpen, Droplets, Plus, Sparkles } from 'lucide-react';
 import type { CharacterGender } from '../config/evolution';
 import {
   computeLoadOutPhase,
@@ -15,6 +15,7 @@ interface LoadOutViewProps {
   isSandboxOnly: boolean;
   onChangeGender: (gender: CharacterGender) => void;
   onOpenAdd: () => void;
+  onOpenWhy21: () => void;
   onSelectItem: (item: LoadOutHabit) => void;
 }
 
@@ -24,10 +25,10 @@ export const LoadOutView: React.FC<LoadOutViewProps> = ({
   isSandboxOnly,
   onChangeGender,
   onOpenAdd,
+  onOpenWhy21,
   onSelectItem,
 }) => {
-  const clearedCount = items.filter((it) => it.days === 21).length;
-  const fillingCount = items.filter((it) => it.days >= 22 && it.days < 42).length;
+  const activeCount = items.length;
   const pureCount = items.filter((it) => it.days >= 42).length;
 
   return (
@@ -77,20 +78,8 @@ export const LoadOutView: React.FC<LoadOutViewProps> = ({
 
       {/* Tiny summary strip + quick Add trigger */}
       <div className="flex items-center justify-between gap-2 px-0.5">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-600 flex-wrap">
-          <span>{items.length} active</span>
-          {clearedCount > 0 && (
-            <>
-              <span className="text-neutral-300">•</span>
-              <span className="text-emerald-700">{clearedCount} empty</span>
-            </>
-          )}
-          {fillingCount > 0 && (
-            <>
-              <span className="text-neutral-300">•</span>
-              <span className="text-blue-700">{fillingCount} filling</span>
-            </>
-          )}
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-600 whitespace-nowrap min-w-0">
+          <span>{activeCount} active</span>
           {pureCount > 0 && (
             <>
               <span className="text-neutral-300">•</span>
@@ -99,17 +88,32 @@ export const LoadOutView: React.FC<LoadOutViewProps> = ({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            hapticTap();
-            onOpenAdd();
-          }}
-          className="h-8 px-3 rounded-full bg-[#171717] text-white text-[11.5px] font-bold inline-flex items-center gap-1 active:scale-95 transition shrink-0"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Add
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              onOpenWhy21();
+            }}
+            aria-label="Why 21 days science guide"
+            className="h-8 px-2.5 rounded-full bg-[#F3E8FF] border border-purple-200/90 text-[#581C87] text-[11px] font-extrabold inline-flex items-center gap-1 active:scale-95 transition shrink-0"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            Why 21?
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              onOpenAdd();
+            }}
+            className="h-8 px-3 rounded-full bg-[#171717] text-white text-[11.5px] font-bold inline-flex items-center gap-1 active:scale-95 transition shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add
+          </button>
+        </div>
       </div>
 
       {/* 2-Column Portrait Silhouette Grid (faithful to owner's sketch) */}

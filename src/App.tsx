@@ -32,6 +32,7 @@ import { OverallLevelSheet } from './components/OverallLevelSheet';
 import { SettingsView } from './components/SettingsView';
 import { ShareStoryModal } from './components/ShareStoryModal';
 import { StreakView } from './components/StreakView';
+import { Why21ScienceModal } from './components/Why21ScienceModal';
 import { XpShopModal } from './components/XpShopModal';
 import { evaluateAchievements } from './config/achievements';
 import type { CharacterGender } from './config/evolution';
@@ -202,6 +203,7 @@ export function App() {
   const [showFilters, setShowFilters] = useState(false);
   const [todayMode, setTodayMode] = useState<'habits' | 'loadout'>('habits');
   const [showAddLoadOut, setShowAddLoadOut] = useState(false);
+  const [showWhy21Modal, setShowWhy21Modal] = useState(false);
   const [selectedLoadOutId, setSelectedLoadOutId] = useState<string | null>(null);
   const [loadOutPreviewGender, setLoadOutPreviewGender] = useState<CharacterGender>(
     () => userProfile?.gender ?? 'boy'
@@ -1025,6 +1027,7 @@ export function App() {
     if (!canAccessLoadOut) {
       setTodayMode('habits');
       setShowAddLoadOut(false);
+      setShowWhy21Modal(false);
       setSelectedLoadOutId(null);
     }
   }, [canAccessLoadOut]);
@@ -1432,6 +1435,7 @@ export function App() {
               isSandboxOnly={!LOAD_OUT_PUBLIC_RELEASE && effectiveDemoMode}
               onChangeGender={setLoadOutPreviewGender}
               onOpenAdd={() => setShowAddLoadOut(true)}
+              onOpenWhy21={() => setShowWhy21Modal(true)}
               onSelectItem={(it) => setSelectedLoadOutId(it.id)}
             />
           ) : activeTab === 'today' && (
@@ -1721,6 +1725,10 @@ export function App() {
               onReplayDrop={replayDemoLoadOutDrop}
               onFallReset={resetDemoLoadOutFall}
               onRemove={removeDemoLoadOut}
+            />
+            <Why21ScienceModal
+              open={showWhy21Modal}
+              onClose={() => setShowWhy21Modal(false)}
             />
           </>
         )}

@@ -2,8 +2,8 @@
     "versionCode":  31,
     "versionName":  "2.0.30",
     "apkUrl":  "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-    "sha256":  "1c77aeb3daf426c484049fc5a023b39478e089e5b3deeab13330c66d76c06c29",
-    "notes":  "New Load Out preview inside Admin Demo mode with Boy and Girl body drain and pure water animations.",
+    "sha256":  "658ec077733c3563785bc96230fd8396685f314b37672b9e83fe3e8e843237aa",
+    "notes":  "Smoother animations, sharper visuals, and everyday bug fixes.",
     "updatedAt":  "2026-12-26T21:51:23Z",
     "releases":  [
                      {
@@ -11,10 +11,10 @@
                          "versionName":  "2.0.30",
                          "updatedAt":  "2026-12-26T21:51:23Z",
                          "points":  [
-                                        "Added a new Load Out tab inside Admin Demo mode to preview the 21+21 day body reset idea.",
-                                        "Pick from 15 habits across Junk Food, Digital, and Habits with falling icon animations.",
-                                        "Watch bad habits drain out over 21 days, then pure blue water fill up to Day 42.",
-                                        "Switch between Boy and Girl body shapes and test Day 21, Day 42, or Fall reset anytime."
+                                        "Smoother animations and transitions across the app",
+                                        "Sharper icon rendering on Android screens",
+                                        "Faster tab switching and improved overall stability",
+                                        "Small layout polish and everyday bug fixes"
                                     ]
                      },
                      {
@@ -310,7 +310,7 @@
                          "versionName":  "2.0.6",
                          "updatedAt":  "2026-12-22T17:36:00Z",
                          "points":  [
-                                        "Added the final Stage 7 Girl artwork ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â all 10 Boy and 10 Girl stages are now complete",
+                                        "Added the final Stage 7 Girl artwork ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â all 10 Boy and 10 Girl stages are now complete",
                                         "Extended habit milestones all the way up to 365 days",
                                         "Added broader private-habit keyword detection with an encouraging start message",
                                         "Unlocked the animated Fire Streak tab in the bottom bar starting at Day 9",

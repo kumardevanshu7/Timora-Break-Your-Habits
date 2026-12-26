@@ -1,4 +1,5 @@
 # Always write -Notes and -Points in simple, friendly everyday English (no code/technical jargon).
+# Never mention unreleased, hidden, or admin-only preview features until they are publicly live.
 param(
   [string]$VersionName = "",
   [string]$Notes = "Bug fixes and improvements.",

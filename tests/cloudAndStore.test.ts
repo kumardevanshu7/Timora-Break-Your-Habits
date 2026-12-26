@@ -883,8 +883,8 @@ test('Batch 7 hardening: redacted pending deletes, clear-all race, equip kind ch
 test('Load Out feature: 21+21 phase math, presets integrity, and strict Admin Demo sandbox isolation', () => {
   // Feature flag must stay false until owner explicitly approves public release
   assert.equal(LOAD_OUT_PUBLIC_RELEASE, false);
-  assert.equal(LOAD_OUT_PRESETS.length, 15);
-  assert.equal(new Set(LOAD_OUT_PRESETS.map((p) => p.id)).size, 15);
+  assert.equal(LOAD_OUT_PRESETS.length, 20);
+  assert.equal(new Set(LOAD_OUT_PRESETS.map((p) => p.id)).size, 20);
 
   // Day 0..20 drain, Day 21 empty, Day 22..41 water fill, Day 42+ pure body
   const d0 = computeLoadOutPhase(0);
