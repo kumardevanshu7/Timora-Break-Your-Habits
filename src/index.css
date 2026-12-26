@@ -647,6 +647,149 @@ body,
   animation: ssj3FlameWaveAlt 3.1s ease-in-out infinite;
 }
 
+/* ============ Load Out Body Drain & Water Fill Animations ============ */
+@keyframes loadoutWave {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-120px);
+  }
+}
+
+@keyframes loadoutWaveSlow {
+  0% {
+    transform: translateX(-120px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes loadoutBubble {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.7);
+  }
+  20% {
+    opacity: 0.72;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-42px) scale(1.1);
+  }
+}
+
+@keyframes loadoutDropItem {
+  0% {
+    opacity: 0;
+    transform: translateY(-195px) rotate(-26deg) scale(0.8);
+  }
+  68% {
+    opacity: 1;
+    transform: translateY(4px) rotate(6deg) scale(1.04);
+  }
+  86% {
+    transform: translateY(-2px) rotate(-2deg) scale(0.99);
+  }
+  100% {
+    opacity: 0.94;
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes loadoutFillRise {
+  0% {
+    transform: scaleY(0);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes loadoutLiquidRise {
+  0% {
+    transform: translateY(196px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes loadoutPureGlow {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes loadoutSparkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.75) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15) rotate(18deg);
+  }
+}
+
+.animate-loadout-wave {
+  will-change: transform;
+  animation: loadoutWave 4.2s linear infinite;
+}
+
+.animate-loadout-wave-slow {
+  will-change: transform;
+  animation: loadoutWaveSlow 6.2s linear infinite;
+}
+
+.animate-loadout-bubble {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: loadoutBubble 3.2s ease-in-out infinite;
+}
+
+.animate-loadout-drop {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: loadoutDropItem 0.92s cubic-bezier(0.22, 1.08, 0.36, 1) both;
+}
+
+.animate-loadout-fill-rise {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  will-change: transform;
+  animation: loadoutFillRise 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-loadout-liquid-rise {
+  will-change: transform;
+  animation: loadoutLiquidRise 0.82s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-loadout-pure-glow {
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: loadoutPureGlow 2.8s ease-in-out infinite;
+}
+
+.animate-loadout-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: loadoutSparkle 2.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

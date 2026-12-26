@@ -1,11 +1,22 @@
 {
-    "versionCode":  30,
-    "versionName":  "2.0.29",
+    "versionCode":  31,
+    "versionName":  "2.0.30",
     "apkUrl":  "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-    "sha256":  "eea23dfe25c4eb5a8d6877b30cba00c2e471f05a95198b727700e871fb1f076f",
-    "notes":  "No more repeated welcome screen after updates, cleaner offline privacy, better Fall calendar updates, and smarter habit detection.",
-    "updatedAt":  "2026-12-26T09:16:14Z",
+    "sha256":  "1c77aeb3daf426c484049fc5a023b39478e089e5b3deeab13330c66d76c06c29",
+    "notes":  "New Load Out preview inside Admin Demo mode with Boy and Girl body drain and pure water animations.",
+    "updatedAt":  "2026-12-26T21:51:23Z",
     "releases":  [
+                     {
+                         "versionCode":  31,
+                         "versionName":  "2.0.30",
+                         "updatedAt":  "2026-12-26T21:51:23Z",
+                         "points":  [
+                                        "Added a new Load Out tab inside Admin Demo mode to preview the 21+21 day body reset idea.",
+                                        "Pick from 15 habits across Junk Food, Digital, and Habits with falling icon animations.",
+                                        "Watch bad habits drain out over 21 days, then pure blue water fill up to Day 42.",
+                                        "Switch between Boy and Girl body shapes and test Day 21, Day 42, or Fall reset anytime."
+                                    ]
+                     },
                      {
                          "versionCode":  30,
                          "versionName":  "2.0.29",
@@ -299,7 +310,7 @@
                          "versionName":  "2.0.6",
                          "updatedAt":  "2026-12-22T17:36:00Z",
                          "points":  [
-                                        "Added the final Stage 7 Girl artwork ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â all 10 Boy and 10 Girl stages are now complete",
+                                        "Added the final Stage 7 Girl artwork ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â all 10 Boy and 10 Girl stages are now complete",
                                         "Extended habit milestones all the way up to 365 days",
                                         "Added broader private-habit keyword detection with an encouraging start message",
                                         "Unlocked the animated Fire Streak tab in the bottom bar starting at Day 9",
@@ -320,20 +331,6 @@
                                         "Swipe left on a habit to delete and swipe right to edit",
                                         "Refreshed the intro story once after updating while keeping your existing habits safe",
                                         "Added cleaner top spacing and clearer stage preview highlights"
-                                    ]
-                     },
-                     {
-                         "versionCode":  5,
-                         "versionName":  "2.0.4",
-                         "updatedAt":  "2026-12-22T15:50:00Z",
-                         "points":  [
-                                        "Improved cloud backup reliability and prevented old data from overwriting new habits",
-                                        "Added an in-app option to delete your account and cloud data anytime",
-                                        "Made app updates safer with automatic checks and a cancel download button",
-                                        "Added separate store and direct-download update handling",
-                                        "Added daily reminder notifications with permission support on newer phones",
-                                        "Started new users cleanly at Level 1 with confirmations before major actions",
-                                        "Added smoother Android Back button support, midnight refresh, and calendar month browsing"
                                     ]
                      }
                  ]

@@ -8,6 +8,11 @@ import {
   SUPER_SAIYAN_DAY,
 } from '../config/levels';
 import { getEvolutionStageForLevel, type CharacterGender } from '../config/evolution';
+import {
+  createDemoLoadOutHabits,
+  getLoadOutPreset,
+  type LoadOutHabit,
+} from '../config/loadOut';
 import { MIN_USER_AGE } from '../config/legal';
 import { OTA_CONFIG } from '../config/otaConfig';
 import { computeOverallLevel, MAX_OVERALL_LEVEL } from '../config/overallLevels';
@@ -301,6 +306,8 @@ interface TimoraState {
   habits: Habit[];
   /** Completely isolated Sandbox workspace habits — NEVER synced to Firestore or mixed with real habits! */
   demoHabits: Habit[];
+  /** Completely isolated Admin Demo Load Out items — NEVER synced to Firestore or mixed with real habits! */
+  demoLoadOutHabits: LoadOutHabit[];
   userProfile: UserProfile | null;
   hasSeenOnboarding: boolean;
   lastSeenAppVersionCode: number;
@@ -345,6 +352,12 @@ interface TimoraState {
   setActiveTab: (tab: ActiveTab) => void;
   setFilterMode: (mode: FilterMode) => void;
   setDemoMode: (enabled: boolean) => void;
+  addDemoLoadOut: (presetId: string) => LoadOutHabit;
+  advanceDemoLoadOutDays: (id: string, delta: number) => void;
+  setDemoLoadOutDays: (id: string, days: number) => void;
+  resetDemoLoadOutFall: (id: string) => void;
+  replayDemoLoadOutDrop: (id: string) => void;
+  removeDemoLoadOut: (id: string) => void;
   setReminder: (enabled: boolean, time?: string) => void;
   toggleArchiveHabit: (id: string) => Habit | null;
   clearCelebration: () => void;
@@ -389,6 +402,7 @@ export const useTimoraStore = create<TimoraState>()(
     (set, get) => ({
       habits: [],
       demoHabits: [],
+      demoLoadOutHabits: [],
       userProfile: null,
       hasSeenOnboarding: false,
       lastSeenAppVersionCode: 0,
@@ -570,6 +584,7 @@ export const useTimoraStore = create<TimoraState>()(
         set({
           habits: [],
           demoHabits: [],
+          demoLoadOutHabits: [],
           demoMode: false,
           userProfile: null,
           filterMode: 'all',
@@ -598,8 +613,77 @@ export const useTimoraStore = create<TimoraState>()(
               ? state.demoHabits
               : createSandboxHabits()
             : [],
+          demoLoadOutHabits: enabled
+            ? state.demoLoadOutHabits.length > 0
+              ? state.demoLoadOutHabits
+              : createDemoLoadOutHabits()
+            : [],
           filterMode: 'all',
           celebrationQueue: enabled ? state.celebrationQueue : [],
+        })),
+
+      addDemoLoadOut: (presetId) => {
+        const preset = getLoadOutPreset(presetId);
+        const now = Date.now();
+        const item: LoadOutHabit = {
+          id: `demo-lo-${now}-${Math.random().toString(36).slice(2, 6)}`,
+          presetId: preset.id,
+          title: preset.label,
+          category: preset.category,
+          icon: preset.icon,
+          days: 0,
+          dropAnimNonce: 1,
+          createdAtMs: now,
+        };
+        set((state) => ({
+          demoLoadOutHabits: [item, ...state.demoLoadOutHabits],
+        }));
+        return item;
+      },
+
+      advanceDemoLoadOutDays: (id, delta) =>
+        set((state) => {
+          const safeDelta = Number.isFinite(delta) ? Math.floor(delta) : 0;
+          return {
+            demoLoadOutHabits: state.demoLoadOutHabits.map((it) =>
+              it.id === id
+                ? { ...it, days: Math.max(0, Math.min(365, it.days + safeDelta)) }
+                : it
+            ),
+          };
+        }),
+
+      setDemoLoadOutDays: (id, days) =>
+        set((state) => {
+          const safeDays = Number.isFinite(days) ? Math.max(0, Math.min(365, Math.floor(days))) : 0;
+          return {
+            demoLoadOutHabits: state.demoLoadOutHabits.map((it) =>
+              it.id === id ? { ...it, days: safeDays } : it
+            ),
+          };
+        }),
+
+      resetDemoLoadOutFall: (id) =>
+        set((state) => ({
+          demoLoadOutHabits: state.demoLoadOutHabits.map((it) =>
+            it.id === id
+              ? { ...it, days: 0, dropAnimNonce: it.dropAnimNonce + 1 }
+              : it
+          ),
+        })),
+
+      replayDemoLoadOutDrop: (id) =>
+        set((state) => ({
+          demoLoadOutHabits: state.demoLoadOutHabits.map((it) =>
+            it.id === id
+              ? { ...it, dropAnimNonce: it.dropAnimNonce + 1 }
+              : it
+          ),
+        })),
+
+      removeDemoLoadOut: (id) =>
+        set((state) => ({
+          demoLoadOutHabits: state.demoLoadOutHabits.filter((it) => it.id !== id),
         })),
 
       setReminder: (enabled, time) =>
@@ -1131,6 +1215,7 @@ export const useTimoraStore = create<TimoraState>()(
         if (!Array.isArray(state.demoHabits)) {
           state.demoHabits = [];
         }
+        state.demoLoadOutHabits = [];
         state.demoMode = false;
         if (!Array.isArray(state.celebrationQueue)) {
           state.celebrationQueue = [];

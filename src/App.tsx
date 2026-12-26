@@ -7,6 +7,7 @@ import { ListFilter, LogIn, Timer, X } from 'lucide-react';
 import { AccountView } from './components/AccountView';
 import { AchievementsModal } from './components/AchievementsModal';
 import { AddHabitSheet } from './components/AddHabitSheet';
+import { AddLoadOutModal } from './components/AddLoadOutModal';
 import { AppLockScreen } from './components/AppLockScreen';
 import { AppLockSettingsModal } from './components/AppLockSettingsModal';
 import { AuthScreen } from './components/AuthScreen';
@@ -19,6 +20,8 @@ import { FallModal } from './components/FallModal';
 import { HabitBarCard } from './components/HabitBarCard';
 import { HabitDetailSheet } from './components/HabitDetailSheet';
 import { LevelCelebrationModal } from './components/LevelCelebrationModal';
+import { LoadOutDetailModal } from './components/LoadOutDetailModal';
+import { LoadOutView } from './components/LoadOutView';
 import { LoginNudgeModal } from './components/LoginNudgeModal';
 import { NoFapStartModal } from './components/NoFapStartModal';
 import { OnboardingFlow } from './components/OnboardingFlow';
@@ -31,7 +34,9 @@ import { ShareStoryModal } from './components/ShareStoryModal';
 import { StreakView } from './components/StreakView';
 import { XpShopModal } from './components/XpShopModal';
 import { evaluateAchievements } from './config/achievements';
+import type { CharacterGender } from './config/evolution';
 import { IS_PLAY_BUILD, isDemoAdminEmail } from './config/legal';
+import { LOAD_OUT_PUBLIC_RELEASE } from './config/loadOut';
 import { DEFAULT_CARD_ID, DEFAULT_TITLE_ID, getShopTitleById } from './config/xpShop';
 import {
   checkBiometricAvailable,
@@ -108,6 +113,7 @@ export function App() {
   const {
     habits,
     demoHabits,
+    demoLoadOutHabits,
     userProfile,
     hasSeenOnboarding,
     showOnboardingOverlay,
@@ -127,6 +133,12 @@ export function App() {
     setActiveTab,
     setFilterMode,
     setDemoMode,
+    addDemoLoadOut,
+    advanceDemoLoadOutDays,
+    setDemoLoadOutDays,
+    resetDemoLoadOutFall,
+    replayDemoLoadOutDrop,
+    removeDemoLoadOut,
     setReminder,
     toggleArchiveHabit,
     clearCelebration,
@@ -188,6 +200,12 @@ export function App() {
   const [deleteCandidate, setDeleteCandidate] = useState<Habit | null>(null);
   const [fallCandidate, setFallCandidate] = useState<Habit | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [todayMode, setTodayMode] = useState<'habits' | 'loadout'>('habits');
+  const [showAddLoadOut, setShowAddLoadOut] = useState(false);
+  const [selectedLoadOutId, setSelectedLoadOutId] = useState<string | null>(null);
+  const [loadOutPreviewGender, setLoadOutPreviewGender] = useState<CharacterGender>(
+    () => userProfile?.gender ?? 'boy'
+  );
   const [showOverallSheet, setShowOverallSheet] = useState(false);
   const [editingProfileModal, setEditingProfileModal] = useState(false);
   const [showAchievementsModal, setShowAchievementsModal] = useState(false);
@@ -994,7 +1012,29 @@ export function App() {
     [authUser?.email]
   );
   const effectiveDemoMode = isDemoAdmin && demoMode;
+  const canAccessLoadOut = LOAD_OUT_PUBLIC_RELEASE || effectiveDemoMode;
+  const showingLoadOut = activeTab === 'today' && todayMode === 'loadout' && canAccessLoadOut;
   const workspaceHabits = effectiveDemoMode ? demoHabits : habits;
+  const selectedLoadOutItem = useMemo(
+    () => demoLoadOutHabits.find((it) => it.id === selectedLoadOutId) ?? null,
+    [demoLoadOutHabits, selectedLoadOutId]
+  );
+
+  // Reset Load Out mode and modals immediately if sandbox exits or user is not authorized
+  useEffect(() => {
+    if (!canAccessLoadOut) {
+      setTodayMode('habits');
+      setShowAddLoadOut(false);
+      setSelectedLoadOutId(null);
+    }
+  }, [canAccessLoadOut]);
+
+  // Default Load Out silhouette gender to profile gender when switching into Load Out
+  useEffect(() => {
+    if (effectiveDemoMode && userProfile?.gender) {
+      setLoadOutPreviewGender(userProfile.gender);
+    }
+  }, [effectiveDemoMode, userProfile?.gender]);
 
   const activeHabits = useMemo(
     () => workspaceHabits.filter((h) => !h.archived),
@@ -1274,21 +1314,23 @@ export function App() {
                     Login
                   </button>
                 )}
-                <button
-                  type="button"
-                  aria-label="Filter habits"
-                  onClick={() => {
-                    hapticTap();
-                    setShowFilters((prev) => !prev);
-                  }}
-                  className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 transition active:scale-95 ${
-                    showFilters || filterMode !== 'all'
-                      ? 'bg-[#171717] border-[#171717] text-white'
-                      : 'bg-neutral-50 border-neutral-200/80 text-neutral-700'
-                  }`}
-                >
-                  <ListFilter className="w-[18px] h-[18px]" />
-                </button>
+                {!showingLoadOut && (
+                  <button
+                    type="button"
+                    aria-label="Filter habits"
+                    onClick={() => {
+                      hapticTap();
+                      setShowFilters((prev) => !prev);
+                    }}
+                    className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 transition active:scale-95 ${
+                      showFilters || filterMode !== 'all'
+                        ? 'bg-[#171717] border-[#171717] text-white'
+                        : 'bg-neutral-50 border-neutral-200/80 text-neutral-700'
+                    }`}
+                  >
+                    <ListFilter className="w-[18px] h-[18px]" />
+                  </button>
+                )}
               </div>
             ) : (
               <button
@@ -1304,7 +1346,44 @@ export function App() {
             )}
           </div>
 
-          {activeTab === 'today' && (
+          {activeTab === 'today' && canAccessLoadOut && (
+            <div className="mt-2.5 flex items-center p-1 rounded-full bg-[#F4F4F5] border border-neutral-200/70">
+              {([
+                { id: 'habits' as const, label: 'Habits' },
+                { id: 'loadout' as const, label: 'Load Out' },
+              ]).map((modeOpt) => {
+                const active = todayMode === modeOpt.id;
+                return (
+                  <button
+                    key={modeOpt.id}
+                    type="button"
+                    onClick={() => {
+                      hapticTap();
+                      setTodayMode(modeOpt.id);
+                    }}
+                    className={`flex-1 h-8 rounded-full text-[12px] font-bold transition ${
+                      active
+                        ? 'bg-[#171717] text-white shadow-xs'
+                        : 'text-neutral-600'
+                    }`}
+                  >
+                    {modeOpt.label}
+                    {modeOpt.id === 'loadout' && !LOAD_OUT_PUBLIC_RELEASE && (
+                      <span
+                        className={`ml-1.5 text-[9.5px] font-extrabold uppercase tracking-wide ${
+                          active ? 'text-sky-300' : 'text-sky-700'
+                        }`}
+                      >
+                        Beta
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {activeTab === 'today' && !showingLoadOut && (
             <OverallLevelBar
               status={overallStatus}
               gender={userProfile?.gender ?? 'boy'}
@@ -1317,7 +1396,7 @@ export function App() {
             />
           )}
 
-          {activeTab === 'today' && (showFilters || filterMode === 'archived') && (
+          {activeTab === 'today' && !showingLoadOut && (showFilters || filterMode === 'archived') && (
             <div className="mt-2.5 flex gap-1.5 overflow-x-auto no-scrollbar animate-fade-pop">
               {FILTER_OPTIONS.map((opt) => {
                 const active = filterMode === opt.id;
@@ -1346,7 +1425,16 @@ export function App() {
         </header>
 
         <main className="flex-1">
-          {activeTab === 'today' && (
+          {activeTab === 'today' && showingLoadOut ? (
+            <LoadOutView
+              items={demoLoadOutHabits}
+              gender={loadOutPreviewGender}
+              isSandboxOnly={!LOAD_OUT_PUBLIC_RELEASE && effectiveDemoMode}
+              onChangeGender={setLoadOutPreviewGender}
+              onOpenAdd={() => setShowAddLoadOut(true)}
+              onSelectItem={(it) => setSelectedLoadOutId(it.id)}
+            />
+          ) : activeTab === 'today' && (
             <div className="px-4 pt-1 pb-32 space-y-3">
               {effectiveDemoMode && (
                 <div className="rounded-2xl bg-amber-50 border border-amber-300/90 px-3.5 py-2.5 flex items-center justify-between gap-2 animate-fade-pop">
@@ -1533,8 +1621,12 @@ export function App() {
           fireStreakDays={topFireStreakDays}
           onChangeTab={setActiveTab}
           onAdd={() => {
-            setEditingHabit(null);
-            setShowAddSheet(true);
+            if (showingLoadOut) {
+              setShowAddLoadOut(true);
+            } else {
+              setEditingHabit(null);
+              setShowAddSheet(true);
+            }
           }}
         />
 
@@ -1607,6 +1699,31 @@ export function App() {
           }}
           onSave={handleSaveHabit}
         />
+
+        {canAccessLoadOut && (
+          <>
+            <AddLoadOutModal
+              open={showAddLoadOut}
+              gender={loadOutPreviewGender}
+              existingPresetIds={demoLoadOutHabits.map((it) => it.presetId)}
+              onClose={() => setShowAddLoadOut(false)}
+              onAdd={(presetId) => {
+                addDemoLoadOut(presetId);
+              }}
+            />
+            <LoadOutDetailModal
+              item={selectedLoadOutItem}
+              gender={loadOutPreviewGender}
+              isSandboxOnly={!LOAD_OUT_PUBLIC_RELEASE && effectiveDemoMode}
+              onClose={() => setSelectedLoadOutId(null)}
+              onAdvanceDays={advanceDemoLoadOutDays}
+              onSetDays={setDemoLoadOutDays}
+              onReplayDrop={replayDemoLoadOutDrop}
+              onFallReset={resetDemoLoadOutFall}
+              onRemove={removeDemoLoadOut}
+            />
+          </>
+        )}
 
         <OverallLevelSheet
           open={showOverallSheet}

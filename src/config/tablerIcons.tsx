@@ -90,3 +90,13 @@ export const HabitVectorIcon: React.FC<{ id: HabitIconId } & VectorIconProps> = 
     </svg>
   );
 };
+
+/** Pure SVG fragment of a Tabler icon (24×24 coords) for embedding directly inside custom SVGs. */
+export const HabitVectorGlyphNodes: React.FC<{ id: HabitIconId }> = ({ id }) => {
+  const nodes = TABLER_NODES[id] ?? TABLER_NODES['sparkles'];
+  return (
+    <>
+      {nodes.map(([tag, attrs], idx) => React.createElement(tag, { key: idx, ...attrs }))}
+    </>
+  );
+};

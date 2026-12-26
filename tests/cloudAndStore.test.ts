@@ -15,6 +15,11 @@ import { HABIT_MILESTONES, MAX_FORM_DAY, getLevelInfo } from '../src/config/leve
 import { HABIT_PRESETS, getHabitIconOption, inferHabitIconFromTitle } from '../src/config/icons.ts';
 import { PASTEL_COLORS } from '../src/config/colors.ts';
 import { getEvolutionStageByNumber, getEvolutionStageForLevel } from '../src/config/evolution.ts';
+import {
+  LOAD_OUT_PRESETS,
+  LOAD_OUT_PUBLIC_RELEASE,
+  computeLoadOutPhase,
+} from '../src/config/loadOut.ts';
 import { computeOverallLevel } from '../src/config/overallLevels.ts';
 import { ACHIEVEMENTS, evaluateAchievements } from '../src/config/achievements.ts';
 import {
@@ -873,4 +878,86 @@ test('Batch 7 hardening: redacted pending deletes, clear-all race, equip kind ch
     if (origLS === undefined) delete (globalThis as { localStorage?: unknown }).localStorage;
     else (globalThis as { localStorage?: unknown }).localStorage = origLS;
   }
+});
+
+test('Load Out feature: 21+21 phase math, presets integrity, and strict Admin Demo sandbox isolation', () => {
+  // Feature flag must stay false until owner explicitly approves public release
+  assert.equal(LOAD_OUT_PUBLIC_RELEASE, false);
+  assert.equal(LOAD_OUT_PRESETS.length, 15);
+  assert.equal(new Set(LOAD_OUT_PRESETS.map((p) => p.id)).size, 15);
+
+  // Day 0..20 drain, Day 21 empty, Day 22..41 water fill, Day 42+ pure body
+  const d0 = computeLoadOutPhase(0);
+  assert.equal(d0.phase, 'drain');
+  assert.equal(d0.badFillPct, 100);
+  assert.equal(d0.waterFillPct, 0);
+
+  const d10 = computeLoadOutPhase(10);
+  assert.equal(d10.phase, 'drain');
+  assert.equal(d10.badFillPct, 52);
+  assert.equal(d10.waterFillPct, 0);
+
+  const d21 = computeLoadOutPhase(21);
+  assert.equal(d21.phase, 'cleared');
+  assert.equal(d21.badFillPct, 0);
+  assert.equal(d21.waterFillPct, 0);
+
+  const d22 = computeLoadOutPhase(22);
+  assert.equal(d22.phase, 'water');
+  assert.equal(d22.badFillPct, 0);
+  assert.equal(d22.waterFillPct, 5);
+
+  const d32 = computeLoadOutPhase(32);
+  assert.equal(d32.phase, 'water');
+  assert.equal(d32.waterFillPct, 52);
+
+  const d42 = computeLoadOutPhase(42);
+  assert.equal(d42.phase, 'pure');
+  assert.equal(d42.waterFillPct, 100);
+
+  const d60 = computeLoadOutPhase(60);
+  assert.equal(d60.phase, 'pure');
+  assert.equal(d60.waterFillPct, 100);
+
+  // Malformed days safely clamp to Day 0 drain
+  assert.equal(computeLoadOutPhase(Number.NaN).phase, 'drain');
+  assert.equal(computeLoadOutPhase(-5).safeDays, 0);
+
+  // Sandbox isolation: real habits remain untouched, disabling demo mode wipes demoLoadOutHabits
+  const store = useTimoraStore.getState();
+  store.resetLocalAccountSession();
+  const realHabit = store.addHabit({
+    title: 'No Late Coffee',
+    note: '',
+    icon: 'coffee',
+    colorId: 'sky-breeze',
+  })!;
+  assert.equal(useTimoraStore.getState().demoLoadOutHabits.length, 0);
+
+  store.setDemoMode(true);
+  assert.equal(useTimoraStore.getState().demoLoadOutHabits.length, 4);
+  const added = store.addDemoLoadOut('gaming');
+  assert.equal(added.days, 0);
+  store.advanceDemoLoadOutDays(added.id, 21);
+  assert.equal(
+    useTimoraStore.getState().demoLoadOutHabits.find((x) => x.id === added.id)?.days,
+    21
+  );
+  const prevNonce = useTimoraStore
+    .getState()
+    .demoLoadOutHabits.find((x) => x.id === added.id)!.dropAnimNonce;
+  store.resetDemoLoadOutFall(added.id);
+  const afterFall = useTimoraStore
+    .getState()
+    .demoLoadOutHabits.find((x) => x.id === added.id)!;
+  assert.equal(afterFall.days, 0);
+  assert.equal(afterFall.dropAnimNonce, prevNonce + 1);
+
+  // Real habits list is completely isolated
+  assert.equal(useTimoraStore.getState().habits.length, 1);
+  assert.equal(useTimoraStore.getState().habits[0].id, realHabit.id);
+
+  store.setDemoMode(false);
+  assert.equal(useTimoraStore.getState().demoLoadOutHabits.length, 0);
+  assert.equal(useTimoraStore.getState().habits.length, 1);
 });
