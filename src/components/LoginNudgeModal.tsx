@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ShieldCheck, X } from 'lucide-react';
 import { useModalEffects } from '../hooks/useModalEffects';
 import { mapAuthError, signInWithGoogleTimora, type FirebaseUser } from '../services/firebase';
@@ -22,21 +22,34 @@ export const LoginNudgeModal: React.FC<LoginNudgeModalProps> = ({
 }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) setError(null);
+  }, [open]);
 
   useModalEffects(open, onDismiss, !busy);
 
   if (!open) return null;
 
   const handleGoogle = async () => {
+    if (busy) return;
     setError(null);
     setBusy(true);
     try {
       const user = await signInWithGoogleTimora();
-      onSuccess(user);
+      if (mountedRef.current) onSuccess(user);
     } catch (err: unknown) {
-      setError(mapAuthError(err));
+      if (mountedRef.current) setError(mapAuthError(err));
     } finally {
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   };
 

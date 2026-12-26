@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Eye, EyeOff, X } from 'lucide-react';
 import { useModalEffects } from '../hooks/useModalEffects';
 import { hapticTap } from '../utils/haptics';
@@ -40,11 +40,19 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleCancel = () => {
+  // Clear password & visibility toggle whenever modal closes (SEC-05)
+  useEffect(() => {
+    if (!open) {
+      setPassword('');
+      setShowPassword(false);
+    }
+  }, [open]);
+
+  const handleCancel = useCallback(() => {
     setPassword('');
     setShowPassword(false);
     onCancel();
-  };
+  }, [onCancel]);
 
   useModalEffects(open, handleCancel, !busy);
 
@@ -57,6 +65,13 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
         ? 'bg-sky-600 text-white'
         : 'bg-[#171717] text-white';
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy || (requirePassword && !password)) return;
+    hapticTap();
+    onConfirm(requirePassword ? password : undefined);
+  };
+
   return (
     <div
       className="fixed inset-0 z-[85] bg-neutral-950/45 backdrop-blur-sm flex items-center justify-center p-5"
@@ -67,7 +82,8 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
         if (!busy) handleCancel();
       }}
     >
-      <div
+      <form
+        onSubmit={handleSubmit}
         className="relative w-full max-w-[340px] rounded-[30px] bg-[#FAF9F6] border border-neutral-200/80 p-6 text-center shadow-2xl animate-fade-pop"
         onClick={(e) => e.stopPropagation()}
       >
@@ -106,6 +122,7 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
             <input
               id="confirm-reauth-password"
               type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter password to confirm"
@@ -155,18 +172,14 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
             {cancelLabel}
           </button>
           <button
-            type="button"
+            type="submit"
             disabled={busy || (requirePassword && !password)}
-            onClick={() => {
-              hapticTap();
-              onConfirm(requirePassword ? password : undefined);
-            }}
             className={`flex-1 h-12 rounded-full text-[14px] font-bold shadow-md active:scale-95 transition disabled:opacity-50 ${confirmBtnClass}`}
           >
             {busy ? 'Please wait…' : confirmLabel}
           </button>
         </div>
-      </div>
+      </form>
     </div>
   );
 };

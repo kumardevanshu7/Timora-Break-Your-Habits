@@ -7,6 +7,7 @@ import {
 } from '../config/evolution';
 import { SAIYAN_FORM_META } from '../config/mascotAssets';
 import type { CelebrationPayload } from '../types';
+import { assetUrl } from '../utils/assetUrl';
 import { hapticLevelUp } from '../utils/haptics';
 import { CloudBallMascot } from './CloudBallMascot';
 import { EvolutionCharacter } from './EvolutionCharacter';
@@ -32,8 +33,13 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
 }) => {
   const [flameAnimKey, setFlameAnimKey] = useState(0);
   const [flamePhaseDone, setFlamePhaseDone] = useState(false);
+  const [flameImgFailed, setFlameImgFailed] = useState(false);
 
   useModalEffects(Boolean(payload), onClose);
+
+  useEffect(() => {
+    setFlameImgFailed(false);
+  }, [payload?.habitId, flameAnimKey]);
 
   useEffect(() => {
     if (!payload?.isRedFlameUnlock) {
@@ -70,6 +76,7 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
       ticks: 130,
       gravity: 1.05,
       scalar: 0.9,
+      disableForReducedMotion: true,
       origin: { x: 0.16, y: 0.62 },
       colors,
     });
@@ -83,12 +90,20 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
         ticks: 120,
         gravity: 1.05,
         scalar: 0.85,
+        disableForReducedMotion: true,
         origin: { x: 0.84, y: 0.62 },
         colors,
       });
     }, 260);
 
-    return () => window.clearTimeout(t);
+    return () => {
+      window.clearTimeout(t);
+      try {
+        confetti.reset();
+      } catch {
+        // ignore in non-canvas environments
+      }
+    };
   }, [payload]);
 
   if (!payload) return null;
@@ -248,11 +263,16 @@ export const LevelCelebrationModal: React.FC<LevelCelebrationModalProps> = ({
                 </div>
                 {/* Phase 2 (1.3s -> 3s): User's crisp Red Flame PNG bursting through */}
                 <div className="absolute inset-0 flex items-center justify-center animate-flame-red-phase pointer-events-none">
-                  <img
-                    src="/icons/flame.png"
-                    alt="Unlocked Red Flame"
-                    className="w-[126px] h-[126px] object-contain"
-                  />
+                  {flameImgFailed ? (
+                    <Flame className="w-[114px] h-[114px] text-red-500 fill-red-400 stroke-[1.6]" />
+                  ) : (
+                    <img
+                      src={assetUrl('icons/flame.png')}
+                      alt="Unlocked Red Flame"
+                      onError={() => setFlameImgFailed(true)}
+                      className="w-[126px] h-[126px] object-contain"
+                    />
+                  )}
                 </div>
               </div>
 

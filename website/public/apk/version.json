@@ -1,289 +1,340 @@
 {
-  "versionCode": 24,
-  "versionName": "2.0.23",
-  "apkUrl": "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-  "sha256": "d3e9cbdebf79bba33e2e90c8771a1e9f0060c2415438343b117c2f6dbb387489",
-  "notes": "Full habit titles, SSJ 2 electric sparks, SSJ 3 light flames, permanent NoFap Red Flame, badge/timer fit & clean Fall Log cards.",
-  "updatedAt": "2026-12-25T08:52:59Z",
-  "releases": [
-    {
-      "versionCode": 24,
-      "versionName": "2.0.23",
-      "updatedAt": "2026-12-25T08:52:59Z",
-      "points": [
-        "Habit Detail header now wraps long habit titles in full without truncation (e.g. \"No Snap Request & Accounts\")",
-        "Added subtle crackling cyan-blue electric lightning sparks inside SSJ 2 progress bars (Day 70+)",
-        "Added soft light-opacity rising golden flames inside SSJ 3 progress bars (Day 90+)",
-        "Kept custom Red Flame icon on NoFap/flame habits even after reaching Day 50+ Super Saiyan (with golden halo ring)",
-        "Fixed SSJ 1/2/3 badge clipping and auto-scaled 4-digit hour timers so 1200:xx:xx / 2160:xx:xx fit cleanly on narrow screens",
-        "Redesigned Fall & Restart Log cards with spacious layout, clean XP pill, quote box, and fixed \"1 day\" singular grammar"
-      ]
-    },
-    {
-      "versionCode": 23,
-      "versionName": "2.0.22",
-      "updatedAt": "2026-12-23T20:35:59Z",
-      "points": [
-        "Onboarding greets first-time guests as \"Hi, Friend!\" with clean spacing above Slide 0 & below hanging mascot on Slide 3",
-        "Added native Android TimoraSharePlugin: Save PNG writes directly to Gallery (Pictures/Timora) with Open button, and Share Story opens native chooser with real image preview",
-        "Demo +1 Day Tester now launches an isolated Sandbox Workspace (never touches real habits or Firestore cloud backup)",
-        "Auto-clears \"Full-screen notifications\" alarm warning immediately when returning after granting permission"
-      ]
-    },
-    {
-      "versionCode": 22,
-      "versionName": "2.0.21",
-      "updatedAt": "2026-12-23T20:15:58Z",
-      "points": [
-        "Added dedicated Account tab in bottom navigation beside Settings (Profile, Backup, 40 Achievements, XP Shop & Story Share)",
-        "New frosted-glass Profile Card dynamically matches the equipped Greeting Card theme (all 8 themes)",
-        "De-cluttered Settings tab and moved Loving Timora 5-star Share & Rate card to the top",
-        "Removed haptic vibration feedback on fingerprint and unlock completion inside App Lock"
-      ]
-    },
-    {
-      "versionCode": 21,
-      "versionName": "2.0.20",
-      "updatedAt": "2026-12-23T20:00:45Z",
-      "points": [
-        "Fixed infinite biometric popup glitch loop (atomic native guard + single auto-prompt per lock session + stable callback refs)",
-        "App Lock now resets automatically on every app update so users are never trapped and re-configure fresh",
-        "Redesigned Lock Screen with cute pastel cloud theme, reacting companion mascot, and frosted rounded keypad",
-        "Added #18 Shareable Milestone Story Card (dark & neon-lime spline card with real 1080x1920 PNG save & share)",
-        "Fixed badges on Profile: pinned/featured achievement pill & earned trophy strip shown on Settings, Today bar, and Evolution sheet"
-      ]
-    },
-    {
-      "versionCode": 20,
-      "versionName": "2.0.19",
-      "updatedAt": "2026-12-23T19:46:27Z",
-      "points": [
-        "40 live-calculated Achievements wall across 5 categories (Streaks, Forms, Discipline, Grit, XP & Shop)",
-        "XP Cosmetic Shop with 8 layered frosted ticket greeting cards & 6 title badges (spending XP never lowers level)",
-        "Native Android Biometric (Fingerprint/Face) + salted SHA-256 4-digit PIN App Lock with resume protection",
-        "Added Coming soon feature roadmap card in Settings (Dark Mode, Sound Packs, Drag/Groups, Friend Rooms, Export)"
-      ]
-    },
-    {
-      "versionCode": 19,
-      "versionName": "2.0.18",
-      "updatedAt": "2026-12-23T18:58:09Z",
-      "points": [
-        "Replaced the 4 mismatched PNG icons with 48 uniform MIT-licensed Tabler vector icons (offline bundled)",
-        "Added Social & Media icons: Instagram, Snapchat, Facebook, YouTube, TikTok, X, Reddit, WhatsApp, Discord, Telegram, Netflix, Twitch",
-        "Added Food, Drink, Habits & Mind icons plus category filter tabs (All / Social / Food / Habits / Mind) in Add Habit sheet",
-        "Deleted the 4 old PNG files (snapchat, insta, fb, junk-food); kept custom red flame.png for Day 9+ transformation"
-      ]
-    },
-    {
-      "versionCode": 18,
-      "versionName": "2.0.17",
-      "updatedAt": "2026-12-23T17:50:37Z",
-      "points": [
-        "Custom habit icons added from public/icons (Flame, Snapchat, Instagram, Facebook, Junk Food)",
-        "Day 9 Red Flame transformation with 3-second normal-to-red morph animation and completion popup",
-        "Restored onboarding profile wizard & locked chosen gender while allowing non-destructive preview",
-        "Fixed broken Google profile photo fallback in Settings with clean initial avatar"
-      ]
-    },
-    {
-      "versionCode": 17,
-      "versionName": "2.0.16",
-      "updatedAt": "2026-12-22T22:30:07Z",
-      "points": [
-        "Fixed double-overlapping alarm ringtone by using the single FLAG_INSISTENT alarm notification as audio/vibration owner (45s safety auto-silence)",
-        "Fixed notification Dismiss action to immediately close both sound and the full-screen TimoraAlarmActivity overlay",
-        "Removed deprecated ACQUIRE_CAUSES_WAKEUP WakeLock flag (screen wake handled cleanly via showWhenLocked/turnScreenOn)",
-        "Fixed locked-screen Open Timora race using KeyguardDismissCallback.onDismissSucceeded() so Timora opens cleanly after unlock",
-        "Fixed Android 14+ permission settings order (checks full-screen intent before exact alarm) and added launch-time re-registration for guest/local daily alarms"
-      ]
-    },
-    {
-      "versionCode": 16,
-      "versionName": "2.0.15",
-      "updatedAt": "2026-12-22T22:20:14Z",
-      "points": [
-        "Replaced silent notification reminder with a real native Android Alarm Overlay Engine (AlarmManager.setAlarmClock + full-screen TimoraAlarmActivity with alarm sound, vibration, Open Timora & Dismiss buttons)",
-        "Fixed notification channel importance (now IMPORTANCE_HIGH timora-daily-alarm-v2) and monochrome vector notification icon (ic_stat_timora)",
-        "Added Boot/Time/Update receiver so daily alarms stay scheduled across phone restarts and app updates",
-        "Added 'Test 5s' alarm button and one-tap 'Allow overlay permission' helper inside Settings -> Daily Reminder"
-      ]
-    },
-    {
-      "versionCode": 15,
-      "versionName": "2.0.14",
-      "updatedAt": "2026-12-22T22:09:49Z",
-      "points": [
-        "Fixed transparent overlapping update popup (replaced invalid Tailwind v3 bg-white/96 with solid crisp bg-white) and refined compact layout so version & Update button never truncate or bleed over the header",
-        "Fixed invalid bg-white/92 opacity class on Onboarding Skip pill button"
-      ]
-    },
-    {
-      "versionCode": 14,
-      "versionName": "2.0.13",
-      "updatedAt": "2026-12-22T22:02:35Z",
-      "points": [
-        "Fixed Android app crash ('keeps stopping') on Sign Out / Account Delete by initializing GoogleSignInClient safely before GoogleAuth.signOut() and signing out of Firebase Auth first",
-        "Added a clean Login button directly in the main page (Today) top header whenever signed out so you land right back in the app after logging out"
-      ]
-    },
-    {
-      "versionCode": 13,
-      "versionName": "2.0.12",
-      "updatedAt": "2026-12-22T21:44:14Z",
-      "points": [
-        "Fixed Sign Out getting stuck when cloud backup is offline or slow — added timeouts, clear rose error banner, and safe \"Sign out anyway\" fallback",
-        "Replaced horizontal ruler with a silky-smooth minimal vertical scroll-snap Wheel Time Picker (HH:MM:SS AM/PM) in Break a habit / Edit sheet",
-        "Replaced Android default dark clock in Daily Reminder with a clean light-theme Timora Wheel Time Picker modal with quick presets",
-        "Moved Habit Bar Milestones (7d -> 365d) and Character Evolution (Lv 1 -> 100) into a dedicated Guide sheet inside Settings",
-        "Added in-app Privacy Policy sheet pointing to live legal pages on timora-ari.vercel.app (Privacy, Terms, Disclaimer, Refund, Delete Account, About & Contact)",
-        "Added Arigato Labs branding footer & About Arigato Labs modal with official logos and copyright notice"
-      ]
-    },
-    {
-      "versionCode": 12,
-      "versionName": "2.0.11",
-      "updatedAt": "2026-12-22T19:04:00Z",
-      "points": [
-        "Manual Sync now safely runs pull -> merge -> push (removed destructive remote pruning and null profile overwrites)",
-        "Added conflict-safe updatedAtMs merge & deletedAtMs tombstones so Fall resets and deletes never resurrect across devices",
-        "Added per-account offline pending sync queue with automatic online retry and safe Sign Out flush checks",
-        "Fixed live 24h timer auto-complete cloud sync (no stale auth closure) and guarded uploads during Clear All / Account Delete",
-        "Fixed Archive to pause quit timers (archivedAtMs) so unarchiving never adds phantom days, and preserved Calendar history on Fall",
-        "Re-scheduled local Daily Reminder notifications after cloud hydration and fixed Demo Mode auth-ready check, Back/Date listeners, login nudge scheduling, sheet drag reset, and OTA silent-check/web download handling"
-      ]
-    },
-    {
-      "versionCode": 11,
-      "versionName": "2.0.10",
-      "updatedAt": "2026-12-22T18:49:00Z",
-      "points": [
-        "Split Ruler Time Picker into 3 independent horizontal tracks (Hour 00-23, Min 00-59, Sec 00-59) so each moves freely without affecting the others",
-        "Fixed midnight clamping bug — picking a time ahead of Now automatically shifts to Yesterday so sliders never snap back or freeze",
-        "Switched all live timer digits (HH:MM:SS) from serif to crisp geometric Plus Jakarta Sans with tabular numerals"
-      ]
-    },
-    {
-      "versionCode": 10,
-      "versionName": "2.0.9",
-      "updatedAt": "2026-12-22T18:39:00Z",
-      "points": [
-        "Restricted Demo +1 Day testing strictly to admin account kumardevanshu3001@gmail.com (hidden for guests & all other users)",
-        "Added horizontal tick-ruler Clock Picker inside Break a habit / Edit sheet with Today, Yesterday, custom date, blue needle capsule, and -5m/+5m/Now controls",
-        "Updated Break a habit live preview card to match the new right-side serif HH:MM:SS timer and X/7 layout",
-        "Added support for backdating habit start time so timers & days calculate immediately upon creation"
-      ]
-    },
-    {
-      "versionCode": 9,
-      "versionName": "2.0.8",
-      "updatedAt": "2026-12-22T18:30:00Z",
-      "points": [
-        "Moved live timer to the right side in medium-bold serif font (HH:MM:SS format, e.g. 34:34:56 / 48:02:34)",
-        "Stacked compact day progress (e.g. 2/7, 9/11) cleanly underneath the timer",
-        "Removed resting Fall button clutter — swiping LEFT now reveals BOTH Fall (amber) and Delete (red) side-by-side",
-        "Added simple press-and-hold popup showing 'X days+' (e.g. '2 days+') portaled cleanly above any habit card"
-      ]
-    },
-    {
-      "versionCode": 8,
-      "versionName": "2.0.7",
-      "updatedAt": "2026-12-22T18:10:00Z",
-      "points": [
-        "Converted habits from manual check-ins to real-time 24h Quit Timers (every full 24h automatically completes +1 Day)",
-        "Removed tick marks and top date switcher — replaced with clean 'Timora • Live 24h' header and live ticking timers",
-        "Added 'Fall' button & Log a Fall modal requiring a trigger reason, applying transparent XP penalty, restarting timer at 00h 00m 00s",
-        "Added 'Fall & Restart Log' history inside each habit showing exact date, duration lasted, reason, and -XP penalty",
-        "Added Fall Penalties row inside Overall Level Sheet XP breakdown & Firestore sync support",
-        "Fixed celebrations so EVERY overall level-up (Lv 2, Lv 3, Lv 4...) triggers a Congratulations modal (plus Evolution unlocks every 10th level)",
-        "Anchored the Slide 3 hanging mascot's raised fist directly onto the blue ribbon's ending dot (appears smoothly when line completes)",
-        "Expanded NoFap detector keywords (incl. sperm, semen, ejaculation, nightfall, wet dreams, etc.) and synced live timer inside Fire Streak"
-      ]
-    },
-    {
-      "versionCode": 7,
-      "versionName": "2.0.6",
-      "updatedAt": "2026-12-22T17:36:00Z",
-      "points": [
-        "Added real transparent Girl Stage 7 Golden Knight artwork (Boy 10/10 & Girl 10/10 complete!)",
-        "Extended cumulative habit milestone ladder all the way from 150d to 365d (170, 190, 210, 217, 240, 270, 300, 330, 365d)",
-        "Added 25+ keyword NoFap / Save Dhatu / retention detector with Iron Will Mode motivational popup",
-        "Unlocked animated Fireball tab in bottom nav at Day 9+ with a dedicated glowing Fire Streak screen & 7-day rolling pill strip",
-        "Restored the swinging hanging mascot above Welcome on Onboarding Slide 3",
-        "Updated past-date navigation pill to 'Go Today' and counter to selected date (no repeated 'Today' label)",
-        "Added snappy Lenis smooth scrolling (smooth wheel, full-speed native Android touch)",
-        "Fixed OTA update edge case where cancelling a download blocked subsequent update checks"
-      ]
-    },
-    {
-      "versionCode": 6,
-      "versionName": "2.0.5",
-      "updatedAt": "2026-12-22T16:45:00Z",
-      "points": [
-        "Real scroll-driven onboarding line (no auto-slide) with continuous SVG path across all 4 slides and Scroll down button",
-        "Google-only Sign-In (Email auth removed) with direct launch into clean app and smart 2x/day login reminder (5-6h gap)",
-        "Removed all pre-filled sample data and Restore Sample Habits; strict per-account local & cloud isolation",
-        "Swipe left/right on date header (plus < / > arrows and Today pill) to check or update previous days",
-        "Swipe left on a habit bar for Delete (right) and swipe right for Edit (left)",
-        "Replaced missing Girl Stage 7 chibi placeholder with clean mystery '?' crest until artwork is added",
-        "Re-triggers the intro scroll story once after app update while preserving existing user habits",
-        "Added generous top status-bar spacing and crisp active highlight for Stage 1-10 preview pills"
-      ]
-    },
-    {
-      "versionCode": 5,
-      "versionName": "2.0.4",
-      "updatedAt": "2026-12-22T15:50:00Z",
-      "points": [
-        "Fixed cloud sync race condition, guest-cloud merge, profile/reminder sync, and permanent delete sync",
-        "Added in-app Account Deletion flow with re-authentication and Privacy Policy links",
-        "Added SHA-256 checksum, HTTPS host allowlist, signing-certificate verification, and cancel button for updates",
-        "Split Play vs sideload Android flavors (Play build excludes REQUEST_INSTALL_PACKAGES and self-updater)",
-        "Added real local notifications for Daily Reminders (with Android 13+ permission handling)",
-        "Clean new-user start at Level 1 / Day 0 with Demo Mode off by default and confirmations on destructive actions",
-        "Added Android hardware Back button stack, ErrorBoundary, reactive midnight date refresh, and celebration queue",
-        "Fixed undo bestDays bug, archived check-in guard, Calendar month browsing, and Onboarding Slide 3 layout"
-      ]
-    },
-    {
-      "versionCode": 4,
-      "versionName": "2.0.3",
-      "updatedAt": "2026-12-22T15:05:00Z",
-      "points": [
-        "19 real transparent Boy & Girl Evolution artworks live (Boy 10/10, Girl 9/10; Stage 7 Girl placeholder until added)",
-        "Bespoke stage-matched animations, auras, lightning sparks & rising motes",
-        "Real artwork thumbnails + locked silhouettes inside Evolution Roadmap",
-        "Clean Stage 1-10 Preview inside Evolution Path"
-      ]
-    },
-    {
-      "versionCode": 3,
-      "versionName": "2.0.2",
-      "updatedAt": "2026-12-22T14:00:00Z",
-      "points": [
-        "Level 1 to 100 RPG progression with 10 character evolutions every 10th level",
-        "First-time personalization onboarding with anime motivation quotes",
-        "Clean matte pastel habit bars and friendly XP breakdown"
-      ]
-    },
-    {
-      "versionCode": 2,
-      "versionName": "2.0.1",
-      "updatedAt": "2026-12-22T13:32:00Z",
-      "points": [
-        "Google Sign-In, Email Auth & automatic Firestore cloud sync",
-        "App name updated to Timora - Break Your Habits",
-        "Extended habit bar ladder up to 150d"
-      ]
-    },
-    {
-      "versionCode": 1,
-      "versionName": "2.0.0",
-      "updatedAt": "2026-12-22T10:35:00Z",
-      "points": [
-        "19 custom flame mascots with bespoke animations",
-        "Cumulative pastel habit bars and native Android OTA update engine"
-      ]
-    }
-  ]
+    "versionCode":  30,
+    "versionName":  "2.0.29",
+    "apkUrl":  "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
+    "sha256":  "eea23dfe25c4eb5a8d6877b30cba00c2e471f05a95198b727700e871fb1f076f",
+    "notes":  "No more repeated welcome screen after updates, cleaner offline privacy, better Fall calendar updates, and smarter habit detection.",
+    "updatedAt":  "2026-12-26T09:16:14Z",
+    "releases":  [
+                     {
+                         "versionCode":  30,
+                         "versionName":  "2.0.29",
+                         "updatedAt":  "2026-12-26T09:16:14Z",
+                         "points":  [
+                                        "Returning users now go straight to their habits after updates instead of seeing the welcome flow again",
+                                        "Deleted habits no longer keep private titles, notes, or slip details inside offline backup queues",
+                                        "New habits added right after Clear All now always stay saved safely",
+                                        "Logging a Fall now clears today on the calendar while keeping earlier clean days",
+                                        "XP Shop cards, title badges, and your pinned badge now save inside your local account backup too",
+                                        "Store builds now use standard daily reminder notifications without full-screen alarm permissions",
+                                        "Improved Story Card saving and sharing safety, plus better fallback when sharing fails on web",
+                                        "Reduced false-positive habit popups for unrelated words like PRN or yoga terms",
+                                        "Added a calmer 45-second pause before showing a backup reminder after opening in the afternoon",
+                                        "Cleaner error safety for unexpected numbers and removed unused legacy sign-in code"
+                                    ]
+                     },
+                     {
+                         "versionCode":  29,
+                         "versionName":  "2.0.28",
+                         "updatedAt":  "2026-12-26T09:06:35Z",
+                         "points":  [
+                                        "Deleted habits now remove your private titles, notes, and slip history from cloud backup too",
+                                        "Your unlocked XP Shop cards, title badges, and pinned achievement now back up and restore across phones",
+                                        "Archived habits now truly keep their earned XP and level on your home screen",
+                                        "Pressing Back or Escape now closes only the top popup instead of closing everything at once",
+                                        "Cancelled swipe gestures from calls or notifications no longer close open sheets by mistake",
+                                        "Account deletion now confirms your sign-in first and checks all cloud records before erasing",
+                                        "Signing out or deleting an account now clears saved cloud data from the device",
+                                        "Fixed date stamps late at night so local dates match your phone clock accurately",
+                                        "Made app updates even stricter by checking the official source and safety seal before downloading",
+                                        "Fixed rare sign-in glitches and kept Google sign-in permissions minimal"
+                                    ]
+                     },
+                     {
+                         "versionCode":  28,
+                         "versionName":  "2.0.27",
+                         "updatedAt":  "2026-12-26T08:58:50Z",
+                         "points":  [
+                                        "Rewrote all app update notes and messages in simple, easy-to-read English",
+                                        "Archiving a habit now keeps its earned XP and unlocked badges alongside past slips",
+                                        "Fixed the No Netflix Binge quick idea so it picks the right Peach color",
+                                        "Fire Streak tab and Share Story Card now always show your live streak count and wrap long text cleanly",
+                                        "Share Card errors now appear in red instead of green and Gallery open errors are handled smoothly",
+                                        "XP Shop now formats large XP amounts nicely and clears old popups when closed",
+                                        "Made reminder presets, time buttons, and Settings controls larger and easier to tap",
+                                        "Added safer checks for unexpected numbers so levels, badges, and evolutions always stay accurate",
+                                        "Made unknown habit icons fall back to a neutral flame icon and kept app icons reliable across screens",
+                                        "Made store releases default to safer settings without direct-download updater permissions"
+                                    ]
+                     },
+                     {
+                         "versionCode":  27,
+                         "versionName":  "2.0.26",
+                         "updatedAt":  "2026-12-26T08:39:58Z",
+                         "points":  [
+                                        "Improved age check during setup so it stays clear and accurate",
+                                        "Fixed the welcome screen line animation so it draws smoothly from start to finish",
+                                        "Made scrolling smoother on the welcome story and added easier Back support when editing your profile",
+                                        "Made the dot buttons larger and easier to tap on the welcome screen",
+                                        "Fixed the time picker wheels so changing one wheel never resets another, and limited start dates to the last 10 years",
+                                        "Added swipe-to-close on Privacy Policy and fixed the steps for deleting your account",
+                                        "Made celebrations smoother and added reduced-motion support for confetti",
+                                        "Cleaned up text and button sizes inside the Level details sheet"
+                                    ]
+                     },
+                     {
+                         "versionCode":  26,
+                         "versionName":  "2.0.25",
+                         "updatedAt":  "2026-12-26T08:36:18Z",
+                         "points":  [
+                                        "Kept your private habits, streaks, and notes off automatic phone cloud backups for extra privacy",
+                                        "Added a safer recovery screen with a two-step confirmation before erasing local data",
+                                        "Cleared typed passwords automatically when closing confirmation popups and added Enter-key support",
+                                        "Made habit history dates safer so unusual date formats never cause a crash",
+                                        "Prevented accidental double-taps when logging a Fall or deleting a habit, added an Archive instead option, and let reason chips add together",
+                                        "Made habit card swiping cleaner so only one card stays open at a time and hidden buttons cannot be tapped by mistake",
+                                        "Added swipe-to-close to the Guide sheet and cleaned up milestone labels and colors",
+                                        "Locked developer test tools strictly out of regular store releases"
+                                    ]
+                     },
+                     {
+                         "versionCode":  25,
+                         "versionName":  "2.0.24",
+                         "updatedAt":  "2026-12-26T08:30:02Z",
+                         "points":  [
+                                        "Upgraded App Lock protection and hid your habits screen from the recent apps preview",
+                                        "Added a wait timer after repeated wrong PIN attempts to keep your vault safe",
+                                        "App Lock now stays turned on after app updates, with a safe Forgot PIN option",
+                                        "Changing your PIN or fingerprint setting now asks for your current PIN first",
+                                        "Fixed the live preview bar when adding or editing a habit so it shows your real next milestone",
+                                        "Made Privacy, Terms, and support links open smoothly, and added a Terms link on the Sign-In screen",
+                                        "Hid raw age on the Account card, added a Retry sync button, and improved Calendar speed and button sizes"
+                                    ]
+                     },
+                     {
+                         "versionCode":  24,
+                         "versionName":  "2.0.23",
+                         "updatedAt":  "2026-12-25T08:52:59Z",
+                         "points":  [
+                                        "Long habit titles now wrap cleanly in Habit Details instead of getting cut off",
+                                        "Added gentle electric sparks inside Day 70+ gold progress bars",
+                                        "Added soft rising flame effects inside Day 90+ gold progress bars",
+                                        "Kept the red flame icon on flame habits even after reaching Day 50+ tiers",
+                                        "Fixed tier badges and 4-digit hour timers so they fit neatly on smaller screens",
+                                        "Redesigned Fall \u0026 Restart Log cards with more breathing room and fixed \"1 day\" wording"
+                                    ]
+                     },
+                     {
+                         "versionCode":  23,
+                         "versionName":  "2.0.22",
+                         "updatedAt":  "2026-12-23T20:35:59Z",
+                         "points":  [
+                                        "First-time guests are greeted as \"Hi, Friend!\" with cleaner spacing on the welcome slides",
+                                        "Saving a Milestone Story Card now saves directly to your Gallery with a quick Open button",
+                                        "Sharing a Story Card opens your phone share sheet with a real image preview",
+                                        "Developer Demo mode now opens in a separate test space so your real habits stay untouched",
+                                        "The reminder permission warning now clears automatically right after you allow it"
+                                    ]
+                     },
+                     {
+                         "versionCode":  22,
+                         "versionName":  "2.0.21",
+                         "updatedAt":  "2026-12-23T20:15:58Z",
+                         "points":  [
+                                        "Added a dedicated Account tab next to Settings for Profile, Backup, Achievements, XP Shop, and Story Share",
+                                        "Your Profile Card now matches the theme of your equipped Greeting Card",
+                                        "Simplified Settings and moved the Loving Timora Share \u0026 Rate card to the top",
+                                        "Removed extra vibration when unlocking with fingerprint inside App Lock"
+                                    ]
+                     },
+                     {
+                         "versionCode":  21,
+                         "versionName":  "2.0.20",
+                         "updatedAt":  "2026-12-23T20:00:45Z",
+                         "points":  [
+                                        "Fixed the fingerprint prompt repeating in a loop inside App Lock",
+                                        "Refreshed the Lock Screen with a calm cloud look, reacting mascot, and rounded keypad",
+                                        "Added a shareable Milestone Story Card you can save and post as an image",
+                                        "Your pinned badge and earned trophies now show clearly on your profile and home screen"
+                                    ]
+                     },
+                     {
+                         "versionCode":  20,
+                         "versionName":  "2.0.19",
+                         "updatedAt":  "2026-12-23T19:46:27Z",
+                         "points":  [
+                                        "Added 40 Achievements across 5 categories as you build streaks and discipline",
+                                        "Added a free XP Shop with 8 Greeting Card themes and 6 title badges (no real money needed)",
+                                        "Added optional App Lock with fingerprint, face unlock, or a 4-digit PIN",
+                                        "Added a Coming soon card in Settings previewing upcoming features"
+                                    ]
+                     },
+                     {
+                         "versionCode":  19,
+                         "versionName":  "2.0.18",
+                         "updatedAt":  "2026-12-23T18:58:09Z",
+                         "points":  [
+                                        "Added 48 crisp, matching habit icons bundled directly inside the app",
+                                        "Included popular social, media, food, drink, habit, and mind icons",
+                                        "Added category tabs (All, Social, Food, Habits, Mind) when creating a habit",
+                                        "Kept the custom red flame icon for Day 9+ fire streaks"
+                                    ]
+                     },
+                     {
+                         "versionCode":  18,
+                         "versionName":  "2.0.17",
+                         "updatedAt":  "2026-12-23T17:50:37Z",
+                         "points":  [
+                                        "Added custom icons for popular habits",
+                                        "Added the Day 9 red flame upgrade with a short flame animation and popup",
+                                        "Brought back the setup wizard and kept your chosen character while letting you preview both",
+                                        "Fixed missing profile photos by showing a clean initial letter instead"
+                                    ]
+                     },
+                     {
+                         "versionCode":  17,
+                         "versionName":  "2.0.16",
+                         "updatedAt":  "2026-12-22T22:30:07Z",
+                         "points":  [
+                                        "Fixed reminder alarms playing two sounds at once",
+                                        "Tapping Dismiss now stops both the sound and the alarm screen right away",
+                                        "Made opening Timora from the lock screen smoother and more reliable",
+                                        "Improved the order of permission checks and kept daily reminders active after restarts"
+                                    ]
+                     },
+                     {
+                         "versionCode":  16,
+                         "versionName":  "2.0.15",
+                         "updatedAt":  "2026-12-22T22:20:14Z",
+                         "points":  [
+                                        "Upgraded daily reminders with a full-screen alarm alert, sound, vibration, and Open/Dismiss buttons",
+                                        "Updated the reminder alert icon and priority so check-ins stand out clearly",
+                                        "Reminders now stay scheduled after phone restarts and app updates",
+                                        "Added a Test 5s button and permission helper inside Daily Reminder settings"
+                                    ]
+                     },
+                     {
+                         "versionCode":  15,
+                         "versionName":  "2.0.14",
+                         "updatedAt":  "2026-12-22T22:09:49Z",
+                         "points":  [
+                                        "Made the floating update banner solid and crisp so text never bleeds through",
+                                        "Improved spacing so the version number and Update button fit cleanly on every screen",
+                                        "Made the Skip button on the welcome screen easier to read"
+                                    ]
+                     },
+                     {
+                         "versionCode":  14,
+                         "versionName":  "2.0.13",
+                         "updatedAt":  "2026-12-22T22:02:35Z",
+                         "points":  [
+                                        "Fixed an app crash when signing out or deleting an account on Android",
+                                        "Added a clear Login button in the top header whenever you are signed out"
+                                    ]
+                     },
+                     {
+                         "versionCode":  13,
+                         "versionName":  "2.0.12",
+                         "updatedAt":  "2026-12-22T21:44:14Z",
+                         "points":  [
+                                        "Fixed Sign Out getting stuck on slow or offline networks, with a clear message and safe fallback",
+                                        "Added a smooth scroll-wheel time picker when creating or editing a habit",
+                                        "Updated the Daily Reminder picker to a clean light-theme wheel with quick presets",
+                                        "Moved the Milestone and Evolution Guide into Settings",
+                                        "Added an in-app Privacy Policy sheet linking to all legal pages",
+                                        "Added Arigato Labs info and copyright footer"
+                                    ]
+                     },
+                     {
+                         "versionCode":  12,
+                         "versionName":  "2.0.11",
+                         "updatedAt":  "2026-12-22T19:04:00Z",
+                         "points":  [
+                                        "Cloud Sync now merges changes safely across devices without wiping newer habits",
+                                        "Saved edits, slips, and deletes stay consistent across devices",
+                                        "Added an offline queue so changes sync automatically once you are back online",
+                                        "Fixed live timer progress syncing automatically to your cloud backup",
+                                        "Archived habits now pause their timer so they do not gain extra days while paused",
+                                        "Restored daily reminders properly after signing back in and improved overall smoothness"
+                                    ]
+                     },
+                     {
+                         "versionCode":  11,
+                         "versionName":  "2.0.10",
+                         "updatedAt":  "2026-12-22T18:49:00Z",
+                         "points":  [
+                                        "Split hours, minutes, and seconds into separate tracks so each scrolls smoothly on its own",
+                                        "Picking a time later than right now automatically switches to Yesterday",
+                                        "Switched live timers to a cleaner, easier-to-read number font"
+                                    ]
+                     },
+                     {
+                         "versionCode":  10,
+                         "versionName":  "2.0.9",
+                         "updatedAt":  "2026-12-22T18:39:00Z",
+                         "points":  [
+                                        "Limited developer demo testing mode strictly to the creator account",
+                                        "Added an easier clock picker with Today, Yesterday, custom date, and quick -5m / +5m / Now buttons",
+                                        "Updated the live habit preview card to match the new timer layout",
+                                        "Added support for choosing an earlier start time when creating a habit"
+                                    ]
+                     },
+                     {
+                         "versionCode":  9,
+                         "versionName":  "2.0.8",
+                         "updatedAt":  "2026-12-22T18:30:00Z",
+                         "points":  [
+                                        "Moved the live timer to the right side of each habit card for quicker reading",
+                                        "Placed the day count cleanly underneath each timer",
+                                        "Swiping left now shows both Fall and Delete buttons side by side",
+                                        "Pressing and holding any habit card shows a quick popup with total clean days"
+                                    ]
+                     },
+                     {
+                         "versionCode":  8,
+                         "versionName":  "2.0.7",
+                         "updatedAt":  "2026-12-22T18:10:00Z",
+                         "points":  [
+                                        "Habits now run on live 24-hour timers that automatically add +1 Day every 24 hours",
+                                        "Replaced manual check boxes with a clean live header and ticking timers",
+                                        "Added a Fall button with a reason log, XP adjustment, and fresh timer restart",
+                                        "Added a Fall \u0026 Restart history inside each habit showing dates, streaks, and notes",
+                                        "Added Fall summary details inside the Level sheet and cloud backup",
+                                        "Every overall level-up now shows a Congratulations popup, plus evolutions every 10 levels",
+                                        "Aligned the hanging mascot smoothly onto the welcome line and widened habit keyword detection"
+                                    ]
+                     },
+                     {
+                         "versionCode":  7,
+                         "versionName":  "2.0.6",
+                         "updatedAt":  "2026-12-22T17:36:00Z",
+                         "points":  [
+                                        "Added the final Stage 7 Girl artwork ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â all 10 Boy and 10 Girl stages are now complete",
+                                        "Extended habit milestones all the way up to 365 days",
+                                        "Added broader private-habit keyword detection with an encouraging start message",
+                                        "Unlocked the animated Fire Streak tab in the bottom bar starting at Day 9",
+                                        "Brought back the swinging mascot on the final welcome slide",
+                                        "Improved date labels and added smoother scrolling throughout the app",
+                                        "Fixed an issue where cancelling an update download blocked future checks"
+                                    ]
+                     },
+                     {
+                         "versionCode":  6,
+                         "versionName":  "2.0.5",
+                         "updatedAt":  "2026-12-22T16:45:00Z",
+                         "points":  [
+                                        "Made the welcome line animation follow your scroll across all 4 slides",
+                                        "Switched to simple Google Sign-In with gentle twice-daily backup reminders",
+                                        "Removed pre-filled sample habits and kept each account completely separate",
+                                        "Added swipe left and right on dates to browse earlier days easily",
+                                        "Swipe left on a habit to delete and swipe right to edit",
+                                        "Refreshed the intro story once after updating while keeping your existing habits safe",
+                                        "Added cleaner top spacing and clearer stage preview highlights"
+                                    ]
+                     },
+                     {
+                         "versionCode":  5,
+                         "versionName":  "2.0.4",
+                         "updatedAt":  "2026-12-22T15:50:00Z",
+                         "points":  [
+                                        "Improved cloud backup reliability and prevented old data from overwriting new habits",
+                                        "Added an in-app option to delete your account and cloud data anytime",
+                                        "Made app updates safer with automatic checks and a cancel download button",
+                                        "Added separate store and direct-download update handling",
+                                        "Added daily reminder notifications with permission support on newer phones",
+                                        "Started new users cleanly at Level 1 with confirmations before major actions",
+                                        "Added smoother Android Back button support, midnight refresh, and calendar month browsing"
+                                    ]
+                     }
+                 ]
 }

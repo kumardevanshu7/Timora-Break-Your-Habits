@@ -1,6 +1,7 @@
-import React from 'react';
-import { CalendarDays, Clock, Plus, Settings, User } from 'lucide-react';
+import React, { useState } from 'react';
+import { CalendarDays, Clock, Flame, Plus, Settings, User } from 'lucide-react';
 import type { ActiveTab } from '../types';
+import { assetUrl } from '../utils/assetUrl';
 import { hapticTap } from '../utils/haptics';
 
 interface BottomNavProps {
@@ -18,18 +19,30 @@ interface BottomNavProps {
 const AnimatedFireballIcon: React.FC<{ active: boolean; compact: boolean }> = ({
   active,
   compact,
-}) => (
-  <img
-    src="/icons/flame.png"
-    alt=""
-    aria-hidden="true"
-    className={`${compact ? 'w-[18px] h-[18px]' : 'w-[20px] h-[20px]'} object-contain animate-fire-flicker ${
-      active
-        ? 'drop-shadow-[0_2px_6px_rgba(239,68,68,0.65)]'
-        : 'drop-shadow-[0_1px_4px_rgba(239,68,68,0.4)]'
-    }`}
-  />
-);
+}) => {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <Flame
+        aria-hidden="true"
+        className={`${compact ? 'w-[18px] h-[18px]' : 'w-[20px] h-[20px]'} text-[#EA580C] fill-orange-400 animate-fire-flicker`}
+      />
+    );
+  }
+  return (
+    <img
+      src={assetUrl('icons/flame.png')}
+      alt=""
+      aria-hidden="true"
+      onError={() => setFailed(true)}
+      className={`${compact ? 'w-[18px] h-[18px]' : 'w-[20px] h-[20px]'} object-contain animate-fire-flicker ${
+        active
+          ? 'drop-shadow-[0_2px_6px_rgba(239,68,68,0.65)]'
+          : 'drop-shadow-[0_1px_4px_rgba(239,68,68,0.4)]'
+      }`}
+    />
+  );
+};
 
 /**
  * Floating pill bottom navigation bar + circular green "+" button.
@@ -70,6 +83,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               <button
                 key={id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 aria-label={
                   isFire
                     ? `Fire streak ${fireStreakDays} days`

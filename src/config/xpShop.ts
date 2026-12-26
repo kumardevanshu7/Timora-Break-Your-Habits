@@ -326,7 +326,10 @@ const PROFILE_GLASS_BY_CARD: Record<string, ProfileGlassTheme> = {
 };
 
 export function getProfileGlassTheme(cardId: string | undefined): ProfileGlassTheme {
-  return (cardId && PROFILE_GLASS_BY_CARD[cardId]) || PROFILE_GLASS_BY_CARD[DEFAULT_CARD_ID];
+  if (cardId && Object.prototype.hasOwnProperty.call(PROFILE_GLASS_BY_CARD, cardId)) {
+    return PROFILE_GLASS_BY_CARD[cardId];
+  }
+  return PROFILE_GLASS_BY_CARD[DEFAULT_CARD_ID];
 }
 
 export function getShopCardById(id: string | undefined): ShopCardTheme {
@@ -337,11 +340,18 @@ export function getShopTitleById(id: string | undefined): ShopTitleBadge {
   return SHOP_TITLE_BADGES.find((t) => t.id === id) ?? SHOP_TITLE_BADGES[0];
 }
 
-export function getShopItemCost(id: string): number {
+export function isValidShopItemId(id: string): boolean {
+  return (
+    SHOP_CARD_THEMES.some((x) => x.id === id) ||
+    SHOP_TITLE_BADGES.some((x) => x.id === id)
+  );
+}
+
+export function getShopItemCost(id: string): number | null {
   const c = SHOP_CARD_THEMES.find((x) => x.id === id);
   if (c) return c.costXp;
   const t = SHOP_TITLE_BADGES.find((x) => x.id === id);
-  return t ? t.costXp : 0;
+  return t ? t.costXp : null;
 }
 
 export function getDefaultUnlockedShopIds(): string[] {

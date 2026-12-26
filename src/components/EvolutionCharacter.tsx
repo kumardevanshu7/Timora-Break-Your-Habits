@@ -51,9 +51,8 @@ function getAuraPalette(aura: EvolutionAura): { inner: string; outer: string; sp
 }
 
 /**
- * Renders the user's real Boy/Girl Level 1-100 Evolution PNG artwork.
- * When an artwork file hasn't been uploaded yet (e.g. girl-07.png), displays
- * a clean mystery "?" evolution crest instead of a mismatched chibi flame!
+ * Renders the user's real Boy/Girl Level 1-100 Evolution PNG artwork (10/10 Boy, 10/10 Girl).
+ * Falls back cleanly to a styled stage crest only on unexpected runtime load errors.
  */
 export const EvolutionCharacter: React.FC<EvolutionCharacterProps> = ({
   stage,
@@ -90,7 +89,7 @@ export const EvolutionCharacter: React.FC<EvolutionCharacterProps> = ({
           lockedSilhouette ? 'border-neutral-300 bg-neutral-100 text-neutral-400' : 'border-amber-300 bg-amber-50/90 text-amber-600'
         } ${className}`}
         style={{ width: size * 0.84, height: size * 0.84 }}
-        aria-label={`Stage ${stage.stage} artwork pending`}
+        aria-label={`Stage ${stage.stage} emblem`}
       >
         <HelpCircle
           style={{ width: Math.max(18, size * 0.36), height: Math.max(18, size * 0.36) }}
@@ -103,7 +102,6 @@ export const EvolutionCharacter: React.FC<EvolutionCharacterProps> = ({
     <div
       className={`relative inline-flex items-center justify-center select-none ${animClass} ${className}`}
       style={{ width: size, height: size }}
-      aria-label={`${gender === 'girl' ? stage.girlTitle : stage.boyTitle} (Stage ${stage.stage})`}
     >
       {palette && (
         <>

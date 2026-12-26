@@ -1,4 +1,5 @@
 import type { MascotVariant, SaiyanForm } from '../types';
+import { assetUrl } from '../utils/assetUrl';
 
 /**
  * All 19 custom true-alpha transparent PNG flame mascots are live!
@@ -7,25 +8,25 @@ import type { MascotVariant, SaiyanForm } from '../types';
 export const USE_IMAGE_ASSETS = true;
 
 export const MASCOT_ASSET_FILES: Record<MascotVariant, string> = {
-  happy: './mascot/flame-happy.png',
-  sleepy: './mascot/flame-sleepy.png',
-  proud: './mascot/flame-proud.png',
-  hanging: './mascot/flame-hanging.png',
-  cheer: './mascot/flame-cheer.png',
-  comfort: './mascot/flame-comfort.png',
-  zen: './mascot/flame-zen.png',
-  focused: './mascot/flame-focused.png',
-  saiyan: './mascot/flame-super-saiyan.png',
-  ssj2: './mascot/flame-ssj-2.png',
-  ssj3: './mascot/flame-ssj-3.png',
-  ssjBlue: './mascot/flame-ssj-blue.png',
-  ssjRose: './mascot/flame-ssj-rose.png',
-  empty: './mascot/flame-detective.png',
-  archiveEmpty: './mascot/flame-archive-empty.png',
-  delete: './mascot/flame-delete.png',
-  allDone: './mascot/flame-all-done.png',
-  reminder: './mascot/flame-reminder.png',
-  rateUs: './mascot/flame-rate-us.png',
+  happy: assetUrl('mascot/flame-happy.png'),
+  sleepy: assetUrl('mascot/flame-sleepy.png'),
+  proud: assetUrl('mascot/flame-proud.png'),
+  hanging: assetUrl('mascot/flame-hanging.png'),
+  cheer: assetUrl('mascot/flame-cheer.png'),
+  comfort: assetUrl('mascot/flame-comfort.png'),
+  zen: assetUrl('mascot/flame-zen.png'),
+  focused: assetUrl('mascot/flame-focused.png'),
+  saiyan: assetUrl('mascot/flame-super-saiyan.png'),
+  ssj2: assetUrl('mascot/flame-ssj-2.png'),
+  ssj3: assetUrl('mascot/flame-ssj-3.png'),
+  ssjBlue: assetUrl('mascot/flame-ssj-blue.png'),
+  ssjRose: assetUrl('mascot/flame-ssj-rose.png'),
+  empty: assetUrl('mascot/flame-detective.png'),
+  archiveEmpty: assetUrl('mascot/flame-archive-empty.png'),
+  delete: assetUrl('mascot/flame-delete.png'),
+  allDone: assetUrl('mascot/flame-all-done.png'),
+  reminder: assetUrl('mascot/flame-reminder.png'),
+  rateUs: assetUrl('mascot/flame-rate-us.png'),
 };
 
 export const SAIYAN_FORM_META: Record<

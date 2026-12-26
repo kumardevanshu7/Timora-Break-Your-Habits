@@ -3,6 +3,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   setDoc,
   deleteDoc,
   writeBatch,
@@ -14,14 +15,20 @@ import { MIN_USER_AGE } from '../config/legal';
 import type { UserProfile } from '../store/useTimoraStore';
 import type { Habit, SaiyanForm } from '../types';
 import {
+  clampStartedAtMs,
   ISO_DATE_RE,
   mergeHabitsWithTombstones,
   mergeLocalAndCloudHabits,
   safeNonNegativeInt,
   safeOptionalPositiveInt,
+  sanitizeEquippedCardIdFromCloud,
+  sanitizeEquippedTitleIdFromCloud,
   sanitizeFallLogs,
   sanitizeHabitFromCloud,
+  sanitizePinnedAchievementIdFromCloud,
+  sanitizeShopIdsFromCloud,
   sanitizeUserProfileFromCloud,
+  toLocalISODate,
   VALID_ICON_IDS,
 } from './cloudSanitize';
 import { db } from './firebase';
@@ -42,6 +49,11 @@ export interface CloudUserMeta {
   reminderTime: string;
   previewSaiyanForm?: SaiyanForm;
   userProfile?: UserProfile | null;
+  unlockedShopIds?: string[];
+  spentXp?: number;
+  equippedCardId?: string;
+  equippedTitleId?: string;
+  pinnedAchievementId?: string | null;
 }
 
 export interface CloudUserSnapshot {
@@ -51,31 +63,61 @@ export interface CloudUserSnapshot {
     userProfile: UserProfile | null;
     reminderEnabled?: boolean;
     reminderTime?: string;
+    unlockedShopIds?: string[];
+    spentXp?: number;
+    equippedCardId?: string;
+    equippedTitleId?: string;
+    pinnedAchievementId?: string | null;
+  };
+}
+
+/**
+ * Strips all sensitive user text (`title`, `note`, `fallLogs`, `checkedDates`) when
+ * writing a deletion tombstone. Uses `'deleted'` placeholder so writes remain valid
+ * under existing `isNonEmptyString(data.title, 80)` Firestore rules immediately.
+ */
+function serializeTombstonePayload(deletedAtMs: number) {
+  const safeDelMs = safeNonNegativeInt(deletedAtMs) || Date.now();
+  return {
+    title: 'deleted',
+    note: '',
+    icon: 'sparkles',
+    colorId: 'sky-breeze',
+    days: 0,
+    startedAtMs: 0,
+    fallLogs: [],
+    slips: 0,
+    bestDays: 0,
+    createdAt: '1970-01-01',
+    archived: true,
+    archivedAtMs: null,
+    updatedAtMs: safeDelMs,
+    deletedAtMs: safeDelMs,
+    checkedDates: [],
   };
 }
 
 function serializeHabitPayload(h: Habit) {
   const archivedAtMs = safeOptionalPositiveInt(h.archivedAtMs);
   const deletedAtMs = safeOptionalPositiveInt(h.deletedAtMs);
+  const safeDates = Array.isArray(h.checkedDates) ? h.checkedDates : [];
   return {
     title: (h.title.trim() || 'Habit').slice(0, 80),
     note: (h.note || '').slice(0, 200),
     icon: VALID_ICON_IDS.has(h.icon) ? h.icon : 'sparkles',
     colorId: getPastelColor(h.colorId).id,
     days: safeNonNegativeInt(h.days),
-    startedAtMs: safeNonNegativeInt(h.startedAtMs),
+    startedAtMs: clampStartedAtMs(h.startedAtMs, h.days),
     fallLogs: sanitizeFallLogs(h.fallLogs),
     slips: safeNonNegativeInt(h.slips),
     bestDays: Math.max(safeNonNegativeInt(h.days), safeNonNegativeInt(h.bestDays)),
-    createdAt: ISO_DATE_RE.test(h.createdAt)
-      ? h.createdAt
-      : new Date().toISOString().slice(0, 10),
+    createdAt: ISO_DATE_RE.test(h.createdAt) ? h.createdAt : toLocalISODate(Date.now()),
     archived: Boolean(h.archived),
     archivedAtMs,
     updatedAtMs: safeNonNegativeInt(h.updatedAtMs),
     deletedAtMs,
     checkedDates: Array.from(
-      new Set(h.checkedDates.filter((s) => ISO_DATE_RE.test(s)))
+      new Set(safeDates.map(String).filter((s) => ISO_DATE_RE.test(s)))
     ).slice(0, 4000),
   };
 }
@@ -100,7 +142,6 @@ function serializeUserMetaPayload(meta: CloudUserMeta) {
     displayName: (meta.displayName || safeProfile?.name || 'Timora User').slice(0, 80),
     reminderEnabled: Boolean(meta.reminderEnabled),
     reminderTime: (meta.reminderTime || '20:30').slice(0, 10),
-    previewSaiyanForm: meta.previewSaiyanForm ?? 'none',
     updatedAt: serverTimestamp(),
   };
 
@@ -108,6 +149,18 @@ function serializeUserMetaPayload(meta: CloudUserMeta) {
   if (safeProfile !== null) {
     payload.userProfile = safeProfile;
   }
+
+  const cleanShopIds = sanitizeShopIdsFromCloud(meta.unlockedShopIds);
+  if (cleanShopIds) payload.unlockedShopIds = cleanShopIds.slice(0, 64);
+  if (typeof meta.spentXp === 'number' && Number.isFinite(meta.spentXp) && meta.spentXp >= 0) {
+    payload.spentXp = Math.floor(meta.spentXp);
+  }
+  const cleanCardId = sanitizeEquippedCardIdFromCloud(meta.equippedCardId);
+  if (cleanCardId) payload.equippedCardId = cleanCardId;
+  const cleanTitleId = sanitizeEquippedTitleIdFromCloud(meta.equippedTitleId);
+  if (cleanTitleId) payload.equippedTitleId = cleanTitleId;
+  const cleanPin = sanitizePinnedAchievementIdFromCloud(meta.pinnedAchievementId);
+  if (cleanPin !== undefined) payload.pinnedAchievementId = cleanPin;
 
   return payload;
 }
@@ -145,7 +198,7 @@ export async function pushUserMetaToCloud(uid: string, meta: CloudUserMeta): Pro
 export async function pushHabitsDeltaToCloud(
   uid: string,
   upserts: Habit[],
-  tombstones: Habit[] = []
+  tombstones: Array<Pick<Habit, 'id'> & { deletedAtMs?: number | null; updatedAtMs?: number }> = []
 ): Promise<void> {
   const ops: Array<{ type: 'set'; ref: DocumentReference; data: Record<string, unknown> }> = [];
   for (const h of upserts) {
@@ -156,15 +209,14 @@ export async function pushHabitsDeltaToCloud(
     });
   }
   for (const t of tombstones) {
-    const delMs = safeNonNegativeInt(t.deletedAtMs) || Date.now();
+    const delMs = Math.max(
+      safeNonNegativeInt(t.deletedAtMs) || Date.now(),
+      safeNonNegativeInt(t.updatedAtMs)
+    );
     ops.push({
       type: 'set',
       ref: doc(db, 'users', uid, 'habits', t.id),
-      data: serializeHabitPayload({
-        ...t,
-        updatedAtMs: Math.max(delMs, safeNonNegativeInt(t.updatedAtMs)),
-        deletedAtMs: delMs,
-      }),
+      data: serializeTombstonePayload(delMs),
     });
   }
   if (ops.length > 0) {
@@ -195,14 +247,7 @@ export async function writeHabitTombstoneToCloud(
   deletedAtMs = Date.now()
 ): Promise<void> {
   const habitRef = doc(db, 'users', uid, 'habits', habit.id);
-  await setDoc(
-    habitRef,
-    serializeHabitPayload({
-      ...habit,
-      updatedAtMs: deletedAtMs,
-      deletedAtMs,
-    })
-  );
+  await setDoc(habitRef, serializeTombstonePayload(deletedAtMs));
 }
 
 export async function deleteHabitFromCloud(uid: string, habitId: string): Promise<void> {
@@ -215,30 +260,22 @@ export async function deleteHabitFromCloud(uid: string, habitId: string): Promis
  */
 export async function tombstoneAllHabitsInCloud(
   uid: string,
-  localVictims: Habit[] = [],
+  localVictims: Array<Pick<Habit, 'id'> | string> = [],
   deletedAtMs = Date.now()
 ): Promise<void> {
   const snap = await getDocs(collection(db, 'users', uid, 'habits'));
-  const byId = new Map<string, Habit>();
-  for (const h of localVictims) {
-    byId.set(h.id, h);
+  const ids = new Set<string>();
+  for (const v of localVictims) {
+    ids.add(typeof v === 'string' ? v : v.id);
   }
   snap.forEach((docSnap) => {
-    const existing = sanitizeHabitFromCloud(
-      docSnap.id,
-      docSnap.data() as Record<string, unknown>
-    );
-    byId.set(docSnap.id, existing);
+    ids.add(docSnap.id);
   });
 
-  const ops = Array.from(byId.values()).map((h) => ({
+  const ops = Array.from(ids).map((id) => ({
     type: 'set' as const,
-    ref: doc(db, 'users', uid, 'habits', h.id),
-    data: serializeHabitPayload({
-      ...h,
-      updatedAtMs: deletedAtMs,
-      deletedAtMs,
-    }),
+    ref: doc(db, 'users', uid, 'habits', id),
+    data: serializeTombstonePayload(deletedAtMs),
   }));
 
   if (ops.length > 0) {
@@ -260,10 +297,11 @@ export async function deleteAllHabitsFromCloud(uid: string): Promise<void> {
  */
 export async function deleteAllUserCloudData(uid: string): Promise<void> {
   const ops: Array<{ type: 'delete'; ref: DocumentReference }> = [];
-  const habitsSnap = await getDocs(collection(db, 'users', uid, 'habits'));
+  const [habitsSnap, logsSnap] = await Promise.all([
+    getDocsFromServer(collection(db, 'users', uid, 'habits')),
+    getDocsFromServer(collection(db, 'users', uid, 'logs')),
+  ]);
   habitsSnap.forEach((d) => ops.push({ type: 'delete', ref: d.ref }));
-
-  const logsSnap = await getDocs(collection(db, 'users', uid, 'logs'));
   logsSnap.forEach((d) => ops.push({ type: 'delete', ref: d.ref }));
 
   ops.push({ type: 'delete', ref: doc(db, 'users', uid) });
@@ -305,6 +343,14 @@ export async function pullUserSnapshotFromCloud(uid: string): Promise<CloudUserS
           : undefined,
       reminderTime:
         typeof userData.reminderTime === 'string' ? userData.reminderTime : undefined,
+      unlockedShopIds: sanitizeShopIdsFromCloud(userData.unlockedShopIds),
+      spentXp:
+        typeof userData.spentXp === 'number' && Number.isFinite(userData.spentXp) && userData.spentXp >= 0
+          ? Math.floor(userData.spentXp)
+          : undefined,
+      equippedCardId: sanitizeEquippedCardIdFromCloud(userData.equippedCardId),
+      equippedTitleId: sanitizeEquippedTitleIdFromCloud(userData.equippedTitleId),
+      pinnedAchievementId: sanitizePinnedAchievementIdFromCloud(userData.pinnedAchievementId),
     },
   };
 }

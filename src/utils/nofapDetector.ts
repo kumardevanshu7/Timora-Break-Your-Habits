@@ -12,7 +12,7 @@ const NOFAP_PATTERNS: RegExp[] = [
   /\bmasturbat(?:e|ion|ing|ed)\b/i,
   /\bm[\W_*0-9]*sturb/i,
   /\bporn(?:ography|hub|s)?\b/i,
-  /\bp[\W_*0-9]*rn\b/i,
+  /\bp(?:o|0|[*_@.-]+)rn\b/i,
   /\bxxx\b/i,
   /\bnsfw\b/i,
   /\bhentai\b/i,
@@ -38,7 +38,6 @@ const NOFAP_PATTERNS: RegExp[] = [
   /\bmutth\b/i,
   /\bmuth(?:i|marna)?\b/i,
   /\bveerya\b/i,
-  /\bojas\b/i,
   /\bsperm\b/i,
   /\bsemen\b/i,
   /\bejaculat\w*\b/i,
@@ -46,7 +45,6 @@ const NOFAP_PATTERNS: RegExp[] = [
   /\bwet\s*dreams?\b/i,
   /\bnude[s]?\b/i,
   /\bsex\s*addict\w*\b/i,
-  /\bedging\b/i,
 ];
 
 export function isNoFapHabitText(text: string): boolean {

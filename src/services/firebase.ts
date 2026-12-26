@@ -5,22 +5,20 @@ import {
   EmailAuthProvider,
   signInWithPopup,
   signInWithCredential,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  sendPasswordResetEmail,
   reauthenticateWithCredential,
   reauthenticateWithPopup,
   deleteUser,
   signOut,
   onAuthStateChanged,
-  updateProfile,
   type User as FirebaseUser,
 } from 'firebase/auth';
 import {
+  clearIndexedDbPersistence,
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
   getFirestore,
+  terminate,
   type Firestore,
 } from 'firebase/firestore';
 import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
@@ -60,7 +58,7 @@ async function ensureNativeGoogleAuth(): Promise<boolean> {
     await GoogleAuth.initialize({
       clientId: TIMORA_GOOGLE_WEB_CLIENT_ID,
       scopes: ['profile', 'email'],
-      grantOfflineAccess: true,
+      grantOfflineAccess: false,
     });
     googleAuthInitialized = true;
     return true;
@@ -109,7 +107,10 @@ export function mapAuthError(err: unknown): string {
 
 export async function signInWithGoogleTimora(): Promise<FirebaseUser> {
   if (Capacitor.isNativePlatform()) {
-    await ensureNativeGoogleAuth();
+    const ready = await ensureNativeGoogleAuth();
+    if (!ready) {
+      throw new Error('Google Sign-In could not initialize on this device. Please try again.');
+    }
     const googleUser = await GoogleAuth.signIn();
     const idToken =
       googleUser?.authentication?.idToken ??
@@ -126,30 +127,6 @@ export async function signInWithGoogleTimora(): Promise<FirebaseUser> {
   return result.user;
 }
 
-export async function signInWithEmailTimora(
-  email: string,
-  password: string
-): Promise<FirebaseUser> {
-  const result = await signInWithEmailAndPassword(auth, email.trim(), password);
-  return result.user;
-}
-
-export async function signUpWithEmailTimora(
-  name: string,
-  email: string,
-  password: string
-): Promise<FirebaseUser> {
-  const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
-  if (name.trim()) {
-    await updateProfile(result.user, { displayName: name.trim() }).catch(() => {});
-  }
-  return result.user;
-}
-
-export async function sendResetEmailTimora(email: string): Promise<void> {
-  await sendPasswordResetEmail(auth, email.trim());
-}
-
 async function withTimeout<T>(promise: Promise<T>, ms: number, fallbackMsg?: string): Promise<T> {
   let timer: number | undefined;
   try {
@@ -164,6 +141,21 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, fallbackMsg?: str
     ]);
   } finally {
     if (timer !== undefined) window.clearTimeout(timer);
+  }
+}
+
+/**
+ * Terminates the active Firestore client and clears IndexedDB persistence so
+ * private habits/logs do not remain cached after sign-out or account deletion.
+ * Returns `true` when terminated (caller should reload to re-init Firestore cleanly).
+ */
+export async function clearFirestoreLocalCache(): Promise<boolean> {
+  try {
+    await withTimeout(terminate(db), 2000);
+    await withTimeout(clearIndexedDbPersistence(db), 2500);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -205,7 +197,10 @@ export async function reauthenticateTimoraUser(password?: string): Promise<void>
   }
 
   if (Capacitor.isNativePlatform()) {
-    await ensureNativeGoogleAuth();
+    const ready = await ensureNativeGoogleAuth();
+    if (!ready) {
+      throw new Error('Google Sign-In could not initialize on this device. Please try again.');
+    }
     const googleUser = await GoogleAuth.signIn();
     const idToken =
       googleUser?.authentication?.idToken ??
@@ -230,16 +225,14 @@ export async function deleteAccountTimora(options: {
 }): Promise<void> {
   const user = auth.currentUser;
   if (!user) throw new Error('No signed-in user found.');
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('Connect to the internet to permanently delete your account.');
+  }
 
-  // Guard against wiping Firestore before checking session freshness
-  const lastSignInMs = user.metadata.lastSignInTime
-    ? Date.parse(user.metadata.lastSignInTime)
-    : 0;
-  const isStale = !lastSignInMs || Date.now() - lastSignInMs > 4 * 60 * 1000;
-
+  // Always re-authenticate fresh before wiping cloud data (prevents wiping without deleting Auth account).
   if (options.password) {
     await reauthenticateTimoraUser(options.password);
-  } else if (isStale && !options.reauthAlreadyConfirmed) {
+  } else if (!options.reauthAlreadyConfirmed) {
     const providerIds = user.providerData.map((p) => p.providerId);
     if (providerIds.includes('password')) {
       const err = new Error('Please enter your password to confirm deletion.') as Error & {

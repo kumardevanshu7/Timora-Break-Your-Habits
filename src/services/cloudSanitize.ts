@@ -1,12 +1,67 @@
+import { format } from 'date-fns';
 import { getPastelColor } from '../config/colors';
 import { HABIT_ICONS } from '../config/icons';
 import { MIN_USER_AGE } from '../config/legal';
+import {
+  DEFAULT_CARD_ID,
+  DEFAULT_TITLE_ID,
+  getDefaultUnlockedShopIds,
+  isValidShopItemId,
+  SHOP_CARD_THEMES,
+  SHOP_TITLE_BADGES,
+} from '../config/xpShop';
 import type { UserProfile } from '../store/useTimoraStore';
 import type { FallLogEntry, Habit, HabitIconId } from '../types';
 import { MS_PER_DAY } from '../utils/timer';
 
 export const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const VALID_ICON_IDS = new Set<string>(HABIT_ICONS.map((i) => i.id));
+export const MAX_VALID_TS_MS = 8.64e15;
+const TEN_YEARS_MS = 10 * 365 * MS_PER_DAY;
+
+export function toLocalISODate(ms: number): string {
+  const safe = Number.isFinite(ms) && ms > 0 && ms <= MAX_VALID_TS_MS ? ms : Date.now();
+  return format(new Date(safe), 'yyyy-MM-dd');
+}
+
+export function clampStartedAtMs(val: unknown, fallbackDays = 0, nowMs = Date.now()): number {
+  const n = Number(val);
+  const minMs = Math.max(0, nowMs - TEN_YEARS_MS);
+  if (Number.isFinite(n) && n > 0 && n <= MAX_VALID_TS_MS) {
+    return Math.floor(Math.max(minMs, Math.min(nowMs, n)));
+  }
+  return Math.floor(Math.max(minMs, nowMs - safeNonNegativeInt(fallbackDays) * MS_PER_DAY));
+}
+
+export function sanitizeShopIdsFromCloud(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const set = new Set<string>(getDefaultUnlockedShopIds());
+  for (const item of raw) {
+    if (typeof item === 'string' && isValidShopItemId(item)) {
+      set.add(item);
+    }
+  }
+  return Array.from(set);
+}
+
+export function sanitizeEquippedCardIdFromCloud(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  return SHOP_CARD_THEMES.some((c) => c.id === raw) ? raw : DEFAULT_CARD_ID;
+}
+
+export function sanitizeEquippedTitleIdFromCloud(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  return SHOP_TITLE_BADGES.some((t) => t.id === raw) ? raw : DEFAULT_TITLE_ID;
+}
+
+export function sanitizePinnedAchievementIdFromCloud(raw: unknown): string | null | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === null) return null;
+  if (typeof raw === 'string' && raw.trim().length > 0 && raw.length <= 64) {
+    return raw.trim();
+  }
+  return null;
+}
 
 export function safeNonNegativeInt(val: unknown): number {
   const n = Number(val);
@@ -26,10 +81,10 @@ export function sanitizeFallLogs(raw: unknown): FallLogEntry[] {
     if (!item || typeof item !== 'object') continue;
     const f = item as Record<string, unknown>;
     const atMs = safeNonNegativeInt(f.atMs);
-    if (atMs <= 0) continue;
+    if (atMs <= 0 || atMs > MAX_VALID_TS_MS) continue;
     const dateISO = ISO_DATE_RE.test(String(f.dateISO ?? ''))
       ? String(f.dateISO)
-      : new Date(atMs).toISOString().slice(0, 10);
+      : toLocalISODate(atMs);
     out.push({
       id: String(f.id ?? `fall-${atMs}`).slice(0, 64),
       atMs,
@@ -55,16 +110,10 @@ export function sanitizeHabitFromCloud(id: string, d: Record<string, unknown>): 
   ).slice(0, 4000);
   const days = safeNonNegativeInt(d.days);
   const bestDays = Math.max(days, safeNonNegativeInt(d.bestDays));
-  const rawStarted = Number(d.startedAtMs);
-  const startedAtMs =
-    Number.isFinite(rawStarted) && rawStarted > 0
-      ? Math.floor(rawStarted)
-      : Date.now() - days * MS_PER_DAY;
+  const startedAtMs = clampStartedAtMs(d.startedAtMs, days);
   const fallLogs = sanitizeFallLogs(d.fallLogs);
   const rawCreated = String(d.createdAt ?? '');
-  const createdAt = ISO_DATE_RE.test(rawCreated)
-    ? rawCreated
-    : new Date().toISOString().slice(0, 10);
+  const createdAt = ISO_DATE_RE.test(rawCreated) ? rawCreated : toLocalISODate(Date.now());
   const updatedAtMs = safeNonNegativeInt(d.updatedAtMs);
   const archivedAtMs = safeOptionalPositiveInt(d.archivedAtMs);
   const deletedAtMs = safeOptionalPositiveInt(d.deletedAtMs);
@@ -133,7 +182,7 @@ export function mergeHabitsWithTombstones(
   local: Habit[],
   remote: Habit[],
   remoteDeletedAtMs: Record<string, number> = {},
-  localDeletes: Record<string, { deletedAtMs: number; habit: Habit }> = {},
+  localDeletes: Record<string, { deletedAtMs: number; habit?: Habit }> = {},
   clearedAllAtMs = 0
 ): MergeHabitsResult {
   const remoteById = new Map<string, Habit>();
@@ -199,14 +248,29 @@ export function mergeHabitsWithTombstones(
       const remoteDelMs = remoteDeletedAtMs[id] ?? 0;
       // Push tombstone only if Firestore does not already have a tombstone >= tombstoneMs
       if (tombstoneMs > remoteDelMs && ((r && (localDel || clearedAllAtMs >= rTs)) || localDel)) {
-        const seed = localDel?.habit ?? r;
-        if (seed) {
-          tombstonesToPush.push({
-            ...seed,
-            updatedAtMs: tombstoneMs,
-            deletedAtMs: tombstoneMs,
-          });
-        }
+        const seed: Habit = localDel?.habit ?? r ?? {
+          id,
+          title: 'deleted',
+          note: '',
+          icon: 'sparkles',
+          colorId: 'sky-breeze',
+          days: 0,
+          startedAtMs: 0,
+          fallLogs: [],
+          slips: 0,
+          bestDays: 0,
+          createdAt: '1970-01-01',
+          archived: true,
+          archivedAtMs: null,
+          updatedAtMs: tombstoneMs,
+          deletedAtMs: tombstoneMs,
+          checkedDates: [],
+        };
+        tombstonesToPush.push({
+          ...seed,
+          updatedAtMs: tombstoneMs,
+          deletedAtMs: tombstoneMs,
+        });
       }
       continue;
     }

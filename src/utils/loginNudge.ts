@@ -24,7 +24,7 @@ function createDailySchedule(nowMs: number, rng = Math.random): LoginNudgeState 
   const nineAm = startOfDay + 9 * 60 * 60 * 1000;
   const onePm = startOfDay + 13 * 60 * 60 * 1000;
   const randomSlot1 = nineAm + Math.floor(rng() * (onePm - nineAm));
-  const slot1Ms = nowMs > randomSlot1 ? nowMs + 8_000 : randomSlot1;
+  const slot1Ms = nowMs > randomSlot1 ? nowMs + 45_000 : randomSlot1;
   const gapMs = MIN_GAP_MS + Math.floor(rng() * (MAX_GAP_MS - MIN_GAP_MS));
   const slot2Ms = slot1Ms + gapMs;
 
@@ -46,9 +46,15 @@ function readState(nowMs: number): LoginNudgeState {
       if (
         parsed.date === today &&
         typeof parsed.slot1Ms === 'number' &&
+        Number.isFinite(parsed.slot1Ms) &&
         typeof parsed.slot2Ms === 'number' &&
+        Number.isFinite(parsed.slot2Ms) &&
         typeof parsed.shownCount === 'number' &&
-        typeof parsed.lastShownMs === 'number'
+        Number.isFinite(parsed.shownCount) &&
+        parsed.shownCount >= 0 &&
+        typeof parsed.lastShownMs === 'number' &&
+        Number.isFinite(parsed.lastShownMs) &&
+        parsed.lastShownMs >= 0
       ) {
         return parsed as LoginNudgeState;
       }

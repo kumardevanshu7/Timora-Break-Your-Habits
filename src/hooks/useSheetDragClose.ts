@@ -59,6 +59,12 @@ export function useSheetDragClose({
     }
   };
 
+  const onTouchCancel = () => {
+    startYRef.current = null;
+    setIsDragging(false);
+    updateDragY(0);
+  };
+
   const sheetStyle: CSSProperties = {
     transform: dragY !== 0 ? `translateY(${dragY}px)` : undefined,
     transition: isDragging
@@ -100,7 +106,7 @@ export function useSheetDragClose({
       }
     },
     onTouchEnd,
-    onTouchCancel: onTouchEnd,
+    onTouchCancel,
   };
 
   return {
@@ -112,7 +118,7 @@ export function useSheetDragClose({
       onTouchStart,
       onTouchMove,
       onTouchEnd,
-      onTouchCancel: onTouchEnd,
+      onTouchCancel,
     },
     bodyScrollTouchHandlers,
   };

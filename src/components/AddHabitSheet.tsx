@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { PASTEL_COLORS, getPastelColor } from '../config/colors';
+import { getLevelInfo } from '../config/levels';
 import {
   HABIT_ICON_CATEGORIES,
   HABIT_ICONS,
@@ -43,10 +44,12 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
   const [iconCategory, setIconCategory] = useState<HabitIconCategory>('all');
   const [colorId, setColorId] = useState<string>(PASTEL_COLORS[16].id);
   const [startedAtMs, setStartedAtMs] = useState<number>(() => Date.now());
+  const [titleError, setTitleError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setIconCategory('all');
+    setTitleError(null);
     if (editingHabit) {
       setTitle(editingHabit.title);
       setNote(editingHabit.note);
@@ -70,19 +73,40 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
   if (!open) return null;
 
   const selectedColor = getPastelColor(colorId);
-  const previewDays = getCompletedDaysFromElapsed(Math.max(0, Date.now() - startedAtMs));
+  const nowMs = Date.now();
+  const MAX_BACKDATE_MS = 10 * 365 * 86_400_000;
+  const safePreviewStartMs = Number.isFinite(startedAtMs)
+    ? Math.max(nowMs - MAX_BACKDATE_MS, Math.min(nowMs, startedAtMs))
+    : nowMs;
+  const previewElapsedMs = Math.max(0, nowMs - safePreviewStartMs);
+  const previewDays = getCompletedDaysFromElapsed(previewElapsedMs);
+  const previewLevel = getLevelInfo(previewDays);
+  const previewTargetMs = Math.max(1, previewLevel.targetDays) * 86_400_000;
+  const previewPct = Math.max(
+    12,
+    Math.min(100, Math.round((previewElapsedMs / previewTargetMs) * 100))
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    const cleanTitle = title.trim();
+    if (!cleanTitle) {
+      setTitleError('Please enter a habit name.');
+      return;
+    }
+    const submitNow = Date.now();
+    const safeStartMs = Number.isFinite(startedAtMs)
+      ? Math.max(submitNow - MAX_BACKDATE_MS, Math.min(submitNow, startedAtMs))
+      : submitNow;
+    setTitleError(null);
     hapticTap();
     onSave({
       id: editingHabit?.id,
-      title: title.trim(),
+      title: cleanTitle,
       note: note.trim(),
       icon,
       colorId,
-      startedAtMs: Math.min(Date.now(), startedAtMs),
+      startedAtMs: safeStartMs,
     });
     onClose();
   };
@@ -144,7 +168,7 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
             <div
               className="absolute inset-y-0 left-0 transition-all duration-300 rounded-[21px]"
               style={{
-                width: `${Math.max(12, Math.min(100, Math.round(((Date.now() - startedAtMs) / (7 * 86_400_000)) * 100)))}%`,
+                width: `${previewPct}%`,
                 backgroundColor: selectedColor.fill,
               }}
             />
@@ -173,10 +197,10 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
               </div>
               <div className="text-right shrink-0">
                 <p className="font-sans font-semibold text-[18px] leading-none tracking-[0.01em] text-[#171717] tabular-nums">
-                  {formatTotalHoursTimer(Math.max(0, Date.now() - startedAtMs))}
+                  {formatTotalHoursTimer(previewElapsedMs)}
                 </p>
                 <p className="text-[11px] font-semibold text-neutral-600 tabular-nums mt-1 leading-none">
-                  {getCompletedDaysFromElapsed(Math.max(0, Date.now() - startedAtMs))}/7
+                  {previewDays}/{previewDays >= 365 ? '365+' : previewLevel.targetDays}
                 </p>
               </div>
             </div>
@@ -213,25 +237,33 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
         {/* Title & note inputs */}
         <div className="px-5 space-y-3">
           <div>
-            <label className="text-[12px] font-bold text-neutral-600 block mb-1">
+            <label htmlFor="habit-title-input" className="text-[12px] font-bold text-neutral-600 block mb-1">
               Habit to break
             </label>
             <input
+              id="habit-title-input"
               type="text"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (titleError) setTitleError(null);
+              }}
               placeholder="e.g. No Doomscrolling, No Sugar..."
               maxLength={40}
               className="w-full h-12 rounded-2xl bg-white border border-neutral-200/90 px-4 text-[15px] font-medium text-[#171717] placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-emerald-300"
               required
             />
+            {titleError && (
+              <p className="mt-1 text-[12px] font-semibold text-rose-600">{titleError}</p>
+            )}
           </div>
 
           <div>
-            <label className="text-[12px] font-bold text-neutral-600 block mb-1">
+            <label htmlFor="habit-note-input" className="text-[12px] font-bold text-neutral-600 block mb-1">
               Why I’m breaking this (optional)
             </label>
             <input
+              id="habit-note-input"
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
@@ -244,9 +276,9 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
 
         {/* Minimal Smooth Vertical Wheel Time Picker */}
         <div className="px-5 mt-4">
-          <label className="text-[12px] font-bold text-neutral-600 block mb-1.5">
+          <p className="text-[12px] font-bold text-neutral-600 block mb-1.5">
             Timer start time
-          </label>
+          </p>
           <ModernTimePicker valueMs={startedAtMs} onChangeMs={setStartedAtMs} />
         </div>
 

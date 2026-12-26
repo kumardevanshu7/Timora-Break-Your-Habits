@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, RotateCcw, X } from 'lucide-react';
 import { useModalEffects } from '../hooks/useModalEffects';
 import type { Habit } from '../types';
@@ -31,7 +31,8 @@ const QUICK_REASONS = [
  * Clean, honest relapse/fall logger:
  * - Shows exact clean duration lost & transparent XP penalty
  * - Requires a brief reason so users spot triggers inside the habit's Fall Log
- * - Restarts the habit's live 24h quit timer cleanly at 00h 00m 00s
+ * - Quick chips safely append instead of overwriting user-typed notes
+ * - Guarded against rapid double-taps (`submittedRef`)
  */
 export const FallModal: React.FC<FallModalProps> = ({
   habit,
@@ -41,8 +42,10 @@ export const FallModal: React.FC<FallModalProps> = ({
 }) => {
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const submittedRef = useRef(false);
 
   useEffect(() => {
+    submittedRef.current = false;
     if (habit) {
       setReason('');
       setError(null);
@@ -57,13 +60,26 @@ export const FallModal: React.FC<FallModalProps> = ({
   const completedDays = getCompletedDaysFromElapsed(elapsedMs);
   const xpPenalty = computeFallXpPenalty(completedDays);
 
+  const handleChipClick = (chip: string) => {
+    hapticTap();
+    setError(null);
+    setReason((prev) => {
+      const trimmed = prev.trim();
+      if (!trimmed) return chip;
+      if (trimmed.toLowerCase().includes(chip.toLowerCase())) return prev;
+      return `${trimmed}, ${chip}`;
+    });
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittedRef.current) return;
     const trimmed = reason.trim();
     if (!trimmed) {
       setError('Write a quick reason so you remember this trigger next time.');
       return;
     }
+    submittedRef.current = true;
     hapticTap();
     onSubmitFall(habit, trimmed, xpPenalty, elapsedMs);
     setReason('');
@@ -88,7 +104,7 @@ export const FallModal: React.FC<FallModalProps> = ({
           type="button"
           onClick={onCancel}
           aria-label="Close fall dialog"
-          className="absolute top-3 right-3 w-10 h-10 rounded-full flex items-center justify-center active:scale-95 transition"
+          className="absolute top-2.5 right-2.5 w-11 h-11 rounded-full flex items-center justify-center active:scale-95 transition"
         >
           <span className="w-8 h-8 rounded-full bg-white border border-neutral-200 flex items-center justify-center">
             <X className="w-4 h-4 text-neutral-600" />
@@ -132,21 +148,20 @@ export const FallModal: React.FC<FallModalProps> = ({
 
         {/* Reason quick chips */}
         <div className="mt-4">
-          <p className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-500 mb-1.5">
+          <label
+            htmlFor="fall-reason-textarea"
+            className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-500 mb-1.5 block"
+          >
             What triggered it?
-          </p>
+          </label>
           <div className="flex flex-wrap gap-1.5 mb-2.5">
             {QUICK_REASONS.map((chip) => {
-              const selected = reason.toLowerCase() === chip.toLowerCase();
+              const selected = reason.toLowerCase().includes(chip.toLowerCase());
               return (
                 <button
                   key={chip}
                   type="button"
-                  onClick={() => {
-                    hapticTap();
-                    setReason(chip);
-                    setError(null);
-                  }}
+                  onClick={() => handleChipClick(chip)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition active:scale-95 ${
                     selected
                       ? 'bg-[#171717] text-white border-[#171717]'
@@ -160,6 +175,8 @@ export const FallModal: React.FC<FallModalProps> = ({
           </div>
 
           <textarea
+            id="fall-reason-textarea"
+            aria-label="Reason for fall"
             value={reason}
             onChange={(e) => {
               setReason(e.target.value);
@@ -190,7 +207,7 @@ export const FallModal: React.FC<FallModalProps> = ({
             className="flex-[1.35] h-11 rounded-full bg-rose-600 text-white text-[13px] font-extrabold inline-flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Fall & Restart
+            Fall &amp; Restart
           </button>
         </div>
       </form>

@@ -1,4 +1,5 @@
 import type { HabitIconId } from '../types';
+import { assetUrl } from '../utils/assetUrl';
 
 export type HabitIconCategory = 'all' | 'social' | 'food' | 'habits' | 'mind';
 
@@ -58,7 +59,7 @@ export const HABIT_ICONS: HabitIconOption[] = [
 
   // Habits & Vices (12 — 2 exact rows)
   { id: 'smartphone-off', label: 'Phone', category: 'habits' },
-  { id: 'flame', label: 'Fire', category: 'habits', redFlameSrc: '/icons/flame.png' },
+  { id: 'flame', label: 'Fire', category: 'habits', redFlameSrc: assetUrl('icons/flame.png') },
   { id: 'cigarette-off', label: 'Smoking', category: 'habits' },
   { id: 'pill-off', label: 'Pills', category: 'habits' },
   { id: 'dice', label: 'Gambling', category: 'habits' },
@@ -85,8 +86,11 @@ export const HABIT_ICONS: HabitIconOption[] = [
   { id: 'zap', label: 'Energy', category: 'mind' },
 ];
 
+const FALLBACK_ICON: HabitIconOption =
+  HABIT_ICONS.find((i) => i.id === 'flame') ?? HABIT_ICONS[0];
+
 export function getHabitIconOption(iconId: HabitIconId): HabitIconOption {
-  return HABIT_ICONS.find((i) => i.id === iconId) ?? HABIT_ICONS[0];
+  return HABIT_ICONS.find((i) => i.id === iconId) ?? FALLBACK_ICON;
 }
 
 /** Smart icon selector for newly typed habit titles during onboarding. */
@@ -175,7 +179,7 @@ export const HABIT_PRESETS: Array<{
   {
     title: 'No Netflix Binge',
     icon: 'netflix',
-    colorId: 'peach-cream',
+    colorId: 'soft-peach',
     note: 'One episode at a time, sleep on schedule.',
   },
   {

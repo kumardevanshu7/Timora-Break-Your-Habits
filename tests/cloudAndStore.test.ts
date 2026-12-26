@@ -1,20 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  clampStartedAtMs,
   mergeHabitsWithTombstones,
   mergeLocalAndCloudHabits,
   sanitizeHabitFromCloud,
+  toLocalISODate,
 } from '../src/services/cloudSanitize.ts';
+import { getProfileGlassTheme, getShopItemCost } from '../src/config/xpShop.ts';
 import { useTimoraStore } from '../src/store/useTimoraStore.ts';
-import { isDemoAdminEmail } from '../src/config/legal.ts';
+import { IS_PLAY_BUILD, isDemoAdminEmail } from '../src/config/legal.ts';
 import { OTA_CONFIG } from '../src/config/otaConfig.ts';
 import { HABIT_MILESTONES, MAX_FORM_DAY, getLevelInfo } from '../src/config/levels.ts';
-import { inferHabitIconFromTitle } from '../src/config/icons.ts';
+import { HABIT_PRESETS, getHabitIconOption, inferHabitIconFromTitle } from '../src/config/icons.ts';
+import { PASTEL_COLORS } from '../src/config/colors.ts';
+import { getEvolutionStageByNumber, getEvolutionStageForLevel } from '../src/config/evolution.ts';
 import { computeOverallLevel } from '../src/config/overallLevels.ts';
 import { ACHIEVEMENTS, evaluateAchievements } from '../src/config/achievements.ts';
 import {
+  CURRENT_PIN_KDF,
   createAppLockConfig,
+  getPinLockoutDurationMs,
   shouldResetLockForVersion,
+  upgradeAppLockConfigIfLegacy,
   verifyPin,
 } from '../src/services/appLock.ts';
 import {
@@ -28,7 +36,17 @@ import {
   hasUnlockedFireStreakTab,
   isNoFapHabitText,
 } from '../src/utils/nofapDetector.ts';
-import { shouldShowLoginNudgePure, type LoginNudgeState } from '../src/utils/loginNudge.ts';
+import {
+  getNextLoginNudgeDelayMs,
+  shouldShowLoginNudgePure,
+  type LoginNudgeState,
+} from '../src/utils/loginNudge.ts';
+import {
+  enqueuePendingClearAll,
+  enqueuePendingDelete,
+  enqueuePendingUpsert,
+  readPendingQueue,
+} from '../src/utils/pendingSyncQueue.ts';
 import type { Habit } from '../src/types.ts';
 
 test('sanitizeHabitFromCloud neutralizes malformed numbers, invalid icons, and bad dates', () => {
@@ -255,13 +273,17 @@ test('completeOnboarding records versionCode and resetLocalAccountSession wipes 
   assert.equal(useTimoraStore.getState().reminderTime, '20:30');
 });
 
-test('isDemoAdminEmail strictly allows only kumardevanshu3001@gmail.com and addHabit honors custom start time', () => {
-  assert.equal(isDemoAdminEmail('kumardevanshu3001@gmail.com'), true);
-  assert.equal(isDemoAdminEmail('  KumarDevanshu3001@Gmail.COM  '), true);
-  assert.equal(isDemoAdminEmail('otheruser@gmail.com'), false);
-  assert.equal(isDemoAdminEmail(''), false);
-  assert.equal(isDemoAdminEmail(null), false);
-  assert.equal(isDemoAdminEmail(undefined), false);
+test('isDemoAdminEmail defaults fail-safe to play and allows only admin on sideload', () => {
+  // SEC-09: without VITE_DIST_CHANNEL, default channel is fail-safe 'play'
+  assert.equal(IS_PLAY_BUILD, true);
+  assert.equal(isDemoAdminEmail('kumardevanshu3001@gmail.com'), false);
+  // SEC-10: sideload build still allows strictly the admin email
+  assert.equal(isDemoAdminEmail('kumardevanshu3001@gmail.com', false), true);
+  assert.equal(isDemoAdminEmail('  KumarDevanshu3001@Gmail.COM  ', false), true);
+  assert.equal(isDemoAdminEmail('otheruser@gmail.com', false), false);
+  assert.equal(isDemoAdminEmail('', false), false);
+  assert.equal(isDemoAdminEmail(null, false), false);
+  assert.equal(isDemoAdminEmail(undefined, false), false);
 
   const store = useTimoraStore.getState();
   store.resetLocalAccountSession();
@@ -389,6 +411,10 @@ test('nofapDetector matches 20+ English & Hinglish variations and unlocks Fire S
   assert.equal(isNoFapHabitText('No Added Sugar'), false);
   assert.equal(isNoFapHabitText('No Doomscrolling'), false);
   assert.equal(isNoFapHabitText('No Smoking'), false);
+  // BUG-59 false-positive checks
+  assert.equal(isNoFapHabitText('No PRN painkillers'), false);
+  assert.equal(isNoFapHabitText('Morning Ojas yoga'), false);
+  assert.equal(isNoFapHabitText('Lawn edging'), false);
 
   const day8: Habit = {
     id: 'nf1',
@@ -448,7 +474,7 @@ test('archive pauses quit timer (no phantom days) and editing archived habit kee
   assert.equal(after.days, 5);
 });
 
-test('recordFall preserves historical checkedDates while resetting streak days to 0', () => {
+test('recordFall removes todayISO while preserving earlier historical checkedDates', () => {
   const store = useTimoraStore.getState();
   store.resetLocalAccountSession();
   const now = Date.now();
@@ -460,11 +486,17 @@ test('recordFall preserves historical checkedDates while resetting streak days t
     startedAtMs: now - 3 * MS_PER_DAY,
   })!;
   const beforeDates = [...h.checkedDates];
+  const todayISO = new Date(now).getFullYear() + '-' + String(new Date(now).getMonth() + 1).padStart(2, '0') + '-' + String(new Date(now).getDate()).padStart(2, '0');
   assert.equal(beforeDates.length, 3);
-  const fell = store.recordFall(h.id, 'Tired morning', 35, 3 * MS_PER_DAY, now)!;
+  const fell = store.recordFall(h.id, 'Tired morning', Number.NaN, Number.NaN, now)!;
   assert.equal(fell.days, 0);
   assert.equal(fell.slips, 1);
-  assert.deepEqual(fell.checkedDates, beforeDates);
+  assert.equal(fell.fallLogs[0].xpPenalty, 0);
+  assert.equal(fell.fallLogs[0].streakDurationMs, 0);
+  assert.deepEqual(
+    fell.checkedDates,
+    beforeDates.filter((d) => d !== todayISO)
+  );
 });
 
 test('custom icon inference maps social/junk habits and Day 9 triggers Red Flame unlock popup', () => {
@@ -570,25 +602,54 @@ test('XP shop unlocks cosmetics using spendable XP without lowering overall leve
   assert.equal(overallAfter.level, overallBefore.level);
 });
 
-test('App Lock hashes 4-digit PIN with salt and rejects wrong PINs', async () => {
+test('App Lock uses PBKDF2-SHA256, migrates legacy SHA-256, persists across updates & enforces progressive lockout', async () => {
   const cfg = await createAppLockConfig('4829', false);
   assert.equal(cfg.enabled, true);
+  assert.equal(cfg.kdf, CURRENT_PIN_KDF);
   assert.notEqual(cfg.pinHash, '4829');
-  assert.ok(cfg.pinSalt.length >= 12);
+  assert.equal(cfg.pinSalt.length, 32); // 16-byte random salt hex
+  assert.equal(cfg.pinHash.length, 64); // 256-bit derived key hex
   assert.equal(await verifyPin('4829', cfg), true);
   assert.equal(await verifyPin('0000', cfg), false);
+
+  // SEC-02: lock now persists across version updates
   assert.equal(
-    shouldResetLockForVersion({ enabled: true, configuredVersionCode: 20 }, 21),
-    true
-  );
-  assert.equal(
-    shouldResetLockForVersion({ enabled: true }, 21),
-    true
-  );
-  assert.equal(
-    shouldResetLockForVersion({ enabled: true, configuredVersionCode: 21 }, 21),
+    shouldResetLockForVersion({ enabled: true, configuredVersionCode: 24 }, 25),
     false
   );
+  assert.equal(
+    shouldResetLockForVersion({ enabled: true }, 25),
+    false
+  );
+
+  // Legacy single-round SHA-256 config verifies cleanly and upgrades to PBKDF2
+  const legacySalt = 'abcdef1234567890abcdef12';
+  const legacyBuf = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(`timora-lock:${legacySalt}:1357`)
+  );
+  const legacyHash = Array.from(new Uint8Array(legacyBuf), (b) =>
+    b.toString(16).padStart(2, '0')
+  ).join('');
+  const legacyCfg = {
+    enabled: true,
+    biometricEnabled: false,
+    pinSalt: legacySalt,
+    pinHash: legacyHash,
+    kdf: 'legacy-sha256' as const,
+  };
+  assert.equal(await verifyPin('1357', legacyCfg), true);
+  assert.equal(await verifyPin('9999', legacyCfg), false);
+  const upgraded = await upgradeAppLockConfigIfLegacy('1357', legacyCfg);
+  assert.equal(upgraded.kdf, CURRENT_PIN_KDF);
+  assert.equal(await verifyPin('1357', upgraded), true);
+
+  // SEC-01 progressive lockout thresholds
+  assert.equal(getPinLockoutDurationMs(4), 0);
+  assert.equal(getPinLockoutDurationMs(5), 30_000);
+  assert.equal(getPinLockoutDurationMs(9), 30_000);
+  assert.equal(getPinLockoutDurationMs(10), 5 * 60_000);
+  assert.equal(getPinLockoutDurationMs(15), 15 * 60_000);
 });
 
 test('Demo Sandbox Workspace stays completely isolated from real habits', () => {
@@ -625,4 +686,191 @@ test('Demo Sandbox Workspace stays completely isolated from real habits', () => 
   store.setDemoMode(false);
   assert.equal(useTimoraStore.getState().demoHabits.length, 0);
   assert.equal(useTimoraStore.getState().habits.length, 1);
+});
+
+test('Batch 5 config hardening: preset colors, neutral icon fallback, NaN guards & archive XP preservation', () => {
+  // BUG-39: every HABIT_PRESETS colorId must exist in PASTEL_COLORS
+  const validColorIds = new Set(PASTEL_COLORS.map((c) => c.id));
+  for (const preset of HABIT_PRESETS) {
+    assert.ok(validColorIds.has(preset.colorId), `Invalid preset colorId "${preset.colorId}" on "${preset.title}"`);
+  }
+
+  // BUG-43: unknown icon ID falls back to neutral 'flame' instead of 'insta'
+  assert.equal(getHabitIconOption('unknown-legacy-id' as Habit['icon']).id, 'flame');
+
+  // BUG-41 & BUG-44: NaN inputs never crash or falsely grant Year Legend / Stage 10
+  assert.equal(getEvolutionStageByNumber(Number.NaN).stage, 1);
+  assert.equal(getEvolutionStageForLevel(Number.NaN).stage, 1);
+  const nanLevel = getLevelInfo(Number.NaN);
+  assert.equal(nanLevel.targetDays, 7);
+  assert.equal(Number.isFinite(nanLevel.barRatio), true);
+  assert.equal(Number.isFinite(nanLevel.daysLeft), true);
+
+  const corruptHabit: Habit = {
+    id: 'nan-1',
+    title: 'Corrupt',
+    note: '',
+    icon: 'flame',
+    colorId: 'sky-breeze',
+    days: Number.NaN,
+    bestDays: Number.NaN,
+    slips: 0,
+    createdAt: '2026-12-01',
+    startedAtMs: Date.now(),
+    fallLogs: [],
+    checkedDates: [],
+  };
+  const corruptOverall = computeOverallLevel([corruptHabit]);
+  assert.equal(Number.isFinite(corruptOverall.totalXp), true);
+  assert.equal(corruptOverall.totalXp, 0);
+  const corruptAch = evaluateAchievements({
+    habits: [corruptHabit],
+    totalXp: Number.NaN,
+    overallLevel: Number.NaN,
+    fifthHighestDays: Number.NaN,
+    unlockedShopCount: 0,
+  });
+  assert.ok(corruptAch.items.every((a) => Number.isFinite(a.current) && Number.isFinite(a.progressPct)));
+
+  // BUG-34: archiving preserves earned daily/milestone XP & unlocked lifetime badges alongside penalties
+  const beaten: Habit = {
+    id: 'arch-1',
+    title: 'No Junk Food',
+    note: '',
+    icon: 'junk-food',
+    colorId: 'soft-peach',
+    days: 14,
+    bestDays: 14,
+    slips: 1,
+    createdAt: '2026-12-01',
+    startedAtMs: Date.now() - 14 * MS_PER_DAY,
+    archived: false,
+    fallLogs: [{ id: 'f1', atMs: Date.now() - 15 * MS_PER_DAY, lastedMs: MS_PER_DAY, reason: 'Craving', xpPenalty: 25 }],
+    checkedDates: [],
+  };
+  const activeXp = computeOverallLevel([beaten]);
+  const archivedXp = computeOverallLevel([{ ...beaten, archived: true }]);
+  assert.equal(archivedXp.dailyXp, activeXp.dailyXp);
+  assert.equal(archivedXp.milestoneXp, activeXp.milestoneXp);
+  assert.equal(archivedXp.penaltyXp, activeXp.penaltyXp);
+  assert.equal(archivedXp.totalXp, activeXp.totalXp);
+
+  const archivedAch = evaluateAchievements({
+    habits: [{ ...beaten, archived: true }],
+    totalXp: archivedXp.totalXp,
+    overallLevel: archivedXp.level,
+    fifthHighestDays: 0,
+    unlockedShopCount: 0,
+  });
+  assert.equal(archivedAch.items.find((a) => a.id === 'week-one')?.unlocked, true);
+});
+
+test('Batch 6 hardening: extreme timestamps, local dates, xpShop prototype/unknown guards & cloud meta restore', () => {
+  // BUG-48: extreme atMs > 8.64e15 & invalid startedAtMs never throw RangeError
+  const extreme = sanitizeHabitFromCloud('ext-1', {
+    title: 'Extreme',
+    days: 5,
+    startedAtMs: 9e15,
+    fallLogs: [{ id: 'bad', atMs: 9e15, reason: 'oops', xpPenalty: 10 }],
+    checkedDates: null,
+  });
+  assert.equal(extreme.fallLogs.length, 0);
+  assert.ok(extreme.startedAtMs <= Date.now());
+  assert.ok(clampStartedAtMs(9e15, 0) <= Date.now());
+  assert.match(toLocalISODate(Date.now()), /^\d{4}-\d{2}-\d{2}$/);
+
+  // BUG-55: prototype keys return default theme; unknown shop IDs cannot be unlocked for free
+  assert.equal(
+    getProfileGlassTheme('constructor').accentDot,
+    getProfileGlassTheme('sunset-flame').accentDot
+  );
+  assert.equal(getShopItemCost('non-existent-item'), null);
+
+  const store = useTimoraStore.getState();
+  store.resetLocalAccountSession();
+  const invalidRes = store.unlockShopItem('non-existent-item', 9999);
+  assert.equal(invalidRes.ok, false);
+  assert.equal(invalidRes.reason, 'invalid_item');
+
+  // BUG-49: applyCloudMeta restores XP Shop unlocks, spentXp, equipped items & pinned badge
+  store.applyCloudMeta({
+    unlockedShopIds: ['sunset-flame', 'aurora-mint', 'flame-keeper'],
+    spentXp: 320,
+    equippedCardId: 'aurora-mint',
+    equippedTitleId: 'flame-keeper',
+    pinnedAchievementId: 'week-one',
+  });
+  const after = useTimoraStore.getState();
+  assert.ok(after.unlockedShopIds.includes('aurora-mint'));
+  assert.equal(after.spentXp, 320);
+  assert.equal(after.equippedCardId, 'aurora-mint');
+  assert.equal(after.equippedTitleId, 'flame-keeper');
+  assert.equal(after.pinnedAchievementId, 'week-one');
+});
+
+test('Batch 7 hardening: redacted pending deletes, clear-all race, equip kind check & updateHabit clamps', () => {
+  // BUG-57: equipShopItem validates item kind; updateHabit rejects empty title & clamps 1970 start time
+  const store = useTimoraStore.getState();
+  store.resetLocalAccountSession();
+  const h = store.addHabit({
+    title: 'No Soda',
+    note: 'Stay hydrated',
+    icon: 'soda',
+    colorId: 'sky-breeze',
+    startedAtMs: 1, // year 1970 -> must clamp to 10y max!
+  })!;
+  assert.ok(h.startedAtMs >= Date.now() - 10 * 365 * MS_PER_DAY - 5000);
+  const edited = store.updateHabit(h.id, { title: '   ', note: 'x'.repeat(250), startedAtMs: 1 })!;
+  assert.equal(edited.title, 'No Soda');
+  assert.equal(edited.note.length, 200);
+  assert.ok(edited.startedAtMs >= Date.now() - 10 * 365 * MS_PER_DAY - 5000);
+
+  // equipShopItem rejects mismatched kind ('sunset-flame' is a card, not a title)
+  store.equipShopItem('sunset-flame', 'title');
+  assert.equal(useTimoraStore.getState().equippedTitleId, 'fresh-spark');
+
+  // syncElapsedTimers skips real habits while demoMode === true
+  store.setDemoMode(true);
+  useTimoraStore.setState((s) => ({
+    habits: s.habits.map((x) => (x.id === h.id ? { ...x, startedAtMs: Date.now() - 5 * MS_PER_DAY, days: 0 } : x)),
+  }));
+  assert.equal(store.syncElapsedTimers().length, 0);
+  store.setDemoMode(false);
+
+  // SEC-11 & BUG-60: in-memory storage mock verifies pending queue redacts deleted habits & survives clear-all race
+  const mem = new Map<string, string>();
+  const origLS = (globalThis as { localStorage?: unknown }).localStorage;
+  (globalThis as { localStorage: Storage }).localStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => { mem.set(k, v); },
+    removeItem: (k: string) => { mem.delete(k); },
+    clear: () => { mem.clear(); },
+    key: () => null,
+    length: 0,
+  };
+  try {
+    const uid = 'uid-test';
+    const secretHabit: Habit = { ...h, title: 'PRIVATE_CONFESSION', note: 'SECRET_NOTE' };
+    enqueuePendingDelete(uid, secretHabit, 5000);
+    const rawDel = mem.get('timora-pending-uid-test') ?? '';
+    assert.equal(rawDel.includes('PRIVATE_CONFESSION'), false);
+    assert.equal(rawDel.includes('SECRET_NOTE'), false);
+    assert.equal(readPendingQueue(uid).deletes[secretHabit.id].deletedAtMs, 5000);
+
+    // Clear All at T=10000 then immediate upsert with lagging updatedAtMs=9999 -> must bump > 10000!
+    enqueuePendingClearAll(uid, [secretHabit], 10_000);
+    enqueuePendingUpsert(uid, { ...h, id: 'fresh-after-clear', updatedAtMs: 9_999 });
+    const qAfter = readPendingQueue(uid);
+    assert.ok((qAfter.upserts['fresh-after-clear'].updatedAtMs ?? 0) > 10_000);
+
+    // Corrupted array deserialization & NaN loginNudge guard
+    mem.set('timora-pending-bad', JSON.stringify({ upserts: [], deletes: [], clearedAllAtMs: 0 }));
+    assert.deepEqual(readPendingQueue('bad').upserts, {});
+    mem.set('timora-login-nudge-v1', JSON.stringify({ date: '2026-12-26', slot1Ms: null, slot2Ms: null, shownCount: 0, lastShownMs: 0 }));
+    const delay = getNextLoginNudgeDelayMs(false);
+    assert.ok(delay === null || Number.isFinite(delay));
+  } finally {
+    if (origLS === undefined) delete (globalThis as { localStorage?: unknown }).localStorage;
+    else (globalThis as { localStorage?: unknown }).localStorage = origLS;
+  }
 });

@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Fingerprint, Lock, ShieldCheck, X } from 'lucide-react';
 import {
   clearAppLockConfig,
   createAppLockConfig,
+  getPinLockoutUntilMs,
+  recordPinFailure,
+  resetPinFailures,
   saveAppLockConfig,
   verifyPin,
   type AppLockConfig,
@@ -20,7 +23,20 @@ interface AppLockSettingsModalProps {
   onClose: () => void;
 }
 
-type FlowMode = 'overview' | 'set_pin' | 'confirm_pin' | 'verify_disable';
+type FlowMode =
+  | 'overview'
+  | 'verify_change'
+  | 'verify_bio_toggle'
+  | 'set_pin'
+  | 'confirm_pin'
+  | 'verify_disable';
+
+function formatCountdown(sec: number): string {
+  if (sec >= 60) {
+    return `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s`;
+  }
+  return `${sec}s`;
+}
 
 export const AppLockSettingsModal: React.FC<AppLockSettingsModalProps> = ({
   open,
@@ -36,17 +52,41 @@ export const AppLockSettingsModal: React.FC<AppLockSettingsModalProps> = ({
   const [firstPin, setFirstPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [bioToggle, setBioToggle] = useState(config.biometricEnabled);
+  const [verifying, setVerifying] = useState(false);
+  const [lockedUntilMs, setLockedUntilMs] = useState<number>(() => getPinLockoutUntilMs());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Sync bioToggle & lockout state whenever modal opens or external config changes (BUG-07)
+  useEffect(() => {
+    if (!open) return;
+    setBioToggle(config.biometricEnabled);
+    setLockedUntilMs(getPinLockoutUntilMs());
+    setNowMs(Date.now());
+  }, [open, config.biometricEnabled]);
+
+  useEffect(() => {
+    if (!open || lockedUntilMs <= Date.now()) return;
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setNowMs(t);
+      if (t >= lockedUntilMs) window.clearInterval(id);
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [open, lockedUntilMs]);
 
   const resetAndClose = () => {
     setMode('overview');
     setDraftPin('');
     setFirstPin('');
     setError(null);
+    setVerifying(false);
     onClose();
   };
 
   useModalEffects(open, resetAndClose);
   if (!open) return null;
+
+  const remainingLockSec = Math.max(0, Math.ceil((lockedUntilMs - nowMs) / 1000));
 
   const handleSaveNewPin = async (confirmed: string) => {
     if (confirmed !== firstPin) {
@@ -56,20 +96,63 @@ export const AppLockSettingsModal: React.FC<AppLockSettingsModalProps> = ({
       setMode('set_pin');
       return;
     }
-    const nextCfg = await createAppLockConfig(
-      confirmed,
-      biometricAvailable ? bioToggle : false
-    );
-    saveAppLockConfig(nextCfg);
-    onConfigChange(nextCfg);
-    hapticSuccess();
-    setMode('overview');
-    setDraftPin('');
-    setFirstPin('');
-    setError(null);
+    setVerifying(true);
+    try {
+      const nextCfg = await createAppLockConfig(
+        confirmed,
+        biometricAvailable ? bioToggle : false
+      );
+      resetPinFailures();
+      setLockedUntilMs(0);
+      saveAppLockConfig(nextCfg);
+      onConfigChange(nextCfg);
+      hapticSuccess();
+      setMode('overview');
+      setDraftPin('');
+      setFirstPin('');
+      setError(null);
+    } catch {
+      setError('Could not save PIN on this device. Please try again.');
+      setDraftPin('');
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const handleVerifyCurrentPin = async (
+    clean: string,
+    onSuccess: () => void,
+    fallbackMsg: string
+  ) => {
+    if (remainingLockSec > 0) return;
+    setVerifying(true);
+    try {
+      const ok = await verifyPin(clean, config);
+      if (ok) {
+        resetPinFailures();
+        setLockedUntilMs(0);
+        onSuccess();
+      } else {
+        const nextUntil = recordPinFailure();
+        const t = Date.now();
+        setLockedUntilMs(nextUntil);
+        setNowMs(t);
+        setDraftPin('');
+        setError(
+          nextUntil > t
+            ? `Too many attempts. Wait ${formatCountdown(Math.ceil((nextUntil - t) / 1000))}.`
+            : fallbackMsg
+        );
+      }
+    } finally {
+      setVerifying(false);
+    }
   };
 
   const handlePinInput = async (val: string) => {
+    if (verifying || (mode !== 'set_pin' && mode !== 'confirm_pin' && remainingLockSec > 0)) {
+      return;
+    }
     const clean = val.replace(/\D/g, '').slice(0, 4);
     setDraftPin(clean);
     setError(null);
@@ -81,18 +164,42 @@ export const AppLockSettingsModal: React.FC<AppLockSettingsModalProps> = ({
       setMode('confirm_pin');
     } else if (mode === 'confirm_pin') {
       await handleSaveNewPin(clean);
+    } else if (mode === 'verify_change') {
+      await handleVerifyCurrentPin(
+        clean,
+        () => {
+          setBioToggle(config.biometricEnabled);
+          setDraftPin('');
+          setMode('set_pin');
+        },
+        'Wrong current PIN'
+      );
+    } else if (mode === 'verify_bio_toggle') {
+      await handleVerifyCurrentPin(
+        clean,
+        () => {
+          const next = { ...config, biometricEnabled: !config.biometricEnabled };
+          saveAppLockConfig(next);
+          onConfigChange(next);
+          setBioToggle(next.biometricEnabled);
+          hapticTap();
+          setMode('overview');
+          setDraftPin('');
+        },
+        'Wrong PIN — biometric setting unchanged'
+      );
     } else if (mode === 'verify_disable') {
-      const ok = await verifyPin(clean, config);
-      if (ok) {
-        clearAppLockConfig();
-        onConfigChange({ enabled: false, biometricEnabled: false, pinHash: '', pinSalt: '' });
-        hapticTap();
-        setMode('overview');
-        setDraftPin('');
-      } else {
-        setError('Wrong PIN — Lock stays active');
-        setDraftPin('');
-      }
+      await handleVerifyCurrentPin(
+        clean,
+        () => {
+          clearAppLockConfig();
+          onConfigChange({ enabled: false, biometricEnabled: false, pinHash: '', pinSalt: '' });
+          hapticTap();
+          setMode('overview');
+          setDraftPin('');
+        },
+        'Wrong PIN — Lock stays active'
+      );
     }
   };
 
@@ -100,14 +207,17 @@ export const AppLockSettingsModal: React.FC<AppLockSettingsModalProps> = ({
     hapticTap();
     if (!biometricAvailable) return;
     if (config.enabled) {
-      const next = { ...config, biometricEnabled: !config.biometricEnabled };
-      saveAppLockConfig(next);
-      onConfigChange(next);
-      setBioToggle(next.biometricEnabled);
+      // SEC-04: require current PIN before toggling biometrics on an active lock
+      setMode('verify_bio_toggle');
+      setDraftPin('');
+      setError(null);
     } else {
       setBioToggle((v) => !v);
     }
   };
+
+  const isVerifyMode =
+    mode === 'verify_change' || mode === 'verify_bio_toggle' || mode === 'verify_disable';
 
   return (
     <div
@@ -139,9 +249,11 @@ export const AppLockSettingsModal: React.FC<AppLockSettingsModalProps> = ({
             type="button"
             aria-label="Close"
             onClick={resetAndClose}
-            className="w-9 h-9 rounded-full bg-neutral-100 flex items-center justify-center active:scale-95 transition"
+            className="-mr-2 -mt-2 w-11 h-11 rounded-full flex items-center justify-center active:scale-95 transition shrink-0"
           >
-            <X className="w-4 h-4 text-neutral-600" />
+            <span className="w-9 h-9 rounded-full bg-neutral-100 flex items-center justify-center">
+              <X className="w-4 h-4 text-neutral-600" />
+            </span>
           </button>
         </div>
 
@@ -154,7 +266,7 @@ export const AppLockSettingsModal: React.FC<AppLockSettingsModalProps> = ({
                 </p>
                 <p className="text-[11px] text-neutral-600">
                   {config.enabled
-                    ? 'Active • Locks on launch & resume'
+                    ? 'Active • Persists across updates'
                     : 'Protect private habits with a PIN'}
                 </p>
               </div>
@@ -186,6 +298,7 @@ export const AppLockSettingsModal: React.FC<AppLockSettingsModalProps> = ({
               <button
                 type="button"
                 role="switch"
+                aria-label="Toggle Fingerprint or Face Unlock"
                 disabled={!biometricAvailable}
                 aria-checked={biometricAvailable && (config.enabled ? config.biometricEnabled : bioToggle)}
                 onClick={toggleBiometric}
@@ -239,8 +352,7 @@ export const AppLockSettingsModal: React.FC<AppLockSettingsModalProps> = ({
                     type="button"
                     onClick={() => {
                       hapticTap();
-                      setBioToggle(config.biometricEnabled);
-                      setMode('set_pin');
+                      setMode('verify_change');
                       setDraftPin('');
                       setError(null);
                     }}
@@ -257,7 +369,7 @@ export const AppLockSettingsModal: React.FC<AppLockSettingsModalProps> = ({
                     setDraftPin('');
                     setError(null);
                   }}
-                  className="w-full h-10 rounded-full text-rose-600 text-[12px] font-bold hover:bg-rose-50 transition"
+                  className="w-full h-11 rounded-full text-rose-600 text-[12.5px] font-bold hover:bg-rose-50 transition"
                 >
                   Turn Off App Lock
                 </button>
@@ -271,25 +383,38 @@ export const AppLockSettingsModal: React.FC<AppLockSettingsModalProps> = ({
                 ? 'Choose a new 4-digit PIN'
                 : mode === 'confirm_pin'
                   ? 'Confirm your 4-digit PIN'
-                  : 'Enter current PIN to turn off'}
+                  : mode === 'verify_change'
+                    ? 'Enter current PIN to change it'
+                    : mode === 'verify_bio_toggle'
+                      ? 'Enter current PIN to update biometrics'
+                      : 'Enter current PIN to turn off'}
             </p>
             <input
               type="password"
               inputMode="numeric"
               pattern="[0-9]*"
+              autoComplete="off"
+              data-lpignore="true"
               maxLength={4}
               autoFocus
+              disabled={verifying || (isVerifyMode && remainingLockSec > 0)}
               value={draftPin}
               onChange={(e) => void handlePinInput(e.target.value)}
               placeholder="••••"
               aria-label="4-digit PIN input"
-              className="w-40 mx-auto h-14 text-center text-[28px] tracking-[0.45em] font-bold rounded-2xl bg-[#FAF9F6] border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+              className="w-40 mx-auto h-14 text-center text-[28px] tracking-[0.45em] font-bold rounded-2xl bg-[#FAF9F6] border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:opacity-50"
             />
-            {error && (
+            {isVerifyMode && remainingLockSec > 0 ? (
+              <p className="text-[12px] font-semibold text-rose-600">
+                Too many attempts. Try again in {formatCountdown(remainingLockSec)}.
+              </p>
+            ) : error ? (
               <p className="text-[12px] font-semibold text-rose-600">{error}</p>
-            )}
+            ) : verifying ? (
+              <p className="text-[12px] font-medium text-neutral-500">Securing PIN…</p>
+            ) : null}
             <p className="text-[11px] text-neutral-500">
-              Stored securely as a salted SHA-256 hash on this device. Resets automatically after app updates so you can set it up fresh.
+              Secured with PBKDF2-SHA256 (210k rounds) and persists across app updates. Hides Recents preview while enabled on Android.
             </p>
             <button
               type="button"
@@ -299,7 +424,7 @@ export const AppLockSettingsModal: React.FC<AppLockSettingsModalProps> = ({
                 setFirstPin('');
                 setError(null);
               }}
-              className="w-full h-10 rounded-full bg-neutral-100 text-neutral-700 text-[12.5px] font-bold"
+              className="w-full h-11 rounded-full bg-neutral-100 text-neutral-700 text-[12.5px] font-bold"
             >
               Cancel
             </button>

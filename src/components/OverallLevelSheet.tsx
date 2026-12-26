@@ -5,7 +5,6 @@ import type { ShopTitleBadge } from '../config/xpShop';
 import {
   EVOLUTION_STAGES,
   getEvolutionStageByNumber,
-  hasEvolutionImage,
   type CharacterGender,
 } from '../config/evolution';
 import {
@@ -69,7 +68,6 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
       ? getEvolutionStageByNumber(previewStageNum)
       : status.evolution;
   const shownTitle = shownGender === 'girl' ? shownStage.girlTitle : shownStage.boyTitle;
-  const shownHasArt = hasEvolutionImage(shownStage, shownGender);
 
   const pct = Math.round(status.progressRatio * 100);
   const xpRemainingForLevel = Math.max(0, status.xpForNext - status.xpIntoLevel);
@@ -139,6 +137,7 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
         {/* Scroll body */}
         <div
           className="flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-2 space-y-4 overscroll-contain"
+          data-lenis-prevent
           {...drag.bodyScrollTouchHandlers}
         >
           {/* Hero Character Evolution Card */}
@@ -174,7 +173,7 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
                     hapticTap();
                     onShareJourney();
                   }}
-                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold transition active:scale-95 ${
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[10.5px] font-extrabold transition active:scale-95 ${
                     isDarkHero
                       ? 'bg-white/20 text-white border border-white/25'
                       : 'bg-[#171717] text-white'
@@ -204,7 +203,7 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
                         hapticTap();
                         setPreviewGender(g === gender ? null : g);
                       }}
-                      className={`px-3.5 py-1 rounded-full text-[11px] font-extrabold transition ${
+                      className={`px-3.5 py-1.5 min-h-[34px] rounded-full text-[11px] font-extrabold transition ${
                         active
                           ? isDarkHero
                             ? 'bg-white text-[#171717]'
@@ -266,12 +265,6 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
               )}
               {shownTitle} • Stage {shownStage.stage}
             </div>
-
-            {!shownHasArt && (
-              <p className="mt-1.5 text-[11px] font-semibold text-amber-200/90">
-                Stage {shownStage.stage} character art waiting to be added.
-              </p>
-            )}
 
             {/* Clean Level XP Progress Bar */}
             <div className="mt-3 px-1">
@@ -337,7 +330,7 @@ export const OverallLevelSheet: React.FC<OverallLevelSheetProps> = ({
                           st.stage === status.evolution.stage ? null : st.stage
                         );
                       }}
-                      className={`h-8 rounded-xl text-[11px] font-extrabold transition active:scale-95 border ${
+                      className={`h-9 rounded-xl text-[11px] font-extrabold transition active:scale-95 border ${
                         active
                           ? isDarkHero
                             ? 'bg-white text-[#171717] border-white shadow-sm'

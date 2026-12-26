@@ -3,6 +3,8 @@ import Lenis from 'lenis';
 import { ArrowDown, ArrowRight, Check, Sparkles, User, X } from 'lucide-react';
 import { getEvolutionStageByNumber, type CharacterGender } from '../config/evolution';
 import { MIN_USER_AGE } from '../config/legal';
+import { LEVEL_STAGES } from '../config/levels';
+import { useModalEffects } from '../hooks/useModalEffects';
 import type { UserProfile } from '../store/useTimoraStore';
 import { CloudBallMascot } from './CloudBallMascot';
 import { EvolutionCharacter } from './EvolutionCharacter';
@@ -28,29 +30,21 @@ const QUICK_BAD_HABITS = [
   'Snooze Button',
 ];
 
-const MILESTONE_CHIPS = [
-  { day: '7d', form: '' },
-  { day: '9d', form: '' },
-  { day: '11d', form: '' },
-  { day: '17d', form: '' },
-  { day: '21d', form: '' },
-  { day: '37d', form: '' },
-  { day: '43d', form: '' },
-  { day: '50d', form: 'gold' },
-  { day: '70d', form: 'gold' },
-  { day: '90d', form: 'orange' },
-  { day: '120d', form: 'blue' },
-  { day: '150d', form: 'rose' },
-  { day: '170d', form: 'rose' },
-  { day: '190d', form: 'rose' },
-  { day: '210d', form: 'rose' },
-  { day: '217d', form: 'rose' },
-  { day: '240d', form: 'rose' },
-  { day: '270d', form: 'rose' },
-  { day: '300d', form: 'rose' },
-  { day: '330d', form: 'rose' },
-  { day: '365d', form: 'legend' },
-];
+const MILESTONE_CHIPS = LEVEL_STAGES.map((stage) => ({
+  day: `${stage.targetDays}d`,
+  form:
+    stage.targetDays >= 365
+      ? 'legend'
+      : stage.saiyanForm === 'rose'
+        ? 'rose'
+        : stage.saiyanForm === 'blue'
+          ? 'blue'
+          : stage.saiyanForm === 'ssj3'
+            ? 'orange'
+            : stage.saiyanForm === 'ssj1' || stage.saiyanForm === 'ssj2'
+              ? 'gold'
+              : '',
+}));
 
 /**
  * Generates one seamless, pixel-exact vertical Bezier ribbon spanning all 4 slides
@@ -110,8 +104,15 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   const ribbonRef = useRef<SVGPathElement | null>(null);
   const dotRef = useRef<SVGCircleElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const introRafRef = useRef<number | null>(null);
   const introDoneRef = useRef(false);
   const currentProgressRef = useRef(0.02);
+
+  // Allow Android Back / Escape to dismiss Edit Profile cleanly (BUG-20)
+  const handleCancelEdit = useCallback(() => {
+    onCancelEdit?.();
+  }, [onCancelEdit]);
+  useModalEffects(Boolean(editProfileOnly && onCancelEdit), handleCancelEdit);
 
   const [svgDims, setSvgDims] = useState({ w: 390, h: 3376 });
   const [activeAct, setActiveAct] = useState<0 | 1 | 2 | 3>(0);
@@ -165,11 +166,10 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     return () => ro.disconnect();
   }, [phase]);
 
-  // Initial gentle entrance draw on Slide 0 (stops cleanly at Slide 0 bottom so user scrolls!)
+  // Initial gentle entrance draw on Slide 0 — separate introRafRef so ResizeObserver never cancels it! (BUG-20)
   useEffect(() => {
     if (phase !== 'story' || introDoneRef.current) return;
-    const pathEl = ribbonRef.current;
-    if (!pathEl) return;
+    if (!ribbonRef.current) return;
 
     introDoneRef.current = true;
     const targetInitial = 0.21;
@@ -181,14 +181,19 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       const eased = 1 - Math.pow(1 - t, 3);
       paintRibbonAt(0.02 + (targetInitial - 0.02) * eased);
       if (t < 1) {
-        rafRef.current = requestAnimationFrame(tick);
+        introRafRef.current = requestAnimationFrame(tick);
+      } else {
+        introRafRef.current = null;
       }
     };
-    rafRef.current = requestAnimationFrame(tick);
+    introRafRef.current = requestAnimationFrame(tick);
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (introRafRef.current) {
+        cancelAnimationFrame(introRafRef.current);
+        introRafRef.current = null;
+      }
     };
-  }, [phase, svgDims, paintRibbonAt]);
+  }, [phase, paintRibbonAt]);
 
   // Re-paint line proportionally whenever SVG dimensions update after scroll
   useEffect(() => {
@@ -281,12 +286,15 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     }
 
     let safeAge: number | null = null;
-    if (age.trim() !== '') {
-      const parsedAge = parseInt(age.trim(), 10);
-      if (!Number.isFinite(parsedAge) || parsedAge < MIN_USER_AGE || parsedAge > 99) {
-        setFormError(
-          `Timora accounts are for ages ${MIN_USER_AGE}–99. Leave age blank if you prefer not to share.`
-        );
+    const rawAge = age.trim();
+    if (rawAge !== '') {
+      if (!/^\d{1,2}$/.test(rawAge)) {
+        setFormError('Please enter a valid whole number for your age.');
+        return;
+      }
+      const parsedAge = Number(rawAge);
+      if (parsedAge < MIN_USER_AGE || parsedAge > 99) {
+        setFormError(`Timora is only available for users aged ${MIN_USER_AGE} and older.`);
         return;
       }
       safeAge = parsedAge;
@@ -534,11 +542,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         </button>
       )}
 
-      {/* Real Native Scrollable Container */}
+      {/* Real Native Scrollable Container (no scroll-smooth so Lenis never fights CSS smooth scroll!) */}
       <div
         ref={scrollRef}
         onScroll={handleStoryScroll}
-        className="w-full h-full overflow-y-auto no-scrollbar scroll-smooth overscroll-contain"
+        className="w-full h-full overflow-y-auto no-scrollbar overscroll-contain"
       >
         <div
           ref={trackRef}
@@ -772,17 +780,21 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             <ArrowDown className="w-3.5 h-3.5" />
           </button>
 
-          <div className="flex items-center gap-1.5 pointer-events-auto">
+          <div className="flex items-center gap-0.5 pointer-events-auto">
             {[0, 1, 2, 3].map((step) => (
               <button
                 key={step}
                 type="button"
                 aria-label={`Scene ${step + 1}`}
                 onClick={() => scrollToAct(step)}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  activeAct === step ? 'w-6 bg-[#171717]' : 'w-1.5 bg-neutral-400'
-                }`}
-              />
+                className="p-2 flex items-center justify-center"
+              >
+                <span
+                  className={`block h-1.5 rounded-full transition-all duration-300 ${
+                    activeAct === step ? 'w-6 bg-[#171717]' : 'w-1.5 bg-neutral-400'
+                  }`}
+                />
+              </button>
             ))}
           </div>
         </div>

@@ -52,6 +52,11 @@ export const GreetingTicketCard: React.FC<GreetingTicketCardProps> = ({
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
+      aria-label={
+        onClick
+          ? `${title ?? theme.name}${stateLabel ? `, ${stateLabel}` : ''}`
+          : undefined
+      }
       onKeyDown={
         onClick
           ? (e) => {

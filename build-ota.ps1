@@ -1,3 +1,4 @@
+# Always write -Notes and -Points in simple, friendly everyday English (no code/technical jargon).
 param(
   [string]$VersionName = "",
   [string]$Notes = "Bug fixes and improvements.",
@@ -62,6 +63,8 @@ if (Test-Path $OtaCfgFile) {
 # 2. Build Web + Sync Capacitor + Build Android APK
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-21"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+# Explicitly opt in to sideload OTA channel (legal.ts defaults fail-safe to 'play')
+$env:VITE_DIST_CHANNEL = "sideload"
 
 npm run build
 if ($LASTEXITCODE -ne 0) { throw "npm run build failed" }
@@ -148,6 +151,10 @@ $manifestJson = $manifestObj | ConvertTo-Json -Depth 10
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText($pubManifest, $manifestJson, $utf8NoBom)
 [System.IO.File]::WriteAllText($mirManifest, $manifestJson, $utf8NoBom)
+$webPubManifest = Join-Path $Root "website\public\apk\version.json"
+if (Test-Path (Split-Path -Parent $webPubManifest)) {
+  [System.IO.File]::WriteAllText($webPubManifest, $manifestJson, $utf8NoBom)
+}
 
 # 5. Verify APK signing & versionCode using Android SDK build-tools
 $buildToolsRoot = Join-Path $env:ANDROID_HOME "build-tools"

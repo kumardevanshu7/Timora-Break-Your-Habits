@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Award, Check, Lock, Sparkles, X } from 'lucide-react';
 import {
   SHOP_CARD_THEMES,
@@ -18,7 +18,7 @@ interface XpShopModalProps {
   equippedCardId: string;
   equippedTitleId: string;
   userName: string;
-  onUnlock: (id: string) => { ok: boolean; reason?: 'owned' | 'insufficient_xp' };
+  onUnlock: (id: string) => { ok: boolean; reason?: 'owned' | 'insufficient_xp' | 'invalid_item' };
   onEquip: (id: string, kind: 'card' | 'title') => void;
   onClose: () => void;
 }
@@ -38,8 +38,27 @@ export const XpShopModal: React.FC<XpShopModalProps> = ({
 }) => {
   const [tab, setTab] = useState<'cards' | 'titles'>('cards');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
   useModalEffects(open, onClose);
   const drag = useSheetDragClose({ onClose });
+
+  useEffect(() => {
+    if (!open) {
+      setFeedback(null);
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+        flashTimerRef.current = null;
+      }
+    }
+  }, [open]);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+      }
+    };
+  }, []);
 
   if (!open) return null;
 
@@ -47,7 +66,13 @@ export const XpShopModal: React.FC<XpShopModalProps> = ({
 
   const flashMsg = (msg: string) => {
     setFeedback(msg);
-    window.setTimeout(() => setFeedback(null), 2200);
+    if (flashTimerRef.current !== null) {
+      window.clearTimeout(flashTimerRef.current);
+    }
+    flashTimerRef.current = window.setTimeout(() => {
+      flashTimerRef.current = null;
+      setFeedback(null);
+    }, 2200);
   };
 
   const handleAction = (id: string, name: string, costXp: number, kind: 'card' | 'title') => {
@@ -221,11 +246,13 @@ export const XpShopModal: React.FC<XpShopModalProps> = ({
                       ) : owned ? (
                         'Equip Card'
                       ) : canAfford ? (
-                        `Unlock & Equip • ${card.costXp} XP`
+                        card.costXp === 0
+                          ? 'Claim Free & Equip'
+                          : `Unlock & Equip • ${card.costXp.toLocaleString()} XP`
                       ) : (
                         <>
                           <Lock className="w-3.5 h-3.5" />
-                          Need {card.costXp - spendableXp} more XP
+                          Need {Math.max(0, card.costXp - spendableXp).toLocaleString()} more XP
                         </>
                       )}
                     </button>

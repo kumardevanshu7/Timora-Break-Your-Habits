@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Award, Download, ExternalLink, Share2, Trophy, X } from 'lucide-react';
 import {
   openSavedGalleryImage,
@@ -7,6 +7,7 @@ import {
 } from '../services/shareStory';
 import type { AchievementStatus } from '../config/achievements';
 import type { CharacterGender } from '../config/evolution';
+import { COMPANY_NAME, LIVE_SITE_URL } from '../config/legal';
 import { getLevelInfo } from '../config/levels';
 import type { OverallLevelStatus } from '../config/overallLevels';
 import type { ShopTitleBadge } from '../config/xpShop';
@@ -14,6 +15,7 @@ import { useModalEffects } from '../hooks/useModalEffects';
 import { useSheetDragClose } from '../hooks/useSheetDragClose';
 import type { Habit } from '../types';
 import { hapticSuccess, hapticTap } from '../utils/haptics';
+import { getCompletedDaysFromElapsed, getHabitElapsedMs } from '../utils/timer';
 import { SPLINE_THEMES, SplineStoryCard, type SplineTheme } from './SplineStoryCard';
 
 interface ShareStoryModalProps {
@@ -60,6 +62,32 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function fitCanvasText(
+  ctx: CanvasRenderingContext2D,
+  rawText: string,
+  maxWidth: number
+): string {
+  const text = rawText ?? '';
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let truncated = text;
+  while (truncated.length > 1 && ctx.measureText(`${truncated}…`).width > maxWidth) {
+    truncated = truncated.slice(0, -1);
+  }
+  return `${truncated}…`;
+}
+
+async function waitForFontsSafe(): Promise<void> {
+  if (typeof document === 'undefined' || !('fonts' in document)) return;
+  try {
+    await Promise.race([
+      document.fonts.ready,
+      new Promise<void>((resolve) => window.setTimeout(resolve, 600)),
+    ]);
+  } catch {
+    // proceed with fallback font
+  }
+}
+
 async function renderStoryPngBlob(params: {
   theme: SplineTheme;
   heroMetric: string;
@@ -72,13 +100,15 @@ async function renderStoryPngBlob(params: {
   featuredBadgeTitle: string | null;
   levelLabel: string;
 }): Promise<Blob | null> {
+  await waitForFontsSafe();
   const W = 1080;
   const H = 1920;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
+  try {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
 
   // Soft studio backdrop
   const bg = ctx.createLinearGradient(0, 0, W, H);
@@ -132,7 +162,7 @@ async function renderStoryPngBlob(params: {
   ctx.fillStyle = '#FFFFFF';
   ctx.textAlign = 'left';
   ctx.font = '600 104px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(params.heroMetric, cx + 68, cy + 160);
+  ctx.fillText(fitCanvasText(ctx, params.heroMetric, cw - 136), cx + 68, cy + 160, cw - 136);
 
   // Smooth spline curve
   const gx = cx + 62;
@@ -179,14 +209,14 @@ async function renderStoryPngBlob(params: {
   // Caption inside dark card
   ctx.fillStyle = 'rgba(255,255,255,0.82)';
   ctx.font = '500 36px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(params.caption, cx + 68, cy + dh - 64);
+  ctx.fillText(fitCanvasText(ctx, params.caption, cw - 136), cx + 68, cy + dh - 64, cw - 136);
   ctx.restore();
 
   // Bottom lime tray stat + pill
   ctx.fillStyle = params.theme.trayText;
   ctx.textAlign = 'left';
   ctx.font = '700 84px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(params.bottomStat, cx + 68, cy + dh + 122);
+  ctx.fillText(fitCanvasText(ctx, params.bottomStat, cw - 490), cx + 68, cy + dh + 122, cw - 490);
 
   ctx.font = '700 34px "Plus Jakarta Sans", sans-serif';
   const pw = Math.min(340, ctx.measureText(params.pillLabel).width + 78);
@@ -198,26 +228,32 @@ async function renderStoryPngBlob(params: {
   ctx.fill();
   ctx.fillStyle = params.theme.pillText;
   ctx.textAlign = 'center';
-  ctx.fillText(params.pillLabel, px + pw / 2, py + 49);
+  ctx.fillText(fitCanvasText(ctx, params.pillLabel, pw - 40), px + pw / 2, py + 49, pw - 40);
 
   // User profile & badges footer
   ctx.textAlign = 'center';
   ctx.fillStyle = '#171717';
   ctx.font = '700 40px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(`${params.userName} • ${params.levelLabel}`, W / 2, 1455);
+  const profileLine = `${params.userName} • ${params.levelLabel}`;
+  ctx.fillText(fitCanvasText(ctx, profileLine, W - 120), W / 2, 1455, W - 120);
 
   const badgeLine = params.featuredBadgeTitle
     ? `${params.titleBadge}  •  🏆 ${params.featuredBadgeTitle}`
     : params.titleBadge;
   ctx.fillStyle = '#525252';
   ctx.font = '600 30px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(badgeLine, W / 2, 1515);
+  ctx.fillText(fitCanvasText(ctx, badgeLine, W - 120), W / 2, 1515, W - 120);
 
+  const cleanHost = LIVE_SITE_URL.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
   ctx.fillStyle = '#9CA3AF';
   ctx.font = '600 24px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('Crafted by Arigato Labs  •  timora-ari.vercel.app', W / 2, 1780);
+  ctx.fillText(`Crafted by ${COMPANY_NAME}  •  ${cleanHost}`, W / 2, 1780, W - 120);
 
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  return await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
 
 export const ShareStoryModal: React.FC<ShareStoryModalProps> = ({
@@ -231,20 +267,34 @@ export const ShareStoryModal: React.FC<ShareStoryModalProps> = ({
   onClose,
 }) => {
   const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
+  const mountedRef = useRef(true);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [selectedId, setSelectedId] = useState<string>(initialHabitId ?? 'overall');
   const [themeId, setThemeId] = useState<string>('lime');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [msgTone, setMsgTone] = useState<'success' | 'error'>('success');
   const [savedUri, setSavedUri] = useState<string | null>(null);
 
   useModalEffects(open, onClose);
   const drag = useSheetDragClose({ onClose });
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (open) {
       setSelectedId(initialHabitId ?? 'overall');
+      setNowMs(Date.now());
       setMsg(null);
+      setMsgTone('success');
       setSavedUri(null);
+      const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+      return () => window.clearInterval(id);
     }
   }, [open, initialHabitId]);
 
@@ -252,26 +302,31 @@ export const ShareStoryModal: React.FC<ShareStoryModalProps> = ({
 
   const theme = SPLINE_THEMES.find((t) => t.id === themeId) ?? SPLINE_THEMES[0];
   const chosenHabit = activeHabits.find((h) => h.id === selectedId) ?? null;
+  const chosenLiveDays = chosenHabit
+    ? getCompletedDaysFromElapsed(getHabitElapsedMs(chosenHabit, nowMs))
+    : 0;
 
   const heroMetric = chosenHabit
-    ? `${chosenHabit.days} ${chosenHabit.days === 1 ? 'Day' : 'Days'}`
+    ? `${chosenLiveDays} ${chosenLiveDays === 1 ? 'Day' : 'Days'}`
     : `${overallStatus.totalXp.toLocaleString()} XP`;
   const caption = chosenHabit
     ? `${chosenHabit.title} • Live Streak`
     : `Lv ${overallStatus.level}/100 • ${overallStatus.totalCleanDays} Clean Days`;
   const bottomStat = chosenHabit
-    ? `${Math.min(100, Math.round(getLevelInfo(chosenHabit.days).barRatio * 100))}%`
+    ? `${Math.min(100, Math.round(getLevelInfo(chosenLiveDays).barRatio * 100))}%`
     : `Lv ${overallStatus.level}`;
   const pillLabel = chosenHabit
-    ? getLevelInfo(chosenHabit.days).shortLabel
+    ? getLevelInfo(chosenLiveDays).shortLabel
     : equippedTitle.name;
   const curveValues = chosenHabit
-    ? buildGrowthSeries(chosenHabit.days, chosenHabit.title.length)
+    ? buildGrowthSeries(chosenLiveDays, chosenHabit.title.length)
     : buildGrowthSeries(overallStatus.totalCleanDays + overallStatus.level, overallStatus.level);
 
   const exportCard = async (mode: 'download' | 'share') => {
+    if (saving) return;
     setSaving(true);
     setMsg(null);
+    setMsgTone('success');
     if (mode === 'download') setSavedUri(null);
     try {
       const blob = await renderStoryPngBlob({
@@ -291,20 +346,26 @@ export const ShareStoryModal: React.FC<ShareStoryModalProps> = ({
       const fileName = `timora-story-${Date.now()}.png`;
       if (mode === 'share') {
         const res = await shareStoryPng(blob, fileName, `${caption} — ${heroMetric} on Timora!`);
+        if (!mountedRef.current) return;
         if (res.shared) hapticSuccess();
+        setMsgTone(res.shared ? 'success' : 'error');
         setMsg(res.message);
       } else {
         const res = await saveStoryPng(blob, fileName);
+        if (!mountedRef.current) return;
         if (res.saved) {
           hapticSuccess();
           setSavedUri(res.uri ?? null);
         }
+        setMsgTone(res.saved ? 'success' : 'error');
         setMsg(res.message);
       }
     } catch {
+      if (!mountedRef.current) return;
+      setMsgTone('error');
       setMsg('Could not export right now — try again.');
     } finally {
-      setSaving(false);
+      if (mountedRef.current) setSaving(false);
     }
   };
 
@@ -465,14 +526,24 @@ export const ShareStoryModal: React.FC<ShareStoryModalProps> = ({
 
           {msg && (
             <div className="flex flex-col items-center gap-2 animate-fade-pop">
-              <p className="text-center text-[12px] font-bold text-emerald-700 leading-snug">
+              <p
+                className={`text-center text-[12px] font-bold leading-snug ${
+                  msgTone === 'error' ? 'text-rose-700' : 'text-emerald-700'
+                }`}
+              >
                 {msg}
               </p>
               {savedUri && (
                 <button
                   type="button"
-                  onClick={() => void openSavedGalleryImage(savedUri)}
-                  className="h-8 px-3.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11.5px] font-bold inline-flex items-center gap-1.5 active:scale-95 transition"
+                  onClick={() => {
+                    void openSavedGalleryImage(savedUri).catch(() => {
+                      if (!mountedRef.current) return;
+                      setMsgTone('error');
+                      setMsg('Could not open Gallery right now. Find it in Pictures/Timora.');
+                    });
+                  }}
+                  className="h-9 px-3.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11.5px] font-bold inline-flex items-center gap-1.5 active:scale-95 transition"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   Open in Gallery

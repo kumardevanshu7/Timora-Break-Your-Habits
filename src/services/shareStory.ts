@@ -32,14 +32,23 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
+function sanitizePngFileName(name: string): string {
+  const base = String(name ?? '')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/^\.+/, '');
+  const trimmed = (base || `timora-story-${Date.now()}`).slice(0, 64);
+  return trimmed.toLowerCase().endsWith('.png') ? trimmed : `${trimmed}.png`;
+}
+
 export async function saveStoryPng(
   blob: Blob,
   fileName: string
 ): Promise<{ saved: boolean; uri?: string; message: string }> {
+  const safeName = sanitizePngFileName(fileName);
   if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
     try {
       const base64 = await blobToBase64(blob);
-      const res = await TimoraShare.savePngToGallery({ base64, fileName });
+      const res = await TimoraShare.savePngToGallery({ base64, fileName: safeName });
       if (res.saved) {
         return {
           saved: true,
@@ -61,11 +70,11 @@ export async function saveStoryPng(
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = fileName;
+    a.download = safeName;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
     return { saved: true, message: 'Story PNG downloaded!' };
   } catch {
     return { saved: false, message: 'Could not download PNG.' };
@@ -77,10 +86,11 @@ export async function shareStoryPng(
   fileName: string,
   text: string
 ): Promise<{ shared: boolean; message: string }> {
+  const safeName = sanitizePngFileName(fileName);
   if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
     try {
       const base64 = await blobToBase64(blob);
-      const res = await TimoraShare.sharePng({ base64, fileName, text });
+      const res = await TimoraShare.sharePng({ base64, fileName: safeName, text });
       if (res.shared) {
         return { shared: true, message: 'Opened share sheet with image preview!' };
       }
@@ -92,26 +102,30 @@ export async function shareStoryPng(
 
   if (typeof navigator.share === 'function') {
     try {
-      const file = new File([blob], fileName, { type: 'image/png' });
+      const file = new File([blob], safeName, { type: 'image/png' });
       if (!navigator.canShare || navigator.canShare({ files: [file] })) {
         await navigator.share({ title: 'Timora Milestone', text, files: [file] });
         return { shared: true, message: 'Story card shared!' };
       }
-    } catch {
-      // User cancelled
-      return { shared: false, message: 'Share cancelled.' };
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return { shared: false, message: 'Share cancelled.' };
+      }
+      // Fall through to PNG download when share fails for non-cancellation reasons
     }
   }
 
-  const dl = await saveStoryPng(blob, fileName);
+  const dl = await saveStoryPng(blob, safeName);
   return { shared: dl.saved, message: dl.message };
 }
 
-export async function openSavedGalleryImage(uri: string): Promise<void> {
-  if (!uri || !Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return;
+export async function openSavedGalleryImage(uri: string): Promise<boolean> {
+  if (!uri || !uri.startsWith('content://')) return false;
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return false;
   try {
-    await TimoraShare.openGalleryImage({ uri });
+    const res = await TimoraShare.openGalleryImage({ uri });
+    return Boolean(res?.opened);
   } catch {
-    // ignore
+    return false;
   }
 }

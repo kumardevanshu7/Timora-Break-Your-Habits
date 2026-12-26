@@ -19,6 +19,8 @@ import {
   DEFAULT_TITLE_ID,
   getDefaultUnlockedShopIds,
   getShopItemCost,
+  SHOP_CARD_THEMES,
+  SHOP_TITLE_BADGES,
 } from '../config/xpShop';
 import type {
   ActiveTab,
@@ -93,9 +95,21 @@ export function getAccountCacheKey(uid: string): string {
   return `timora-acct-${uid}`;
 }
 
+export interface AccountLocalCachePayload {
+  habits: Habit[];
+  userProfile: UserProfile | null;
+  reminderEnabled: boolean;
+  reminderTime: string;
+  spentXp?: number;
+  unlockedShopIds?: string[];
+  equippedCardId?: string;
+  equippedTitleId?: string;
+  pinnedAchievementId?: string | null;
+}
+
 export function saveAccountLocalCache(
   uid: string,
-  payload: { habits: Habit[]; userProfile: UserProfile | null; reminderEnabled: boolean; reminderTime: string }
+  payload: AccountLocalCachePayload
 ): void {
   try {
     localStorage.setItem(getAccountCacheKey(uid), JSON.stringify(payload));
@@ -106,7 +120,7 @@ export function saveAccountLocalCache(
 
 export function readAccountLocalCache(
   uid: string
-): { habits: Habit[]; userProfile: UserProfile | null; reminderEnabled?: boolean; reminderTime?: string } | null {
+): Partial<AccountLocalCachePayload> & { habits: Habit[]; userProfile: UserProfile | null } | null {
   try {
     const raw = localStorage.getItem(getAccountCacheKey(uid));
     if (!raw) return null;
@@ -308,7 +322,7 @@ interface TimoraState {
   unlockShopItem: (
     id: string,
     totalEarnedXp: number
-  ) => { ok: boolean; reason?: 'owned' | 'insufficient_xp' };
+  ) => { ok: boolean; reason?: 'owned' | 'insufficient_xp' | 'invalid_item' };
   equipShopItem: (id: string, kind: 'card' | 'title') => void;
   setPinnedAchievementId: (id: string | null) => void;
 
@@ -321,6 +335,11 @@ interface TimoraState {
     userProfile?: UserProfile | null;
     reminderEnabled?: boolean;
     reminderTime?: string;
+    unlockedShopIds?: string[];
+    spentXp?: number;
+    equippedCardId?: string;
+    equippedTitleId?: string;
+    pinnedAchievementId?: string | null;
   }) => void;
   resetLocalAccountSession: () => void;
   setActiveTab: (tab: ActiveTab) => void;
@@ -396,6 +415,9 @@ export const useTimoraStore = create<TimoraState>()(
           return { ok: false, reason: 'owned' };
         }
         const cost = getShopItemCost(id);
+        if (cost === null) {
+          return { ok: false, reason: 'invalid_item' };
+        }
         const spendable = Math.max(0, totalEarnedXp - state.spentXp);
         if (cost > spendable) {
           return { ok: false, reason: 'insufficient_xp' };
@@ -411,8 +433,10 @@ export const useTimoraStore = create<TimoraState>()(
         const state = get();
         if (!state.unlockedShopIds.includes(id)) return;
         if (kind === 'card') {
+          if (!SHOP_CARD_THEMES.some((c) => c.id === id)) return;
           set({ equippedCardId: id });
         } else {
+          if (!SHOP_TITLE_BADGES.some((t) => t.id === id)) return;
           set({ equippedTitleId: id });
         }
       },
@@ -502,20 +526,45 @@ export const useTimoraStore = create<TimoraState>()(
         }),
 
       applyCloudMeta: (meta) =>
-        set((state) => ({
-          userProfile:
-            meta.userProfile !== undefined && meta.userProfile !== null
-              ? meta.userProfile
-              : state.userProfile,
-          reminderEnabled:
-            typeof meta.reminderEnabled === 'boolean'
-              ? meta.reminderEnabled
-              : state.reminderEnabled,
-          reminderTime:
-            typeof meta.reminderTime === 'string' && meta.reminderTime.trim()
-              ? meta.reminderTime
-              : state.reminderTime,
-        })),
+        set((state) => {
+          const nextUnlocked = Array.isArray(meta.unlockedShopIds)
+            ? Array.from(new Set([...getDefaultUnlockedShopIds(), ...meta.unlockedShopIds]))
+            : state.unlockedShopIds;
+          const nextSpent =
+            typeof meta.spentXp === 'number' && Number.isFinite(meta.spentXp) && meta.spentXp >= 0
+              ? Math.floor(meta.spentXp)
+              : state.spentXp;
+          const nextCard =
+            meta.equippedCardId && nextUnlocked.includes(meta.equippedCardId)
+              ? meta.equippedCardId
+              : state.equippedCardId;
+          const nextTitle =
+            meta.equippedTitleId && nextUnlocked.includes(meta.equippedTitleId)
+              ? meta.equippedTitleId
+              : state.equippedTitleId;
+          return {
+            userProfile:
+              meta.userProfile !== undefined && meta.userProfile !== null
+                ? meta.userProfile
+                : state.userProfile,
+            reminderEnabled:
+              typeof meta.reminderEnabled === 'boolean'
+                ? meta.reminderEnabled
+                : state.reminderEnabled,
+            reminderTime:
+              typeof meta.reminderTime === 'string' && meta.reminderTime.trim()
+                ? meta.reminderTime
+                : state.reminderTime,
+            unlockedShopIds: nextUnlocked,
+            spentXp: nextSpent,
+            equippedCardId: nextCard,
+            equippedTitleId: nextTitle,
+            pinnedAchievementId:
+              meta.pinnedAchievementId !== undefined
+                ? meta.pinnedAchievementId
+                : state.pinnedAchievementId,
+          };
+        }),
 
       resetLocalAccountSession: () =>
         set({
@@ -607,18 +656,19 @@ export const useTimoraStore = create<TimoraState>()(
       clearSlipToast: () => set({ lastSlipHabitTitle: null }),
 
       addHabit: ({ title, note, icon, colorId, startedAtMs }) => {
-        const cleanTitle = title.trim();
+        const cleanTitle = title.trim().slice(0, 80);
         if (!cleanTitle) return null;
         const nowMs = Date.now();
+        const minStartMs = Math.max(0, nowMs - 10 * 365 * MS_PER_DAY);
         const safeStart =
           typeof startedAtMs === 'number' && Number.isFinite(startedAtMs) && startedAtMs > 0
-            ? Math.min(nowMs, Math.floor(startedAtMs))
+            ? Math.max(minStartMs, Math.min(nowMs, Math.floor(startedAtMs)))
             : nowMs;
         const initialDays = getCompletedDaysFromElapsed(nowMs - safeStart);
         const habit: Habit = {
           id: `habit-${nowMs}-${Math.random().toString(36).slice(2, 7)}`,
           title: cleanTitle,
-          note: note.trim(),
+          note: note.trim().slice(0, 200),
           icon,
           colorId,
           days: initialDays,
@@ -642,6 +692,19 @@ export const useTimoraStore = create<TimoraState>()(
       updateHabit: (id, patch) => {
         let updated: Habit | null = null;
         const nowMs = Date.now();
+        const minStartMs = Math.max(0, nowMs - 10 * 365 * MS_PER_DAY);
+        const sanitizedPatch = { ...patch };
+        if (typeof sanitizedPatch.title === 'string') {
+          const t = sanitizedPatch.title.trim().slice(0, 80);
+          if (t) {
+            sanitizedPatch.title = t;
+          } else {
+            delete sanitizedPatch.title;
+          }
+        }
+        if (typeof sanitizedPatch.note === 'string') {
+          sanitizedPatch.note = sanitizedPatch.note.trim().slice(0, 200);
+        }
         set((state) => {
           const key = state.demoMode ? 'demoHabits' : 'habits';
           return {
@@ -649,15 +712,18 @@ export const useTimoraStore = create<TimoraState>()(
               if (h.id !== id) return h;
               if (
                 !h.archived &&
-                typeof patch.startedAtMs === 'number' &&
-                Number.isFinite(patch.startedAtMs) &&
-                patch.startedAtMs > 0
+                typeof sanitizedPatch.startedAtMs === 'number' &&
+                Number.isFinite(sanitizedPatch.startedAtMs) &&
+                sanitizedPatch.startedAtMs > 0
               ) {
-                const safeStart = Math.min(nowMs, Math.floor(patch.startedAtMs));
+                const safeStart = Math.max(
+                  minStartMs,
+                  Math.min(nowMs, Math.floor(sanitizedPatch.startedAtMs))
+                );
                 const computedDays = getCompletedDaysFromElapsed(nowMs - safeStart);
                 updated = {
                   ...h,
-                  ...patch,
+                  ...sanitizedPatch,
                   startedAtMs: safeStart,
                   days: computedDays,
                   bestDays: Math.max(h.bestDays, computedDays),
@@ -665,10 +731,10 @@ export const useTimoraStore = create<TimoraState>()(
                   updatedAtMs: nowMs,
                 };
               } else {
-                const { startedAtMs: _ignoredStart, ...safePatch } = patch;
+                const { startedAtMs: _ignoredStart, ...safePatch } = sanitizedPatch;
                 updated = {
                   ...h,
-                  ...(h.archived ? safePatch : patch),
+                  ...(h.archived ? safePatch : sanitizedPatch),
                   updatedAtMs: nowMs,
                 };
               }
@@ -774,6 +840,7 @@ export const useTimoraStore = create<TimoraState>()(
       },
 
       syncElapsedTimers: (nowMs = Date.now()) => {
+        if (get().demoMode) return [];
         const current = get().habits;
         const prevOverall = computeOverallLevel(current.filter((h) => !h.archived)).level;
         const changed: Habit[] = [];
@@ -905,14 +972,16 @@ export const useTimoraStore = create<TimoraState>()(
         const existing = list.find((h) => h.id === id);
         if (!existing) return null;
         const cleanReason = reason.trim().slice(0, 240) || 'Relapsed';
-        const safePenalty = Math.max(0, Math.floor(xpPenalty));
-        const streakDaysBefore = getCompletedDaysFromElapsed(elapsedMs);
+        const safePenalty = Number.isFinite(xpPenalty) ? Math.max(0, Math.floor(xpPenalty)) : 0;
+        const safeElapsed = Number.isFinite(elapsedMs) ? Math.max(0, Math.floor(elapsedMs)) : 0;
+        const streakDaysBefore = getCompletedDaysFromElapsed(safeElapsed);
+        const todayISO = format(new Date(nowMs), 'yyyy-MM-dd');
         const entry: FallLogEntry = {
           id: `fall-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
           atMs: nowMs,
-          dateISO: format(new Date(nowMs), 'yyyy-MM-dd'),
+          dateISO: todayISO,
           streakDaysBefore,
-          streakDurationMs: Math.max(0, Math.floor(elapsedMs)),
+          streakDurationMs: safeElapsed,
           reason: cleanReason,
           xpPenalty: safePenalty,
         };
@@ -929,6 +998,7 @@ export const useTimoraStore = create<TimoraState>()(
                 days: 0,
                 startedAtMs: nowMs,
                 slips: h.slips + 1,
+                checkedDates: h.checkedDates.filter((d) => d !== todayISO),
                 fallLogs: [entry, ...(Array.isArray(h.fallLogs) ? h.fallLogs : [])].slice(0, 100),
                 updatedAtMs: nowMs,
               };
@@ -1092,14 +1162,12 @@ export const useTimoraStore = create<TimoraState>()(
             state.userProfile = { ...state.userProfile, age: null };
           }
         }
-        // Show full onboarding on FIRST LAUNCH, when profile is still missing ("Champion"), OR whenever app updates!
+        // Show full onboarding ONLY on first launch or when profile is missing (never force on app update).
         const isFirstOpen = !state.hasSeenOnboarding;
         const isMissingProfile =
           !state.userProfile ||
           (state.userProfile.name === 'Champion' && !state.userProfile.biggestHabit);
-        const isAppUpdated =
-          (state.lastSeenAppVersionCode ?? 0) < OTA_CONFIG.currentVersionCode;
-        state.showOnboardingOverlay = isFirstOpen || isMissingProfile || isAppUpdated;
+        state.showOnboardingOverlay = isFirstOpen || isMissingProfile;
       },
     }
   )

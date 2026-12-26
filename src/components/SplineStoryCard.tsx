@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 export interface SplineTheme {
   id: string;
@@ -83,7 +83,8 @@ export function buildSmoothCurvePath(
   height: number,
   padY = 14
 ): { line: string; area: string } {
-  const safe = values.length >= 2 ? values : [0.15, 0.28, 0.24, 0.48, 0.44, 0.68, 0.85];
+  const clean = values.filter((v) => Number.isFinite(v));
+  const safe = clean.length >= 2 ? clean : [0.15, 0.28, 0.24, 0.48, 0.44, 0.68, 0.85];
   const min = Math.min(...safe);
   const max = Math.max(...safe);
   const span = Math.max(0.01, max - min);
@@ -127,7 +128,8 @@ export const SplineStoryCard: React.FC<SplineStoryCardProps> = ({
   curveValues,
   compact = false,
 }) => {
-  const gradId = `spline-grad-${theme.id}-${compact ? 'sm' : 'lg'}`;
+  const rawId = useId();
+  const gradId = `spline-grad-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}-${theme.id}`;
   const svgW = compact ? 108 : 260;
   const svgH = compact ? 38 : 88;
   const { line, area } = buildSmoothCurvePath(curveValues, svgW, svgH, compact ? 5 : 10);
@@ -190,7 +192,7 @@ export const SplineStoryCard: React.FC<SplineStoryCardProps> = ({
       {/* Vibrant neon lower tray */}
       <div
         className={`flex items-center justify-between gap-2 ${
-          compact ? 'px-3 py-2' : 'px-6 py-4.5 pt-4 pb-5'
+          compact ? 'px-3 py-2' : 'px-6 pt-4 pb-5'
         }`}
       >
         <span

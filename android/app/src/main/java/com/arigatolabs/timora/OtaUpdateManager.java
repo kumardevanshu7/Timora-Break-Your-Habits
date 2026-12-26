@@ -321,7 +321,7 @@ public class OtaUpdateManager {
             List<MirrorEntry> mirrors = buildManifestMirrors(githubRepo, liveSiteBaseUrl);
 
             JSONObject bestInfo = null;
-            String lastError = "No update mirror configured.";
+            String lastError = "Updates are unavailable right now. Please try again later.";
 
             for (MirrorEntry mirror : mirrors) {
                 if (cancelRequested) {
@@ -345,25 +345,25 @@ public class OtaUpdateManager {
                     int code = conn.getResponseCode();
                     String contentType = conn.getContentType();
                     if (code < 200 || code >= 300) {
-                        lastError = mirror.name + " returned HTTP " + code;
+                        lastError = "Could not reach updates right now. Please try again in a moment.";
                         continue;
                     }
                     if (contentType != null && contentType.toLowerCase().contains("text/html")) {
-                        lastError = mirror.name + " returned HTML instead of JSON";
+                        lastError = "Could not load update details right now. Please try again later.";
                         continue;
                     }
 
                     String body = readStreamAsUtf8(conn.getInputStream());
                     String trimmed = body.trim();
                     if (trimmed.isEmpty() || trimmed.startsWith("<")) {
-                        lastError = mirror.name + " returned invalid manifest";
+                        lastError = "Could not load update details right now. Please try again later.";
                         continue;
                     }
 
                     JSONObject json = new JSONObject(trimmed);
                     long remoteCode = json.optLong("versionCode", 0L);
                     if (remoteCode <= 0L) {
-                        lastError = mirror.name + " missing valid versionCode";
+                        lastError = "Update details look incomplete right now. Please try again shortly.";
                         continue;
                     }
 
@@ -379,7 +379,7 @@ public class OtaUpdateManager {
                         bestInfo = normalized;
                     }
                 } catch (Exception e) {
-                    lastError = mirror.name + ": " + (e.getMessage() != null ? e.getMessage() : "network error");
+                    lastError = "Please check your internet connection and try again.";
                 } finally {
                     if (conn != null) conn.disconnect();
                 }
@@ -475,13 +475,13 @@ public class OtaUpdateManager {
             File otaDir = new File(context.getCacheDir(), "ota");
             clearDirectory(otaDir);
             if (!otaDir.exists() && !otaDir.mkdirs()) {
-                emitError("Could not create OTA cache directory.");
-                mainHandler.post(() -> callback.onError("Could not create OTA cache directory."));
+                emitError("Not enough space to prepare the update. Please free some storage and try again.");
+                mainHandler.post(() -> callback.onError("Not enough space to prepare the update. Please free some storage and try again."));
                 return;
             }
 
             File targetApk = new File(otaDir, "update.apk");
-            String lastError = "Failed to download APK from all mirrors.";
+            String lastError = "Could not download the update right now. Please check your internet and try again.";
 
             for (MirrorEntry mirror : mirrors) {
                 if (cancelRequested) {
@@ -508,11 +508,11 @@ public class OtaUpdateManager {
                     int code = conn.getResponseCode();
                     String contentType = conn.getContentType();
                     if (code < 200 || code >= 300) {
-                        lastError = mirror.name + " returned HTTP " + code;
+                        lastError = "The update download is busy right now. Please try again shortly.";
                         continue;
                     }
                     if (contentType != null && contentType.toLowerCase().contains("text/html")) {
-                        lastError = mirror.name + " returned HTML instead of APK";
+                        lastError = "Could not download the update right now. Please try again later.";
                         continue;
                     }
 
@@ -546,7 +546,7 @@ public class OtaUpdateManager {
 
                     // Verify size >= 1MB
                     if (targetApk.length() < MIN_APK_BYTES) {
-                        lastError = mirror.name + " APK too small (" + targetApk.length() + " bytes)";
+                        lastError = "The download was incomplete. Please check your connection and try again.";
                         continue;
                     }
 
@@ -554,7 +554,7 @@ public class OtaUpdateManager {
                     if (!expectedSha256.isEmpty() && expectedSha256.matches("^[a-f0-9]{64}$")) {
                         String actualSha = computeFileSha256(targetApk);
                         if (actualSha == null || !actualSha.equalsIgnoreCase(expectedSha256)) {
-                            lastError = mirror.name + " checksum verification failed";
+                            lastError = "The update could not be verified safely. Please try again later.";
                             continue;
                         }
                     }
@@ -562,22 +562,22 @@ public class OtaUpdateManager {
                     // Verify valid Android APK, matching packageName, matching signing cert, and non-stale versionCode
                     PackageInfo archive = getArchiveInfo(targetApk.getAbsolutePath());
                     if (archive == null) {
-                        lastError = mirror.name + " file is not a valid Android APK";
+                        lastError = "The downloaded file looks damaged. Please try downloading again.";
                         continue;
                     }
                     if (!context.getPackageName().equals(archive.packageName)) {
-                        lastError = mirror.name + " package mismatch: " + archive.packageName;
+                        lastError = "This update does not match Timora. Please try again later.";
                         continue;
                     }
                     if (!hasMatchingSigningCertificate(archive)) {
-                        lastError = mirror.name + " signing certificate mismatch";
+                        lastError = "This update could not be verified safely. Please try again later.";
                         continue;
                     }
                     long archiveCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                             ? archive.getLongVersionCode()
                             : archive.versionCode;
                     if (expectedCode > 0 && archiveCode < expectedCode) {
-                        lastError = mirror.name + " served stale APK (vCode " + archiveCode + " < " + expectedCode + ")";
+                        lastError = "The latest update file is still syncing. Please try again in a minute.";
                         continue;
                     }
 
@@ -590,7 +590,7 @@ public class OtaUpdateManager {
                     mainHandler.post(() -> callback.onSuccess(ok));
                     return;
                 } catch (Exception e) {
-                    lastError = mirror.name + ": " + (e.getMessage() != null ? e.getMessage() : "download error");
+                    lastError = "Please check your internet connection and try again.";
                 } finally {
                     if (conn != null) conn.disconnect();
                 }
@@ -610,7 +610,7 @@ public class OtaUpdateManager {
                 apk = fallback;
                 pendingApkFile = fallback;
             } else {
-                emitError("No downloaded update APK found to install.");
+                emitError("The downloaded update was cleared. Please download it again.");
                 return false;
             }
         }
@@ -628,7 +628,7 @@ public class OtaUpdateManager {
                 context.startActivity(intent);
                 return true;
             } catch (Exception e) {
-                emitError("Could not open install permission settings.");
+                emitError("Could not open settings. Please allow app updates for Timora in your phone Settings.");
                 return false;
             }
         }
@@ -656,7 +656,7 @@ public class OtaUpdateManager {
             context.startActivity(intent);
             return true;
         } catch (Exception e) {
-            emitError("Failed to launch installer: " + e.getMessage());
+            emitError("Could not start the update right now. Please try again.");
             return false;
         }
     }
@@ -697,7 +697,7 @@ public class OtaUpdateManager {
     private void emitError(String message) {
         try {
             JSONObject p = new JSONObject();
-            p.put("message", message != null ? message : "Unknown error");
+            p.put("message", message != null ? message : "Something went wrong. Please try again.");
             emitEvent("error", p);
         } catch (Exception ignored) {}
     }

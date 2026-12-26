@@ -1,17 +1,8 @@
-import { HABIT_MILESTONES } from './levels';
+import { HABIT_ICONS } from './icons';
 import { isNoFapHabit, NOFAP_STREAK_UNLOCK_DAYS } from '../utils/nofapDetector';
 import type { Habit } from '../types';
 
 export type AchievementCategory = 'all' | 'streaks' | 'forms' | 'discipline' | 'grit' | 'xp';
-
-export const ACHIEVEMENT_CATEGORIES: Array<{ id: AchievementCategory; label: string }> = [
-  { id: 'all', label: 'All (40)' },
-  { id: 'streaks', label: 'Streaks' },
-  { id: 'forms', label: 'Forms' },
-  { id: 'discipline', label: 'Discipline' },
-  { id: 'grit', label: 'Grit' },
-  { id: 'xp', label: 'XP & Shop' },
-];
 
 export interface AchievementContext {
   habits: Habit[];
@@ -37,40 +28,22 @@ export interface AchievementStatus extends AchievementDef {
   progressPct: number;
 }
 
-const SOCIAL_ICON_IDS = new Set([
-  'insta',
-  'snapchat',
-  'fb',
-  'youtube',
-  'tiktok',
-  'x-twitter',
-  'reddit',
-  'whatsapp',
-  'discord',
-  'telegram',
-  'netflix',
-  'twitch',
-]);
+const SOCIAL_ICON_IDS = new Set(
+  HABIT_ICONS.filter((i) => i.category === 'social').map((i) => i.id)
+);
 
-const FOOD_ICON_IDS = new Set([
-  'junk-food',
-  'pizza',
-  'candy-off',
-  'lollipop-off',
-  'cookie',
-  'ice-cream',
-  'soda',
-  'coffee',
-  'wine-off',
-  'beer-off',
-  'bottle-off',
-  'meat-off',
-]);
+const FOOD_ICON_IDS = new Set(
+  HABIT_ICONS.filter((i) => i.category === 'food').map((i) => i.id)
+);
+
+function safeNum(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+}
 
 function maxBestDays(habits: Habit[]): number {
   let max = 0;
   for (const h of habits) {
-    if (!h.archived) max = Math.max(max, h.bestDays, h.days);
+    max = Math.max(max, safeNum(h.bestDays), safeNum(h.days));
   }
   return max;
 }
@@ -78,17 +51,19 @@ function maxBestDays(habits: Habit[]): number {
 function maxActiveDays(habits: Habit[]): number {
   let max = 0;
   for (const h of habits) {
-    if (!h.archived) max = Math.max(max, h.days);
+    if (!h.archived) max = Math.max(max, safeNum(h.days));
   }
   return max;
 }
 
 function sumActiveDays(habits: Habit[]): number {
-  return habits.filter((h) => !h.archived).reduce((s, h) => s + Math.max(0, h.days), 0);
+  return habits.filter((h) => !h.archived).reduce((s, h) => s + safeNum(h.days), 0);
 }
 
 function countZeroSlipBest(habits: Habit[], threshold: number): number {
-  return habits.some((h) => !h.archived && h.slips === 0 && h.days >= threshold) ? 1 : 0;
+  return habits.some((h) => safeNum(h.slips) === 0 && Math.max(safeNum(h.days), safeNum(h.bestDays)) >= threshold)
+    ? 1
+    : 0;
 }
 
 function countFallLogs(habits: Habit[]): number {
@@ -98,7 +73,7 @@ function countFallLogs(habits: Habit[]): number {
 function maxComebackDays(habits: Habit[]): number {
   let max = 0;
   for (const h of habits) {
-    if (!h.archived && h.slips > 0) max = Math.max(max, h.days);
+    if (safeNum(h.slips) > 0) max = Math.max(max, safeNum(h.days));
   }
   return max;
 }
@@ -106,8 +81,7 @@ function maxComebackDays(habits: Habit[]): number {
 function hasUnlockedRedFlame(habits: Habit[]): number {
   return habits.some(
     (h) =>
-      !h.archived &&
-      Math.max(h.days, h.bestDays) >= NOFAP_STREAK_UNLOCK_DAYS &&
+      Math.max(safeNum(h.days), safeNum(h.bestDays)) >= NOFAP_STREAK_UNLOCK_DAYS &&
       (h.icon === 'flame' || isNoFapHabit(h))
   )
     ? 1
@@ -115,7 +89,6 @@ function hasUnlockedRedFlame(habits: Habit[]): number {
 }
 
 function milestonesReached(habits: Habit[], targetDays: number): number {
-  if (!HABIT_MILESTONES.includes(targetDays)) return Math.min(targetDays, maxBestDays(habits));
   return Math.min(targetDays, maxBestDays(habits));
 }
 
@@ -502,7 +475,8 @@ export function evaluateAchievements(ctx: AchievementContext): {
   longestActiveDays: number;
 } {
   const items: AchievementStatus[] = ACHIEVEMENTS.map((def) => {
-    const raw = Math.max(0, Math.floor(def.measure(ctx)));
+    const measured = def.measure(ctx);
+    const raw = Number.isFinite(measured) ? Math.max(0, Math.floor(measured)) : 0;
     const unlocked = raw >= def.target;
     const progressPct = Math.min(100, Math.round((raw / Math.max(1, def.target)) * 100));
     return {
@@ -519,3 +493,12 @@ export function evaluateAchievements(ctx: AchievementContext): {
     longestActiveDays: maxActiveDays(ctx.habits),
   };
 }
+
+export const ACHIEVEMENT_CATEGORIES: Array<{ id: AchievementCategory; label: string }> = [
+  { id: 'all', label: `All (${ACHIEVEMENTS.length})` },
+  { id: 'streaks', label: 'Streaks' },
+  { id: 'forms', label: 'Forms' },
+  { id: 'discipline', label: 'Discipline' },
+  { id: 'grit', label: 'Grit' },
+  { id: 'xp', label: 'XP & Shop' },
+];

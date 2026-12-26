@@ -34,7 +34,7 @@ service cloud.firestore {
 
     function isValidHabit(data) {
       return data.keys().hasAll(['title', 'icon', 'colorId', 'days', 'slips', 'bestDays', 'createdAt'])
-        && isNonEmptyString(data.title, 80)
+        && (('deletedAtMs' in data && data.deletedAtMs is int && data.deletedAtMs > 0 && data.title is string && data.title.size() <= 80) || isNonEmptyString(data.title, 80))
         && isOptionalString(data, 'note', 200)
         && isNonEmptyString(data.icon, 40)
         && isNonEmptyString(data.colorId, 40)
@@ -59,7 +59,12 @@ service cloud.firestore {
         && isOptionalString(request.resource.data, 'reminderTime', 10)
         && (!('reminderEnabled' in request.resource.data) || request.resource.data.reminderEnabled is bool)
         && (!('previewSaiyanForm' in request.resource.data) || request.resource.data.previewSaiyanForm in ['none', 'ssj1', 'ssj2', 'ssj3', 'blue', 'rose'])
-        && (!('userProfile' in request.resource.data) || request.resource.data.userProfile == null || isValidUserProfile(request.resource.data.userProfile));
+        && (!('userProfile' in request.resource.data) || request.resource.data.userProfile == null || isValidUserProfile(request.resource.data.userProfile))
+        && (!('unlockedShopIds' in request.resource.data) || (request.resource.data.unlockedShopIds is list && request.resource.data.unlockedShopIds.size() <= 64))
+        && (!('spentXp' in request.resource.data) || isNonNegativeInt(request.resource.data.spentXp))
+        && isOptionalString(request.resource.data, 'equippedCardId', 40)
+        && isOptionalString(request.resource.data, 'equippedTitleId', 40)
+        && (!('pinnedAchievementId' in request.resource.data) || request.resource.data.pinnedAchievementId == null || isNonEmptyString(request.resource.data.pinnedAchievementId, 64));
       allow delete: if isOwner(userId);
 
       // User's habits to break

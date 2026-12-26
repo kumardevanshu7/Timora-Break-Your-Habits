@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Award, Check, Lock, Pin, Trophy, X } from 'lucide-react';
 import {
   ACHIEVEMENT_CATEGORIES,
@@ -27,10 +27,20 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
 }) => {
   const [category, setCategory] = useState<AchievementCategory>('all');
   const [pinToast, setPinToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   useModalEffects(open, onClose);
   const drag = useSheetDragClose({ onClose });
 
-  const evaluated = useMemo(() => evaluateAchievements(context), [context]);
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const evaluated = useMemo(
+    () => (open ? evaluateAchievements(context) : { items: [], unlockedCount: 0, totalCount: 1 }),
+    [open, context]
+  );
   const visibleItems = useMemo(
     () =>
       category === 'all'
@@ -41,7 +51,9 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
 
   if (!open) return null;
 
-  const overallPct = Math.round((evaluated.unlockedCount / evaluated.totalCount) * 100);
+  const overallPct = Math.round(
+    (evaluated.unlockedCount / Math.max(1, evaluated.totalCount)) * 100
+  );
 
   return (
     <div
@@ -132,10 +144,12 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
             })}
           </div>
 
-          <p className="text-[11px] font-medium text-neutral-500 flex items-center gap-1">
-            <Pin className="w-3 h-3" />
-            {pinToast || 'Tap any unlocked badge to pin it on your Profile.'}
-          </p>
+          {(pinToast || onPinAchievement) && (
+            <p className="text-[11px] font-medium text-neutral-500 flex items-center gap-1">
+              <Pin className="w-3 h-3" />
+              {pinToast || 'Tap any unlocked badge to pin it on your Profile.'}
+            </p>
+          )}
         </div>
 
         {/* Scrollable 40 Badges Grid */}
@@ -150,7 +164,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                 <button
                   key={item.id}
                   type="button"
-                  disabled={!item.unlocked}
+                  disabled={!item.unlocked || !onPinAchievement}
                   onClick={() => {
                     if (!item.unlocked || !onPinAchievement) return;
                     hapticTap();
@@ -161,7 +175,13 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                         ? `Pinned "${item.title}" to your Profile!`
                         : 'Unpinned — showing your latest badge'
                     );
-                    window.setTimeout(() => setPinToast(null), 2200);
+                    if (toastTimerRef.current !== null) {
+                      window.clearTimeout(toastTimerRef.current);
+                    }
+                    toastTimerRef.current = window.setTimeout(() => {
+                      setPinToast(null);
+                      toastTimerRef.current = null;
+                    }, 2200);
                   }}
                   className={`text-left rounded-2xl p-3 border transition-all flex flex-col justify-between gap-2 ${
                     isPinned

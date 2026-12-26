@@ -104,13 +104,14 @@ export const ReminderTimeModal: React.FC<ReminderTimeModalProps> = ({
               <button
                 key={p.value}
                 type="button"
+                aria-pressed={active}
                 onClick={() => {
                   hapticTap();
                   const parsed = parseHHmm(p.value);
                   setHour24(parsed.hour24);
                   setMinute(parsed.minute);
                 }}
-                className={`h-8 rounded-full text-[10.5px] font-bold transition active:scale-95 ${
+                className={`h-10 rounded-full text-[10.5px] font-bold transition active:scale-95 ${
                   active
                     ? 'bg-[#171717] text-white'
                     : 'bg-white border border-neutral-200/80 text-neutral-600'

@@ -47,7 +47,9 @@ export const OverallLevelBar: React.FC<OverallLevelBarProps> = ({
         <div className="flex-1 h-[5px] rounded-full bg-neutral-100 overflow-hidden">
           <div
             className="h-full rounded-full bg-[#7DF09F] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            style={{ width: `${activeCount === 0 ? 0 : closestDayProgressPct}%` }}
+            style={{
+              width: `${activeCount === 0 ? 0 : Math.max(0, Math.min(100, closestDayProgressPct))}%`,
+            }}
           />
         </div>
         <span className="text-[10.5px] font-bold text-neutral-500 tabular-nums shrink-0">

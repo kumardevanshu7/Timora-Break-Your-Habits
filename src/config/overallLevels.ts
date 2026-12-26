@@ -71,34 +71,43 @@ export interface OverallLevelStatus {
   top5: Array<{ rank: number; habit: Habit | null; days: number }>;
 }
 
+function safeDays(n: unknown): number {
+  return typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+}
+
 /**
  * Computes Overall Level 1 -> 100 strictly from live habit progress:
- *  - +12 XP for every clean day logged on active habits
+ *  - +12 XP for every clean day (preserved on archived habits so archiving never erases progress)
  *  - Milestone bonuses (+30 to +1200 XP) every time a habit hits 7→365d milestones
- *  - +25 XP × 5th-highest habit streak (rewards staying balanced across 5 habits!)
+ *  - +25 XP × 5th-highest active habit streak (rewards staying balanced across 5 active habits!)
  */
 export function computeOverallLevel(
   habits: Habit[],
   forceSaiyanPreview = false
 ): OverallLevelStatus {
   const active = habits.filter((h) => !h.archived);
-  const sorted = [...active].sort((a, b) => b.days - a.days || b.bestDays - a.bestDays);
+  const sorted = [...active].sort(
+    (a, b) => safeDays(b.days) - safeDays(a.days) || safeDays(b.bestDays) - safeDays(a.bestDays)
+  );
 
-  const totalCleanDays = active.reduce((sum, h) => sum + Math.max(0, h.days), 0);
+  // Include both active and archived habits for lifetime clean days, milestones & penalties
+  // so archiving a habit never unfairly wipes earned XP while leaving fall penalties behind.
+  const totalCleanDays = habits.reduce((sum, h) => sum + safeDays(h.days), 0);
   const dailyXp = totalCleanDays * XP_PER_CLEAN_DAY;
 
   let milestoneXp = 0;
   let milestonesCleared = 0;
-  for (const h of active) {
+  for (const h of habits) {
+    const d = safeDays(h.days);
     for (const m of HABIT_MILESTONES) {
-      if (h.days >= m) {
+      if (d >= m) {
         milestonesCleared += 1;
         milestoneXp += MILESTONE_XP_BONUS[m] ?? 50;
       }
     }
   }
 
-  const fifthHighestDays = sorted.length >= 5 ? Math.max(0, sorted[4].days) : 0;
+  const fifthHighestDays = sorted.length >= 5 ? safeDays(sorted[4].days) : 0;
   const consistencyXp = fifthHighestDays * XP_PER_BALANCED_FIFTH_DAY;
 
   let penaltyXp = 0;
@@ -147,7 +156,7 @@ export function computeOverallLevel(
   const top5 = Array.from({ length: 5 }, (_, idx) => ({
     rank: idx + 1,
     habit: sorted[idx] ?? null,
-    days: sorted[idx]?.days ?? 0,
+    days: sorted[idx] ? safeDays(sorted[idx].days) : 0,
   }));
 
   return {

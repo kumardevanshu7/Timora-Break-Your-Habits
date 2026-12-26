@@ -1,9 +1,12 @@
 package com.arigatolabs.timora;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.os.Build;
 import android.os.CancellationSignal;
+import android.view.WindowManager;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -14,12 +17,41 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Lightweight offline native BiometricPrompt bridge (API 28+, zero external Gradle deps).
- * Guards against stacked/looping prompts with a class-level `promptInFlight` atomic flag.
+ * Guards against stacked/looping prompts with a class-level `promptInFlight` atomic flag,
+ * and manages `FLAG_SECURE` so Android Recents hides private habits when App Lock is enabled.
  */
 @CapacitorPlugin(name = "TimoraBiometric")
 public class TimoraBiometricPlugin extends Plugin {
+    public static final String SECURITY_PREFS = "timora_security_prefs";
+    public static final String KEY_SCREEN_SECURE = "screen_secure";
+
     private final AtomicBoolean promptInFlight = new AtomicBoolean(false);
     private CancellationSignal activeSignal = null;
+
+    @PluginMethod
+    public void setScreenSecure(PluginCall call) {
+        boolean secure = Boolean.TRUE.equals(call.getBoolean("secure", false));
+        try {
+            SharedPreferences prefs = getContext().getSharedPreferences(SECURITY_PREFS, Context.MODE_PRIVATE);
+            prefs.edit().putBoolean(KEY_SCREEN_SECURE, secure).apply();
+            if (getActivity() != null) {
+                getActivity().runOnUiThread(() -> {
+                    if (secure) {
+                        getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                    } else {
+                        getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                    }
+                });
+            }
+            JSObject out = new JSObject();
+            out.put("secure", secure);
+            call.resolve(out);
+        } catch (Exception e) {
+            JSObject out = new JSObject();
+            out.put("secure", false);
+            call.resolve(out);
+        }
+    }
 
     @PluginMethod
     public void isAvailable(PluginCall call) {

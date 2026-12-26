@@ -39,24 +39,38 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const currentMonthStart = startOfMonth(today);
   const canGoNext = !isSameMonth(viewedMonth, currentMonthStart) && viewedMonth < currentMonthStart;
 
-  const monthStart = startOfMonth(viewedMonth);
-  const monthEnd = endOfMonth(viewedMonth);
-  const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
-  const leadingEmpty = getDay(monthStart);
+  const monthKey = format(viewedMonth, 'yyyy-MM');
+  const { days, leadingEmpty } = useMemo(() => {
+    const start = startOfMonth(viewedMonth);
+    const end = endOfMonth(viewedMonth);
+    return {
+      days: eachDayOfInterval({ start, end }),
+      leadingEmpty: getDay(start),
+    };
+  }, [monthKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dayActivityMap = useMemo(() => {
     const map = new Map<string, number>();
     for (const h of habits) {
-      for (const dateStr of h.checkedDates) {
+      const uniqueDates = new Set(h.checkedDates);
+      for (const dateStr of uniqueDates) {
         map.set(dateStr, (map.get(dateStr) ?? 0) + 1);
       }
     }
     return map;
   }, [habits]);
 
-  const totalDays = habits.reduce((acc, h) => acc + h.days, 0);
-  const saiyanCount = habits.filter((h) => getLevelInfo(h.days).isSuperSaiyan).length;
-  const bestStreak = habits.reduce((max, h) => Math.max(max, h.bestDays), 0);
+  const { totalDays, saiyanCount, bestStreak } = useMemo(() => {
+    let total = 0;
+    let saiyan = 0;
+    let best = 0;
+    for (const h of habits) {
+      total += h.days;
+      if (getLevelInfo(h.days).isSuperSaiyan) saiyan += 1;
+      if (h.bestDays > best) best = h.bestDays;
+    }
+    return { totalDays: total, saiyanCount: saiyan, bestStreak: best };
+  }, [habits]);
 
   return (
     <div className="px-4 pb-32 pt-2 space-y-4">
@@ -170,6 +184,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             return (
               <div
                 key={iso}
+                role="img"
+                aria-label={`${format(day, 'MMMM d, yyyy')}, ${count} of ${habits.length} habits checked in`}
                 className={`h-9 rounded-xl flex items-center justify-center text-[12px] font-bold tabular-nums transition ${
                   isToday ? 'ring-2 ring-[#171717] ring-offset-1' : ''
                 }`}

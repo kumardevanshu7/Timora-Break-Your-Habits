@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { PRIVACY_POLICY_URL } from '../config/legal';
+import { PRIVACY_POLICY_URL, TERMS_URL } from '../config/legal';
 import {
   mapAuthError,
   signInWithGoogleTimora,
   type FirebaseUser,
 } from '../services/firebase';
 import { useModalEffects } from '../hooks/useModalEffects';
+import { openExternalUrl } from '../utils/externalLinks';
 import { CloudBallMascot } from './CloudBallMascot';
 import { hapticTap } from '../utils/haptics';
 
@@ -20,6 +21,7 @@ interface AuthScreenProps {
 
 /**
  * Clean Google-only Sign-In screen (Email sign-in removed per owner request).
+ * Prevents accidental dismissal during in-flight Google auth and opens legal links safely.
  */
 export const AuthScreen: React.FC<AuthScreenProps> = ({
   isModal = false,
@@ -29,23 +31,41 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
 
-  useModalEffects(true, () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const handleDismiss = useCallback(() => {
+    if (busy) return;
     if (isModal && onClose) onClose();
     else onContinueGuest();
-  }, true);
+  }, [busy, isModal, onClose, onContinueGuest]);
+
+  useModalEffects(true, handleDismiss, true);
 
   const handleGoogle = async () => {
+    if (busy) return;
     setError(null);
     setBusy(true);
     try {
       const user = await signInWithGoogleTimora();
-      onSuccess(user);
+      if (mountedRef.current) onSuccess(user);
     } catch (e: unknown) {
-      setError(mapAuthError(e));
+      if (mountedRef.current) setError(mapAuthError(e));
     } finally {
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
+  };
+
+  const handleLink = (e: React.MouseEvent, url: string) => {
+    e.preventDefault();
+    hapticTap();
+    void openExternalUrl(url);
   };
 
   return (
@@ -61,7 +81,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         paddingBottom: 'calc(var(--sab) + 18px)',
       }}
       onClick={() => {
-        if (isModal && onClose) onClose();
+        if (!busy && isModal && onClose) onClose();
       }}
     >
       <div
@@ -71,9 +91,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         {(isModal && onClose) && (
           <button
             type="button"
+            disabled={busy}
             aria-label="Close sign in"
-            onClick={onClose}
-            className="absolute top-2.5 right-2.5 w-11 h-11 rounded-full flex items-center justify-center active:scale-95 transition"
+            onClick={() => {
+              if (!busy) onClose();
+            }}
+            className="absolute top-2.5 right-2.5 w-11 h-11 rounded-full flex items-center justify-center active:scale-95 transition disabled:opacity-40"
           >
             <span className="w-8 h-8 rounded-full bg-neutral-100 text-neutral-600 flex items-center justify-center">
               <X className="w-4 h-4" />
@@ -123,18 +146,25 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               hapticTap();
               onContinueGuest();
             }}
-            className="w-full h-11 rounded-full bg-neutral-100 text-[13px] font-semibold text-neutral-700 hover:text-[#171717] transition"
+            className="w-full h-11 rounded-full bg-neutral-100 text-[13px] font-semibold text-neutral-700 hover:text-[#171717] transition disabled:opacity-50"
           >
             Not now
           </button>
         </div>
 
-        <p className="mt-4 text-center text-[11px] text-neutral-500">
+        <p className="mt-4 text-center text-[11px] text-neutral-500 leading-relaxed">
           By continuing, you agree to our{' '}
           <a
+            href={TERMS_URL}
+            onClick={(e) => handleLink(e, TERMS_URL)}
+            className="underline font-semibold text-neutral-700 hover:text-sky-700"
+          >
+            Terms of Service
+          </a>{' '}
+          and{' '}
+          <a
             href={PRIVACY_POLICY_URL}
-            target="_blank"
-            rel="noopener noreferrer"
+            onClick={(e) => handleLink(e, PRIVACY_POLICY_URL)}
             className="underline font-semibold text-neutral-700 hover:text-sky-700"
           >
             Privacy Policy

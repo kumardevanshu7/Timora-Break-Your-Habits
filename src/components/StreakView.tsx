@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { addDays, format } from 'date-fns';
 import { Check, Flame, RotateCcw, Sparkles, Timer, Trophy } from 'lucide-react';
 import { getLevelInfo } from '../config/levels';
 import type { Habit } from '../types';
+import { assetUrl } from '../utils/assetUrl';
 import { hapticTap } from '../utils/haptics';
 import { formatLiveTimer, getCompletedDaysFromElapsed, getHabitElapsedMs } from '../utils/timer';
 
@@ -28,18 +29,29 @@ export const StreakView: React.FC<StreakViewProps> = ({
   onOpenDetail,
 }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [flameImgFailed, setFlameImgFailed] = useState(false);
 
   const habit = useMemo(() => {
     if (habits.length === 0) return null;
     return habits.find((h) => h.id === selectedId) ?? habits[0];
   }, [habits, selectedId]);
 
+  useEffect(() => {
+    setFlameImgFailed(false);
+  }, [habit?.id]);
+
   const weekStrip = useMemo(() => {
     if (!habit) return [];
     const set = new Set(habit.checkedDates);
+    const startDate =
+      typeof habit.startedAtMs === 'number' &&
+      Number.isFinite(habit.startedAtMs) &&
+      habit.startedAtMs > 0
+        ? new Date(habit.startedAtMs)
+        : null;
     const startDayISO =
-      typeof habit.startedAtMs === 'number' && Number.isFinite(habit.startedAtMs) && habit.startedAtMs > 0
-        ? format(new Date(habit.startedAtMs), 'yyyy-MM-dd')
+      startDate && !Number.isNaN(startDate.getTime())
+        ? format(startDate, 'yyyy-MM-dd')
         : '';
     return Array.from({ length: 7 }, (_, i) => {
       const d = addDays(todayDate, i - 6);
@@ -48,6 +60,7 @@ export const StreakView: React.FC<StreakViewProps> = ({
       return {
         iso,
         label: format(d, 'EEEEEE'), // Sa Su Mo Tu We Th Fr
+        fullLabel: format(d, 'EEEE, MMM d'),
         checked,
         isToday: iso === todayISO,
       };
@@ -91,21 +104,23 @@ export const StreakView: React.FC<StreakViewProps> = ({
         <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5 justify-center">
           {habits.map((h) => {
             const active = h.id === habit.id;
+            const pillDays = getCompletedDaysFromElapsed(getHabitElapsedMs(h, nowMs));
             return (
               <button
                 key={h.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => {
                   hapticTap();
                   setSelectedId(h.id);
                 }}
-                className={`shrink-0 px-3.5 py-1.5 rounded-full text-[12px] font-bold border transition active:scale-95 ${
+                className={`shrink-0 px-3.5 py-2 rounded-full text-[12px] font-bold border transition active:scale-95 ${
                   active
                     ? 'bg-gradient-to-r from-[#FF9600] to-[#FF4B4B] text-white border-transparent shadow-sm'
                     : 'bg-white text-neutral-700 border-neutral-200'
                 }`}
               >
-                {h.title} • {h.days}d
+                {h.title} • {pillDays}d
               </button>
             );
           })}
@@ -125,11 +140,19 @@ export const StreakView: React.FC<StreakViewProps> = ({
         <div className="relative mx-auto w-[124px] h-[124px] flex items-center justify-center my-0.5">
           <div className="absolute bottom-1 w-20 h-4 rounded-full bg-red-400/50 blur-md animate-fire-glow" />
           <div className="absolute inset-2 rounded-full bg-red-500/15 blur-2xl animate-fire-glow pointer-events-none" />
-          <img
-            src="/icons/flame.png"
-            alt="Red Flame Streak"
-            className="relative z-10 w-[104px] h-[104px] object-contain animate-fire-flicker drop-shadow-[0_12px_26px_rgba(239,68,68,0.42)]"
-          />
+          {!flameImgFailed ? (
+            <img
+              src={assetUrl('icons/flame.png')}
+              alt="Red Flame Streak"
+              onError={() => setFlameImgFailed(true)}
+              className="relative z-10 w-[104px] h-[104px] object-contain animate-fire-flicker drop-shadow-[0_12px_26px_rgba(239,68,68,0.42)]"
+            />
+          ) : (
+            <Flame
+              className="relative z-10 w-[86px] h-[86px] text-red-500 fill-orange-500 animate-fire-flicker drop-shadow-[0_12px_26px_rgba(239,68,68,0.42)]"
+              aria-hidden="true"
+            />
+          )}
         </div>
 
         {/* Giant Streak Number + Live Timer */}
@@ -177,10 +200,15 @@ export const StreakView: React.FC<StreakViewProps> = ({
             })}
 
             {weekStrip.map((d) => (
-              <div key={d.iso} className="relative z-10 flex items-center justify-center">
+              <div
+                key={d.iso}
+                className="relative z-10 flex items-center justify-center"
+                role="img"
+                aria-label={`${d.fullLabel}: ${d.checked ? 'clean day' : d.isToday ? 'today in progress' : 'not checked'}`}
+              >
                 {d.checked ? (
                   <span className="w-7 h-7 rounded-full flex items-center justify-center text-white">
-                    <Check className="w-5 h-5 stroke-[3.2]" />
+                    <Check className="w-5 h-5 stroke-[3.2]" aria-hidden="true" />
                   </span>
                 ) : (
                   <span
@@ -237,17 +265,17 @@ export const StreakView: React.FC<StreakViewProps> = ({
             </span>
             <div>
               <p className="text-[13.5px] font-bold text-[#171717]">
-                {habit.days >= 365 ? '365-Day Year Legend!' : `Next goal: ${level.targetDays} days`}
+                {liveDays >= 365 ? '365-Day Year Legend!' : `Next goal: ${level.targetDays} days`}
               </p>
               <p className="text-[11.5px] text-neutral-500">
-                {habit.days >= 365
-                  ? `You conquered the full year — Day ${habit.days}`
+                {liveDays >= 365
+                  ? `You conquered the full year — Day ${liveDays}`
                   : `${level.daysLeft} day${level.daysLeft === 1 ? '' : 's'} left • ${level.label}`}
               </p>
             </div>
           </div>
           <span className="text-[13px] font-extrabold text-orange-600 tabular-nums">
-            {habit.days}/{habit.days >= 365 ? '365+' : level.targetDays}
+            {liveDays}/{liveDays >= 365 ? '365+' : level.targetDays}
           </span>
         </div>
 
@@ -255,7 +283,7 @@ export const StreakView: React.FC<StreakViewProps> = ({
           <div
             className="h-full rounded-full bg-gradient-to-r from-[#FFC107] via-[#FF7A00] to-[#FF3D57] transition-all duration-700"
             style={{
-              width: `${habit.days >= 365 ? 100 : Math.max(6, Math.round(level.barRatio * 100))}%`,
+              width: `${liveDays >= 365 ? 100 : Math.max(6, Math.round(level.barRatio * 100))}%`,
             }}
           />
         </div>

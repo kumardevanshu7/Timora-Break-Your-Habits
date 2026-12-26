@@ -26,9 +26,9 @@ const FALLBACK_MANIFEST: VersionManifest = {
       versionName: '2.0.11',
       updatedAt: '2026-12-22T19:04:00Z',
       points: [
-        'Safe pull -> merge -> push cloud sync with tombstones & offline queue',
-        'Live 24h quit timer auto-sync and archive timer pause',
-        'Reminder re-sync after login and smoother OTA update guards',
+        'Safer cloud sync across devices with automatic offline backup',
+        'Live 24-hour timers sync smoothly and pause when archived',
+        'Daily reminders restore properly after signing back in',
       ],
     },
   ],

@@ -48,6 +48,13 @@ interface HabitDetailSheetProps {
   onRequestDelete: (habit: Habit) => void;
 }
 
+function safeFormatTimestamp(ms: number | undefined, fallback: string): string {
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) return fallback;
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return fallback;
+  return format(d, 'MMM d, h:mm a');
+}
+
 export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
   habit,
   nowMs,
@@ -88,9 +95,7 @@ export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
         ? 0
         : Math.max(4, Math.min(100, Math.round((fracDays / level.targetDays) * 100)));
 
-  const startedLabel = habit.startedAtMs
-    ? format(new Date(habit.startedAtMs), 'MMM d, h:mm a')
-    : habit.createdAt;
+  const startedLabel = safeFormatTimestamp(habit.startedAtMs, habit.createdAt || 'Recently');
 
   return (
     <div
@@ -137,10 +142,11 @@ export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
                 }
               >
                 {hasRedFlame ? (
-                  <img
-                    src="/icons/flame.png"
-                    alt="Red Flame"
-                    className="w-7 h-7 object-contain animate-fire-flicker drop-shadow-[0_2px_8px_rgba(239,68,68,0.45)]"
+                  <HabitIconGlyph
+                    icon="flame"
+                    forceRedFlame
+                    days={liveDays}
+                    className="w-7 h-7"
                   />
                 ) : isSaiyan ? (
                   <Zap
@@ -337,7 +343,7 @@ export const HabitDetailSheet: React.FC<HabitDetailSheetProps> = ({
                   >
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-[11.5px] font-bold text-neutral-600">
-                        {format(new Date(log.atMs), 'MMM d, h:mm a')}
+                        {safeFormatTimestamp(log.atMs, 'Unknown date')}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200/80 text-rose-700 text-[11px] font-extrabold tabular-nums shrink-0">
                         −{log.xpPenalty} XP

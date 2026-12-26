@@ -247,7 +247,7 @@ export const MAX_FORM_DAY = 365;
 export const HABIT_MILESTONES = LEVEL_STAGES.map((s) => s.targetDays);
 
 export function getLevelInfo(days: number): LevelInfo {
-  const safeDays = Math.max(0, Math.floor(days));
+  const safeDays = Number.isFinite(days) ? Math.max(0, Math.floor(days)) : 0;
   const isSuperSaiyan = safeDays >= SUPER_SAIYAN_DAY;
 
   if (safeDays >= MAX_FORM_DAY) {
@@ -298,16 +298,18 @@ export function getLevelInfo(days: number): LevelInfo {
 
 /** Checks whether advancing from prevDays -> newDays crossed a milestone threshold */
 export function didCrossMilestone(prevDays: number, newDays: number): boolean {
+  if (!Number.isFinite(prevDays) || !Number.isFinite(newDays)) return false;
   if (newDays <= prevDays) return false;
   return HABIT_MILESTONES.some((m) => prevDays < m && newDays >= m);
 }
 
 /** Ascended anime Saiyan transformation earned at exact extended day thresholds */
 export function getHabitSaiyanForm(days: number): SaiyanForm {
-  if (days >= 150) return 'rose';
-  if (days >= 120) return 'blue';
-  if (days >= 90) return 'ssj3';
-  if (days >= 70) return 'ssj2';
-  if (days >= 50) return 'ssj1';
+  const safe = Number.isFinite(days) ? days : 0;
+  if (safe >= 150) return 'rose';
+  if (safe >= 120) return 'blue';
+  if (safe >= 90) return 'ssj3';
+  if (safe >= 70) return 'ssj2';
+  if (safe >= 50) return 'ssj1';
   return 'none';
 }

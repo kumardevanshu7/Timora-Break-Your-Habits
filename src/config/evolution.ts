@@ -1,4 +1,5 @@
 import type { MascotVariant } from '../types';
+import { assetUrl } from '../utils/assetUrl';
 
 export type CharacterGender = 'boy' | 'girl';
 export type EvolutionAura = 'none' | 'sky' | 'ssj1' | 'ssj2' | 'ssj3' | 'blue' | 'rose';
@@ -248,15 +249,17 @@ export const EVOLUTION_STAGES: EvolutionStage[] = [
 ];
 
 export function getEvolutionStageForLevel(level: number): EvolutionStage {
-  const clamped = Math.max(1, Math.min(100, Math.floor(level)));
+  const safe = Number.isFinite(level) ? level : 1;
+  const clamped = Math.max(1, Math.min(100, Math.floor(safe)));
   return (
     EVOLUTION_STAGES.find((s) => clamped >= s.minLevel && clamped <= s.maxLevel) ??
-    EVOLUTION_STAGES[EVOLUTION_STAGES.length - 1]
+    EVOLUTION_STAGES[0]
   );
 }
 
 export function getEvolutionStageByNumber(stageNumber: number): EvolutionStage {
-  const clamped = Math.max(1, Math.min(EVOLUTION_STAGES.length, Math.floor(stageNumber)));
+  const safe = Number.isFinite(stageNumber) ? stageNumber : 1;
+  const clamped = Math.max(1, Math.min(EVOLUTION_STAGES.length, Math.floor(safe)));
   return EVOLUTION_STAGES[clamped - 1];
 }
 
@@ -266,5 +269,5 @@ export function hasEvolutionImage(stage: EvolutionStage, gender: CharacterGender
 }
 
 export function getEvolutionImageSrc(stage: EvolutionStage, gender: CharacterGender): string {
-  return gender === 'girl' ? stage.girlFile : stage.boyFile;
+  return assetUrl(gender === 'girl' ? stage.girlFile : stage.boyFile);
 }

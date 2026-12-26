@@ -77,7 +77,7 @@ export const OtaUpdateDialog: React.FC<OtaUpdateDialogProps> = ({
                 <CloudBallMascot variant="empty" size={108} />
               </div>
               <h3 className="font-serif text-[25px] text-[#171717] mt-2">
-                Checking updates
+                Checking for updates
               </h3>
               <p className="text-[12.5px] text-neutral-500 mt-1">{uiState.message}</p>
               <div className="mt-5 space-y-2.5">
@@ -99,10 +99,10 @@ export const OtaUpdateDialog: React.FC<OtaUpdateDialogProps> = ({
                 Up to date
               </div>
               <h3 className="font-serif text-[26px] text-[#171717] mt-2.5">
-                You’re on latest!
+                You’re up to date!
               </h3>
               <p className="text-[13px] text-neutral-500 mt-1">
-                Timora <span className="font-bold text-[#171717]">v{installedVersionName}</span> is the newest release available.
+                Timora <span className="font-bold text-[#171717]">v{installedVersionName}</span> is the latest version.
               </p>
               <button
                 type="button"
@@ -154,7 +154,7 @@ export const OtaUpdateDialog: React.FC<OtaUpdateDialogProps> = ({
                             : 'bg-neutral-200 text-neutral-600'
                         }`}
                       >
-                        {idx === 0 ? 'LATEST' : 'PREVIOUS MISSED UPDATES'}
+                        {idx === 0 ? 'LATEST' : 'Earlier updates'}
                       </span>
                     </div>
                     <ul className="space-y-1">
@@ -242,7 +242,7 @@ export const OtaUpdateDialog: React.FC<OtaUpdateDialogProps> = ({
                 Allow app installs
               </h3>
               <p className="text-[12.5px] text-neutral-500 mt-1.5 leading-relaxed">
-                Android requires allowing “Install unknown apps” once for Timora to apply the downloaded APK update.
+                Turn on “Install unknown apps” once in Settings so Timora can finish updating safely.
               </p>
               <div className="mt-5 space-y-2.5">
                 <button
@@ -280,7 +280,7 @@ export const OtaUpdateDialog: React.FC<OtaUpdateDialogProps> = ({
                 Ready to install!
               </h3>
               <p className="text-[12.5px] text-neutral-500 mt-1 leading-relaxed">
-                Update ready for <span className="font-semibold text-[#171717]">Timora v{uiState.info.versionName}</span>. Tap below if the installer didn’t open automatically.
+                <span className="font-semibold text-[#171717]">Timora v{uiState.info.versionName}</span> is ready. Tap below if the install screen didn’t open by itself.
               </p>
               <button
                 type="button"
@@ -290,7 +290,7 @@ export const OtaUpdateDialog: React.FC<OtaUpdateDialogProps> = ({
                 }}
                 className="mt-5 w-full h-12 rounded-full bg-[#171717] text-white text-[14.5px] font-bold active:scale-95 transition"
               >
-                Open Installer
+                Install Update
               </button>
             </div>
           )}
@@ -309,7 +309,7 @@ export const OtaUpdateDialog: React.FC<OtaUpdateDialogProps> = ({
                 Welcome to v{uiState.versionName}
               </h3>
               <p className="text-[13px] text-neutral-500 mt-1.5 leading-relaxed">
-                Timora updated smoothly (build #{uiState.versionCode}). All your habits and streaks are safely preserved!
+                Timora is now on the latest version. All your habits, timers, and streaks are safe!
               </p>
               <button
                 type="button"
@@ -328,7 +328,7 @@ export const OtaUpdateDialog: React.FC<OtaUpdateDialogProps> = ({
                 <CloudBallMascot variant="comfort" size={106} />
               </div>
               <h3 className="font-serif text-[24px] text-[#171717] mt-2">
-                Update check paused
+                Couldn’t update right now
               </h3>
               <p className="text-[12.5px] text-neutral-500 mt-1.5 leading-relaxed">
                 {uiState.message}

@@ -112,18 +112,31 @@ export function isAllowedApkUrl(rawUrl: string, liveSiteBaseUrl = ''): boolean {
   }
   if (parsed.protocol !== 'https:') return false;
 
-  const allowed = new Set<string>(DEFAULT_ALLOWED_HOSTS);
+  const host = parsed.hostname.toLowerCase();
+  const path = parsed.pathname.toLowerCase();
+  const safeRepo = OTA_CONFIG.githubRepo.trim().toLowerCase().replace(/^\/+|\/+$/g, '');
+
+  if (safeRepo && (host === 'github.com' || host === 'raw.githubusercontent.com')) {
+    return path.startsWith(`/${safeRepo}/`);
+  }
+  if (safeRepo && host === 'cdn.jsdelivr.net') {
+    return path.startsWith(`/gh/${safeRepo}@`);
+  }
+  if (safeRepo && host === 'api.github.com') {
+    return path.startsWith(`/repos/${safeRepo}/contents/`);
+  }
+
   if (liveSiteBaseUrl.trim()) {
     try {
       const liveUrl = new URL(liveSiteBaseUrl.trim());
-      if (liveUrl.protocol === 'https:') {
-        allowed.add(liveUrl.hostname.toLowerCase());
+      if (liveUrl.protocol === 'https:' && host === liveUrl.hostname.toLowerCase()) {
+        return true;
       }
     } catch {
       // ignore invalid liveSiteBaseUrl
     }
   }
-  return allowed.has(parsed.hostname.toLowerCase());
+  return DEFAULT_ALLOWED_HOSTS.includes(host) ? false : false;
 }
 
 /**
@@ -254,7 +267,7 @@ export class CapacitorOtaBridge implements OtaPlatformBridge {
       });
     }
 
-    let lastErr = 'No update source reachable.';
+    let lastErr = 'Could not check for updates right now. Please try again later.';
     for (const c of candidates) {
       const controller = new AbortController();
       const timeoutId = globalThis.setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -264,12 +277,12 @@ export class CapacitorOtaBridge implements OtaPlatformBridge {
           signal: controller.signal,
         });
         if (!res.ok) {
-          lastErr = `${c.name} returned HTTP ${res.status}`;
+          lastErr = 'Could not reach updates right now. Please try again in a moment.';
           continue;
         }
         const ct = res.headers.get('content-type') ?? '';
         if (ct.toLowerCase().includes('text/html')) {
-          lastErr = `${c.name} returned HTML`;
+          lastErr = 'Could not load update details right now. Please try again later.';
           continue;
         }
         const json = (await res.json()) as Record<string, unknown>;
@@ -282,9 +295,9 @@ export class CapacitorOtaBridge implements OtaPlatformBridge {
         );
       } catch (e) {
         if (e instanceof Error && e.name === 'AbortError') {
-          lastErr = `${c.name} timed out.`;
+          lastErr = 'Connection timed out. Please check your internet and try again.';
         } else {
-          lastErr = e instanceof Error ? e.message : 'Network error';
+          lastErr = 'Please check your internet connection and try again.';
         }
       } finally {
         globalThis.clearTimeout(timeoutId);
@@ -305,7 +318,7 @@ export class CapacitorOtaBridge implements OtaPlatformBridge {
       throw new Error('Update download link is unavailable right now.');
     }
     if (!isAllowedApkUrl(args.infoMap.apkUrl, args.liveSiteBaseUrl)) {
-      throw new Error('Blocked untrusted update URL.');
+      throw new Error('This update link could not be verified safely.');
     }
     window.open(args.infoMap.apkUrl, '_blank', 'noopener,noreferrer');
     return { started: true, mirror: args.infoMap.mirror, openedWeb: true };
@@ -465,15 +478,15 @@ export class OtaUpdateController {
     await this.ensureSubscribed();
 
     if (!this.versionLoaded) {
-      this.versionLoaded = true;
       try {
         const ver = await this.bridge.getAppVersion();
+        this.versionLoaded = true;
         this.emit({
           installedVersionCode: ver.versionCode,
           installedVersionName: ver.versionName,
         });
       } catch {
-        // Ignore version lookup failures
+        // Leave versionLoaded false so a future launch retries cleanly
       }
     }
 
@@ -562,7 +575,7 @@ export class OtaUpdateController {
           message:
             e instanceof Error
               ? e.message
-              : 'Could not reach update servers. Check your internet connection.',
+              : 'Could not check for updates. Please check your internet and try again.',
           lastInfo: this.snapshot.availableUpdate,
         },
       });
@@ -570,9 +583,20 @@ export class OtaUpdateController {
   }
 
   async startDownload(info?: OtaVersionInfo): Promise<void> {
+    if (this.snapshot.uiState.kind === 'downloading') return;
     await this.ensureSubscribed();
     const target = info ?? this.activeInfo ?? this.snapshot.availableUpdate;
     if (!target) return;
+    if (!target.sha256 || !SHA256_RE.test(target.sha256)) {
+      this.emit({
+        uiState: {
+          kind: 'error',
+          message: 'This update could not be verified safely yet. Please try again later.',
+          lastInfo: target,
+        },
+      });
+      return;
+    }
     this.activeInfo = target;
     this.emit({
       uiState: {
@@ -599,7 +623,7 @@ export class OtaUpdateController {
       this.emit({
         uiState: {
           kind: 'error',
-          message: e instanceof Error ? e.message : 'Download failed.',
+          message: e instanceof Error ? e.message : 'Could not download the update. Please try again.',
           lastInfo: target,
         },
       });
@@ -622,7 +646,7 @@ export class OtaUpdateController {
         this.emit({
           uiState: {
             kind: 'error',
-            message: 'Could not open install permission settings. Enable it manually in Android Settings.',
+            message: 'Could not open settings. Please allow app updates for Timora in your phone Settings.',
             lastInfo: this.activeInfo ?? this.snapshot.availableUpdate,
           },
         });
@@ -631,7 +655,7 @@ export class OtaUpdateController {
       this.emit({
         uiState: {
           kind: 'error',
-          message: e instanceof Error ? e.message : 'Could not open install settings.',
+          message: e instanceof Error ? e.message : 'Could not open settings. Please try again.',
           lastInfo: this.activeInfo ?? this.snapshot.availableUpdate,
         },
       });
@@ -645,7 +669,7 @@ export class OtaUpdateController {
       this.emit({
         uiState: {
           kind: 'error',
-          message: e instanceof Error ? e.message : 'Could not open installer.',
+          message: e instanceof Error ? e.message : 'Could not start the update. Please try again.',
           lastInfo: this.activeInfo ?? this.snapshot.availableUpdate,
         },
       });

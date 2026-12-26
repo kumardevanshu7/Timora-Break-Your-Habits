@@ -158,9 +158,11 @@ test('silent check keeps dialog hidden while surfacing floating popup & update d
   ctrl.dispose();
 });
 
+const VALID_TEST_SHA = 'a'.repeat(64);
+
 test('download progress, needsPermission, readyToInstall, and error events transition cleanly', async () => {
   const remoteInfo = parseManifestJson(
-    { versionCode: 2, versionName: '2.0.1', notes: 'Polish' },
+    { versionCode: 2, versionName: '2.0.1', notes: 'Polish', sha256: VALID_TEST_SHA },
     1,
     '2.0.0',
     'GitHub Raw'
@@ -212,14 +214,20 @@ test('one-time justUpdated celebration fires on launch after update', async () =
   ctrl.dispose();
 });
 
-test('isAllowedApkUrl rejects unsafe schemes and untrusted hosts', () => {
+test('isAllowedApkUrl scopes GitHub/jsDelivr strictly to Timora repo and rejects unsafe URLs', () => {
   assert.equal(
     isAllowedApkUrl('https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk'),
     true
   );
-  assert.equal(isAllowedApkUrl('https://cdn.jsdelivr.net/gh/foo/bar@main/Timora.apk'), true);
+  assert.equal(
+    isAllowedApkUrl('https://cdn.jsdelivr.net/gh/kumardevanshu7/Timora-Break-Your-Habits@main/public/apk/Timora.apk'),
+    true
+  );
   assert.equal(isAllowedApkUrl('https://myapp.example.com/apk/Timora.apk', 'https://myapp.example.com'), true);
-  assert.equal(isAllowedApkUrl('http://raw.githubusercontent.com/foo/bar/Timora.apk'), false);
+  assert.equal(isAllowedApkUrl('https://raw.githubusercontent.com/attacker/evil/main/app.apk'), false);
+  assert.equal(isAllowedApkUrl('https://cdn.jsdelivr.net/gh/attacker/evil@main/app.apk'), false);
+  assert.equal(isAllowedApkUrl('https://github.com/attacker/evil/releases/download/v1/app.apk'), false);
+  assert.equal(isAllowedApkUrl('http://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/Timora.apk'), false);
   assert.equal(isAllowedApkUrl('javascript:alert(1)'), false);
   assert.equal(isAllowedApkUrl('https://evil.example.org/Timora.apk'), false);
 });
@@ -243,7 +251,7 @@ test('parseManifestJson validates sha256 and clears untrusted apkUrl', () => {
 
 test('OtaUpdateController survives StrictMode remount and still receives native events', async () => {
   const remoteInfo = parseManifestJson(
-    { versionCode: 5, versionName: '2.0.4', notes: 'Remount test' },
+    { versionCode: 5, versionName: '2.0.4', notes: 'Remount test', sha256: VALID_TEST_SHA },
     4,
     '2.0.3',
     'GitHub Raw'
@@ -282,7 +290,7 @@ test('silent background check never closes an open dialog and web download close
     releaseCheck = res;
   });
   const remoteInfo = parseManifestJson(
-    { versionCode: 6, versionName: '2.0.5', notes: 'No clobber' },
+    { versionCode: 6, versionName: '2.0.5', notes: 'No clobber', sha256: VALID_TEST_SHA },
     5,
     '2.0.4',
     'GitHub Raw'
@@ -325,5 +333,33 @@ test('silent background check never closes an open dialog and web download close
   // Silent check failure must NOT wipe the open manual dialog
   assert.equal(ctrl2.getSnapshot().uiState.kind, 'error');
   ctrl.dispose();
+  ctrl2.dispose();
+});
+
+test('startDownload blocks missing sha256 and guards concurrent duplicate downloads', async () => {
+  const missingSha = parseManifestJson(
+    { versionCode: 6, versionName: '2.0.5', notes: 'No checksum' },
+    5,
+    '2.0.4',
+    'GitHub Raw'
+  );
+  const fake1 = createFakeBridge({ remoteInfo: missingSha });
+  const ctrl1 = new OtaUpdateController(fake1.bridge);
+  await ctrl1.startDownload(missingSha);
+  assert.equal(ctrl1.getSnapshot().uiState.kind, 'error');
+  assert.equal(fake1.getStats().downloadCalls, 0);
+  ctrl1.dispose();
+
+  const valid = parseManifestJson(
+    { versionCode: 6, versionName: '2.0.5', notes: 'Valid', sha256: VALID_TEST_SHA },
+    5,
+    '2.0.4',
+    'GitHub Raw'
+  );
+  const fake2 = createFakeBridge({ remoteInfo: valid });
+  const ctrl2 = new OtaUpdateController(fake2.bridge);
+  await ctrl2.startDownload(valid);
+  await ctrl2.startDownload(valid); // concurrent tap while downloading -> ignored!
+  assert.equal(fake2.getStats().downloadCalls, 1);
   ctrl2.dispose();
 });

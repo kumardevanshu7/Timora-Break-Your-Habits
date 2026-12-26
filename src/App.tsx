@@ -36,10 +36,12 @@ import { DEFAULT_CARD_ID, DEFAULT_TITLE_ID, getShopTitleById } from './config/xp
 import {
   checkBiometricAvailable,
   readAppLockConfig,
+  syncScreenSecure,
   type AppLockConfig,
 } from './services/appLock';
 import { computeOverallLevel } from './config/overallLevels';
 import { useCurrentDateKey } from './hooks/useCurrentDateKey';
+import { tryCloseTopModal } from './hooks/useModalEffects';
 import {
   deleteAllUserCloudData,
   mergeHabitsWithTombstones,
@@ -52,6 +54,7 @@ import {
 } from './services/cloudSync';
 import {
   auth,
+  clearFirestoreLocalCache,
   deleteAccountTimora,
   mapAuthError,
   onAuthStateChanged,
@@ -192,6 +195,7 @@ export function App() {
   const [showShareStory, setShowShareStory] = useState(false);
   const [shareStoryHabitId, setShareStoryHabitId] = useState<string | null>(null);
   const [showAppLockSettings, setShowAppLockSettings] = useState(false);
+  const [openSwipeHabitId, setOpenSwipeHabitId] = useState<string | null>(null);
   const [appLockCfg, setAppLockCfg] = useState<AppLockConfig>(() => readAppLockConfig());
   const [isAppLocked, setIsAppLocked] = useState<boolean>(() => readAppLockConfig().enabled);
   const [biometricAvail, setBiometricAvail] = useState<{ available: boolean; reason?: string }>({
@@ -252,8 +256,24 @@ export function App() {
       userProfile,
       reminderEnabled,
       reminderTime,
+      spentXp,
+      unlockedShopIds,
+      equippedCardId,
+      equippedTitleId,
+      pinnedAchievementId,
     });
-  }, [authUser, habits, userProfile, reminderEnabled, reminderTime]);
+  }, [
+    authUser,
+    habits,
+    userProfile,
+    reminderEnabled,
+    reminderTime,
+    spentXp,
+    unlockedShopIds,
+    equippedCardId,
+    equippedTitleId,
+    pinnedAchievementId,
+  ]);
 
   // Snappy Lenis smooth scroll (crisp on wheel/desktop without slowing down Android touch!)
   useEffect(() => {
@@ -291,6 +311,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    void syncScreenSecure(appLockCfg.enabled);
     if (!appLockCfg.enabled) {
       setIsAppLocked(false);
       return;
@@ -435,6 +456,11 @@ export function App() {
         userProfile: mergedProfile,
         reminderEnabled: mergedReminderEnabled,
         reminderTime: mergedReminderTime,
+        unlockedShopIds: pending.metaDirty ? currentState.unlockedShopIds : snapshot.meta.unlockedShopIds,
+        spentXp: pending.metaDirty ? currentState.spentXp : snapshot.meta.spentXp,
+        equippedCardId: pending.metaDirty ? currentState.equippedCardId : snapshot.meta.equippedCardId,
+        equippedTitleId: pending.metaDirty ? currentState.equippedTitleId : snapshot.meta.equippedTitleId,
+        pinnedAchievementId: pending.metaDirty ? currentState.pinnedAchievementId : snapshot.meta.pinnedAchievementId,
       });
 
       const needsMetaPush =
@@ -442,11 +468,17 @@ export function App() {
         Boolean(options?.isFromGuest && !snapshot.meta.userProfile && mergedProfile);
 
       if (needsMetaPush) {
+        const metaState = useTimoraStore.getState();
         await pushUserMetaToCloud(user.uid, {
           displayName: user.displayName ?? mergedProfile?.name,
           reminderEnabled: mergedReminderEnabled,
           reminderTime: mergedReminderTime,
           userProfile: mergedProfile,
+          unlockedShopIds: metaState.unlockedShopIds,
+          spentXp: metaState.spentXp,
+          equippedCardId: metaState.equippedCardId,
+          equippedTitleId: metaState.equippedTitleId,
+          pinnedAchievementId: metaState.pinnedAchievementId,
         });
         if (auth.currentUser?.uid !== user.uid) return;
       }
@@ -464,6 +496,11 @@ export function App() {
         userProfile: postState.userProfile,
         reminderEnabled: postState.reminderEnabled,
         reminderTime: postState.reminderTime,
+        spentXp: postState.spentXp,
+        unlockedShopIds: postState.unlockedShopIds,
+        equippedCardId: postState.equippedCardId,
+        equippedTitleId: postState.equippedTitleId,
+        pinnedAchievementId: postState.pinnedAchievementId,
       });
 
       hydratedForUidRef.current = user.uid;
@@ -560,6 +597,11 @@ export function App() {
           userProfile: cached.userProfile,
           reminderEnabled: cached.reminderEnabled,
           reminderTime: cached.reminderTime,
+          spentXp: cached.spentXp,
+          unlockedShopIds: cached.unlockedShopIds,
+          equippedCardId: cached.equippedCardId,
+          equippedTitleId: cached.equippedTitleId,
+          pinnedAchievementId: cached.pinnedAchievementId,
         });
       } else if (previousUid && previousUid !== user.uid) {
         replaceHabitsFromCloud([]);
@@ -593,6 +635,11 @@ export function App() {
       reminderEnabled: nextReminderEnabled ?? state.reminderEnabled,
       reminderTime: nextReminderTime ?? state.reminderTime,
       userProfile: patchUserProfile !== undefined ? patchUserProfile : state.userProfile,
+      unlockedShopIds: state.unlockedShopIds,
+      spentXp: state.spentXp,
+      equippedCardId: state.equippedCardId,
+      equippedTitleId: state.equippedTitleId,
+      pinnedAchievementId: state.pinnedAchievementId,
     })
       .then(() => {
         setSyncStatus('synced');
@@ -678,6 +725,8 @@ export function App() {
       const s = backStateRef.current;
       if (s.appLocked) {
         CapApp.minimizeApp().catch(() => {});
+      } else if (tryCloseTopModal()) {
+        // Closed top-most modal via LIFO stack (including local modals inside Settings/Account)
       } else if (s.appLockSettingsOpen) {
         setShowAppLockSettings(false);
       } else if (s.shareStoryOpen) {
@@ -817,12 +866,16 @@ export function App() {
                 if (pending.clearedAllAtMs > 0) {
                   await tombstoneAllHabitsInCloud(
                     oldUid,
-                    Object.values(pending.deletes).map((d) => d.habit),
+                    Object.keys(pending.deletes),
                     pending.clearedAllAtMs
                   );
                 }
                 const upserts = Object.values(pending.upserts);
-                const tombstones = Object.values(pending.deletes).map((d) => d.habit);
+                const tombstones = Object.entries(pending.deletes).map(([id, d]) => ({
+                  id,
+                  deletedAtMs: d.deletedAtMs,
+                  updatedAtMs: d.deletedAtMs,
+                }));
                 if (upserts.length > 0 || tombstones.length > 0) {
                   await pushHabitsDeltaToCloud(oldUid, upserts, tombstones);
                 }
@@ -833,6 +886,11 @@ export function App() {
                     reminderEnabled: st.reminderEnabled,
                     reminderTime: st.reminderTime,
                     userProfile: st.userProfile,
+                    unlockedShopIds: st.unlockedShopIds,
+                    spentXp: st.spentXp,
+                    equippedCardId: st.equippedCardId,
+                    equippedTitleId: st.equippedTitleId,
+                    pinnedAchievementId: st.pinnedAchievementId,
                   });
                 }
               })();
@@ -872,6 +930,10 @@ export function App() {
         void syncDailyReminderNotification(false, reminderTime);
         setSignOutForceReady(false);
         setPendingConfirm(null);
+        const clearedCache = await clearFirestoreLocalCache();
+        if (clearedCache && typeof window !== 'undefined') {
+          window.location.reload();
+        }
       } catch (err: unknown) {
         setSignOutForceReady(true);
         setConfirmError(
@@ -908,6 +970,10 @@ export function App() {
         resetLocalAccountSession();
         void syncDailyReminderNotification(false, reminderTime);
         setPendingConfirm(null);
+        const clearedCache = await clearFirestoreLocalCache();
+        if (clearedCache && typeof window !== 'undefined') {
+          window.location.reload();
+        }
       } catch (err: unknown) {
         setConfirmError(mapAuthError(err));
       } finally {
@@ -924,7 +990,7 @@ export function App() {
   };
 
   const isDemoAdmin = useMemo(
-    () => isDemoAdminEmail(authUser?.email),
+    () => !IS_PLAY_BUILD && isDemoAdminEmail(authUser?.email),
     [authUser?.email]
   );
   const effectiveDemoMode = isDemoAdmin && demoMode;
@@ -976,8 +1042,8 @@ export function App() {
   }, [activeHabits]);
 
   const overallStatus = useMemo(
-    () => computeOverallLevel(activeHabits),
-    [activeHabits]
+    () => computeOverallLevel(workspaceHabits),
+    [workspaceHabits]
   );
 
   const spendableXp = Math.max(0, overallStatus.totalXp - spentXp);
@@ -1342,6 +1408,8 @@ export function App() {
                     habit={habit}
                     nowMs={nowMs}
                     index={idx}
+                    isSwipeOpen={openSwipeHabitId === habit.id}
+                    onSwipeOpenChange={setOpenSwipeHabitId}
                     onPressFall={(h) => setFallCandidate(h)}
                     onOpenDetail={(h) => {
                       hapticTap();
@@ -1562,6 +1630,17 @@ export function App() {
           habitTitle={deleteCandidate?.title ?? null}
           onCancel={() => setDeleteCandidate(null)}
           onConfirm={handleDeleteHabitConfirmed}
+          onArchiveInstead={
+            deleteCandidate && !deleteCandidate.archived
+              ? () => {
+                  const target = deleteCandidate;
+                  setDeleteCandidate(null);
+                  setSelectedHabitId(null);
+                  const updated = toggleArchiveHabit(target.id);
+                  syncSingleHabit(updated);
+                }
+              : undefined
+          }
         />
 
         {confirmModalCopy && (
@@ -1683,7 +1762,10 @@ export function App() {
           open={showAchievementsModal}
           context={achievementContext}
           pinnedAchievementId={pinnedAchievementId}
-          onPinAchievement={setPinnedAchievementId}
+          onPinAchievement={(id) => {
+            setPinnedAchievementId(id);
+            syncMetaIfSignedIn();
+          }}
           onClose={() => setShowAchievementsModal(false)}
         />
 
@@ -1708,8 +1790,15 @@ export function App() {
           equippedCardId={equippedCardId}
           equippedTitleId={equippedTitleId}
           userName={userProfile?.name || 'Champion'}
-          onUnlock={(id) => unlockShopItem(id, overallStatus.totalXp)}
-          onEquip={(id, kind) => equipShopItem(id, kind)}
+          onUnlock={(id) => {
+            const res = unlockShopItem(id, overallStatus.totalXp);
+            if (res.ok) syncMetaIfSignedIn();
+            return res;
+          }}
+          onEquip={(id, kind) => {
+            equipShopItem(id, kind);
+            syncMetaIfSignedIn();
+          }}
           onClose={() => setShowXpShopModal(false)}
         />
 
@@ -1731,7 +1820,23 @@ export function App() {
             config={appLockCfg}
             userName={userProfile?.name}
             biometricAvailable={biometricAvail.available}
+            authUserUid={authUser?.uid ?? null}
+            authUserEmail={authUser?.email ?? null}
             onUnlock={handleUnlockApp}
+            onConfigChange={(next) => {
+              setAppLockCfg(next);
+              if (!next.enabled) setIsAppLocked(false);
+            }}
+            onForgotPinGuestReset={() => {
+              resetLocalAccountSession();
+              setAppLockCfg({
+                enabled: false,
+                biometricEnabled: false,
+                pinHash: '',
+                pinSalt: '',
+              });
+              setIsAppLocked(false);
+            }}
             onBiometricPromptState={handleBiometricPromptState}
           />
         )}

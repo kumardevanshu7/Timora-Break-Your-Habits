@@ -32,6 +32,8 @@ export const WheelColumn: React.FC<WheelColumnProps> = ({
   const programmaticRef = useRef(false);
   const programmaticTimerRef = useRef<number | null>(null);
   const lastHapticIdxRef = useRef(selectedIndex);
+  const onSelectIndexRef = useRef(onSelectIndex);
+  onSelectIndexRef.current = onSelectIndex;
   const [visualIndex, setVisualIndex] = useState(selectedIndex);
 
   // Sync scroll position when selectedIndex updates externally (e.g. "Reset Now", preset tap, edit open)
@@ -80,7 +82,7 @@ export const WheelColumn: React.FC<WheelColumnProps> = ({
         Math.min(items.length - 1, Math.round(el.scrollTop / ITEM_HEIGHT))
       );
       setVisualIndex(finalIdx);
-      onSelectIndex(finalIdx);
+      onSelectIndexRef.current(finalIdx);
     }, 90);
   };
 
@@ -163,6 +165,8 @@ export const ModernWheelClock: React.FC<ModernWheelClockProps> = ({
 }) => {
   const isPm = hour24 >= 12;
   const h12Index = (hour24 % 12 === 0 ? 12 : hour24 % 12) - 1; // 0..11
+  const latestRef = useRef({ hour24, minute, second, isPm, h12Index, onChange });
+  latestRef.current = { hour24, minute, second, isPm, h12Index, onChange };
 
   const toHour24 = (nextH12Idx: number, nextIsPm: boolean) => {
     const h12 = nextH12Idx + 1; // 1..12
@@ -201,9 +205,10 @@ export const ModernWheelClock: React.FC<ModernWheelClockProps> = ({
           ariaLabel="Hour"
           items={HOURS_12}
           selectedIndex={h12Index}
-          onSelectIndex={(idx) =>
-            onChange({ hour24: toHour24(idx, isPm), minute, second })
-          }
+          onSelectIndex={(idx) => {
+            const cur = latestRef.current;
+            cur.onChange({ hour24: toHour24(idx, cur.isPm), minute: cur.minute, second: cur.second });
+          }}
           widthClass="w-[62px]"
         />
         <span className="text-[19px] font-bold text-neutral-300 pb-0.5 select-none">:</span>
@@ -211,7 +216,10 @@ export const ModernWheelClock: React.FC<ModernWheelClockProps> = ({
           ariaLabel="Minute"
           items={MINUTES_60}
           selectedIndex={minute}
-          onSelectIndex={(idx) => onChange({ hour24, minute: idx, second })}
+          onSelectIndex={(idx) => {
+            const cur = latestRef.current;
+            cur.onChange({ hour24: cur.hour24, minute: idx, second: cur.second });
+          }}
           widthClass="w-[62px]"
         />
         {showSeconds && (
@@ -221,7 +229,10 @@ export const ModernWheelClock: React.FC<ModernWheelClockProps> = ({
               ariaLabel="Second"
               items={MINUTES_60}
               selectedIndex={second}
-              onSelectIndex={(idx) => onChange({ hour24, minute, second: idx })}
+              onSelectIndex={(idx) => {
+                const cur = latestRef.current;
+                cur.onChange({ hour24: cur.hour24, minute: cur.minute, second: idx });
+              }}
               widthClass="w-[62px]"
             />
           </>
@@ -231,9 +242,14 @@ export const ModernWheelClock: React.FC<ModernWheelClockProps> = ({
           ariaLabel="AM or PM"
           items={PERIODS}
           selectedIndex={isPm ? 1 : 0}
-          onSelectIndex={(idx) =>
-            onChange({ hour24: toHour24(h12Index, idx === 1), minute, second })
-          }
+          onSelectIndex={(idx) => {
+            const cur = latestRef.current;
+            cur.onChange({
+              hour24: toHour24(cur.h12Index, idx === 1),
+              minute: cur.minute,
+              second: cur.second,
+            });
+          }}
           widthClass="w-[58px]"
         />
       </div>
@@ -256,35 +272,57 @@ export const ModernTimePicker: React.FC<ModernTimePickerProps> = ({
   valueMs,
   onChangeMs,
 }) => {
-  const [dateISO, setDateISO] = useState(() => format(new Date(valueMs), 'yyyy-MM-dd'));
-  const [hour, setHour] = useState(() => new Date(valueMs).getHours());
-  const [minute, setMinute] = useState(() => new Date(valueMs).getMinutes());
-  const [second, setSecond] = useState(() => new Date(valueMs).getSeconds());
+  const safeValueMs = Number.isFinite(valueMs) ? valueMs : Date.now();
+  const [dateISO, setDateISO] = useState(() => format(new Date(safeValueMs), 'yyyy-MM-dd'));
+  const [hour, setHour] = useState(() => new Date(safeValueMs).getHours());
+  const [minute, setMinute] = useState(() => new Date(safeValueMs).getMinutes());
+  const [second, setSecond] = useState(() => new Date(safeValueMs).getSeconds());
   const [autoShiftedYesterday, setAutoShiftedYesterday] = useState(false);
 
-  const lastExternalMsRef = useRef(valueMs);
+  const lastExternalMsRef = useRef(safeValueMs);
+  const dateIsoRef = useRef(dateISO);
+  dateIsoRef.current = dateISO;
 
   useEffect(() => {
-    if (Math.abs(valueMs - lastExternalMsRef.current) > 2000) {
-      const d = new Date(valueMs);
+    const safeNext = Number.isFinite(valueMs) ? valueMs : Date.now();
+    if (Math.abs(safeNext - lastExternalMsRef.current) > 2000) {
+      const d = new Date(safeNext);
       setDateISO(format(d, 'yyyy-MM-dd'));
       setHour(d.getHours());
       setMinute(d.getMinutes());
       setSecond(d.getSeconds());
       setAutoShiftedYesterday(false);
-      lastExternalMsRef.current = valueMs;
+      lastExternalMsRef.current = safeNext;
     }
   }, [valueMs]);
 
+  const MAX_BACKDATE_DAYS = 3650;
   const nowDate = new Date();
   const todayISO = format(nowDate, 'yyyy-MM-dd');
   const yesterdayISO = format(addDays(nowDate, -1), 'yyyy-MM-dd');
+  const minDateISO = format(addDays(nowDate, -MAX_BACKDATE_DAYS), 'yyyy-MM-dd');
+
+  const safeFormatDay = (iso: string) => {
+    const parsed = new Date(`${iso}T00:00:00`);
+    return Number.isNaN(parsed.getTime()) ? 'Date' : format(parsed, 'MMM d');
+  };
 
   const commit = (nextDateISO: string, h: number, m: number, s: number) => {
-    const [y, mo, d] = nextDateISO.split('-').map(Number);
+    const parts = nextDateISO.split('-').map(Number);
+    const [y, mo, d] = parts;
+    const nowMs = Date.now();
+    const minMs = nowMs - MAX_BACKDATE_DAYS * 86_400_000;
+    if (
+      parts.length !== 3 ||
+      !Number.isFinite(y) ||
+      !Number.isFinite(mo) ||
+      !Number.isFinite(d)
+    ) {
+      return;
+    }
     let effectiveDateISO = nextDateISO;
     let candidate = new Date(y, mo - 1, d, h, m, s, 0).getTime();
-    const nowMs = Date.now();
+    if (!Number.isFinite(candidate)) return;
     let shifted = false;
 
     if (candidate > nowMs && nextDateISO === format(new Date(nowMs), 'yyyy-MM-dd')) {
@@ -295,7 +333,12 @@ export const ModernTimePicker: React.FC<ModernTimePickerProps> = ({
     } else if (candidate > nowMs) {
       candidate = nowMs;
     }
+    if (candidate < minMs) {
+      candidate = minMs;
+      effectiveDateISO = format(new Date(candidate), 'yyyy-MM-dd');
+    }
 
+    dateIsoRef.current = effectiveDateISO;
     setDateISO(effectiveDateISO);
     setHour(h);
     setMinute(m);
@@ -313,11 +356,11 @@ export const ModernTimePicker: React.FC<ModernTimePickerProps> = ({
         ? 'Today'
         : dateISO === yesterdayISO
           ? 'Yesterday'
-          : format(new Date(`${dateISO}T00:00:00`), 'MMM d');
+          : safeFormatDay(dateISO);
     return `${dayStr} · ${String(h12).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')} ${period}`;
   }, [dateISO, hour, minute, second, todayISO, yesterdayISO]);
 
-  const elapsedPreviewMs = Math.max(0, Date.now() - valueMs);
+  const elapsedPreviewMs = Math.max(0, Date.now() - safeValueMs);
 
   return (
     <div className="rounded-[24px] bg-white border border-neutral-200/80 p-3 shadow-card space-y-2.5">
@@ -353,12 +396,13 @@ export const ModernTimePicker: React.FC<ModernTimePickerProps> = ({
           <Calendar className="w-3.5 h-3.5 text-neutral-600" />
           <span>
             {dateISO !== todayISO && dateISO !== yesterdayISO
-              ? format(new Date(`${dateISO}T00:00:00`), 'MMM d')
+              ? safeFormatDay(dateISO)
               : 'Date'}
           </span>
           <input
             type="date"
             aria-label="Pick start date"
+            min={minDateISO}
             max={todayISO}
             value={dateISO}
             onChange={(e) => {
@@ -378,7 +422,9 @@ export const ModernTimePicker: React.FC<ModernTimePickerProps> = ({
         minute={minute}
         second={second}
         showSeconds
-        onChange={({ hour24, minute: m, second: s }) => commit(dateISO, hour24, m, s)}
+        onChange={({ hour24, minute: m, second: s }) =>
+          commit(dateIsoRef.current, hour24, m, s)
+        }
       />
 
       {/* Crisp minimal readout + Reset Now */}

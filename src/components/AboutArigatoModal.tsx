@@ -11,6 +11,8 @@ import {
   TERMS_URL,
 } from '../config/legal';
 import { useModalEffects } from '../hooks/useModalEffects';
+import { assetUrl } from '../utils/assetUrl';
+import { openExternalUrl } from '../utils/externalLinks';
 import { hapticTap } from '../utils/haptics';
 
 interface AboutArigatoModalProps {
@@ -43,7 +45,7 @@ export const AboutArigatoModal: React.FC<AboutArigatoModalProps> = ({
         <div className="inline-flex items-center justify-center rounded-[16px] bg-[#F6F6F9] px-4 py-2.5">
           {!logoFailed ? (
             <img
-              src="/branding/arigato-labs-logo.png"
+              src={assetUrl('branding/arigato-labs-logo.png')}
               alt={COMPANY_NAME}
               className="h-9 w-auto object-contain"
               onError={() => setLogoFailed(true)}
@@ -72,6 +74,11 @@ export const AboutArigatoModal: React.FC<AboutArigatoModalProps> = ({
             Support:{' '}
             <a
               href={`mailto:${SUPPORT_EMAIL}`}
+              onClick={(e) => {
+                e.preventDefault();
+                hapticTap();
+                void openExternalUrl(`mailto:${SUPPORT_EMAIL}`);
+              }}
               className="font-semibold text-[#171717] hover:underline"
             >
               {SUPPORT_EMAIL}
@@ -82,19 +89,51 @@ export const AboutArigatoModal: React.FC<AboutArigatoModalProps> = ({
 
         {/* Legal quick links */}
         <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-semibold text-neutral-500">
-          <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" className="hover:text-[#171717]">
+          <a
+            href={PRIVACY_POLICY_URL}
+            onClick={(e) => {
+              e.preventDefault();
+              hapticTap();
+              void openExternalUrl(PRIVACY_POLICY_URL);
+            }}
+            className="hover:text-[#171717]"
+          >
             Privacy
           </a>
           <span>·</span>
-          <a href={TERMS_URL} target="_blank" rel="noopener noreferrer" className="hover:text-[#171717]">
+          <a
+            href={TERMS_URL}
+            onClick={(e) => {
+              e.preventDefault();
+              hapticTap();
+              void openExternalUrl(TERMS_URL);
+            }}
+            className="hover:text-[#171717]"
+          >
             Terms
           </a>
           <span>·</span>
-          <a href={DISCLAIMER_URL} target="_blank" rel="noopener noreferrer" className="hover:text-[#171717]">
+          <a
+            href={DISCLAIMER_URL}
+            onClick={(e) => {
+              e.preventDefault();
+              hapticTap();
+              void openExternalUrl(DISCLAIMER_URL);
+            }}
+            className="hover:text-[#171717]"
+          >
             Disclaimer
           </a>
           <span>·</span>
-          <a href={CONTACT_URL} target="_blank" rel="noopener noreferrer" className="hover:text-[#171717]">
+          <a
+            href={CONTACT_URL}
+            onClick={(e) => {
+              e.preventDefault();
+              hapticTap();
+              void openExternalUrl(CONTACT_URL);
+            }}
+            className="hover:text-[#171717]"
+          >
             Contact
           </a>
         </div>

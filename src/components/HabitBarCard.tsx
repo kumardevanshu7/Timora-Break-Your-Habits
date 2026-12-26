@@ -20,6 +20,8 @@ interface HabitBarCardProps {
   habit: Habit;
   nowMs: number;
   index: number;
+  isSwipeOpen?: boolean;
+  onSwipeOpenChange?: (habitId: string | null) => void;
   onPressFall: (habit: Habit) => void;
   onOpenDetail: (habit: Habit) => void;
   onEdit: (habit: Habit) => void;
@@ -39,10 +41,12 @@ const HOLD_DELAY_MS = 400;
  * - Swipe LEFT  -> reveals BOTH Fall + Delete (right)
  * - Press & Hold -> pops up simple `2 days+` badge!
  */
-export const HabitBarCard: React.FC<HabitBarCardProps> = ({
+const HabitBarCardInner: React.FC<HabitBarCardProps> = ({
   habit,
   nowMs,
   index,
+  isSwipeOpen,
+  onSwipeOpenChange,
   onPressFall,
   onOpenDetail,
   onEdit,
@@ -130,6 +134,13 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
     setOffsetX(val);
   };
 
+  // Snap closed whenever another card is swiped open (BUG-15)
+  useEffect(() => {
+    if (isSwipeOpen === false && currentOffsetRef.current !== 0 && !dragging) {
+      setOffset(0);
+    }
+  }, [isSwipeOpen, dragging]);
+
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length !== 1) return;
     startXRef.current = e.touches[0].clientX;
@@ -183,10 +194,13 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
 
     if (finalX > EDIT_REVEAL_PX * 0.5) {
       setOffset(EDIT_REVEAL_PX);
+      onSwipeOpenChange?.(habit.id);
     } else if (finalX < -rightRevealPx * 0.42) {
       setOffset(-rightRevealPx);
+      onSwipeOpenChange?.(habit.id);
     } else {
       setOffset(0);
+      if (isSwipeOpen) onSwipeOpenChange?.(null);
     }
   };
 
@@ -252,10 +266,14 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
         <div className="absolute inset-0 flex items-stretch justify-between rounded-[22px] overflow-hidden pointer-events-auto">
           <button
             type="button"
+            disabled={offsetX <= 10}
+            tabIndex={offsetX > 10 ? 0 : -1}
+            aria-hidden={offsetX <= 10}
             aria-label={`Edit ${habit.title}`}
             onClick={() => {
               hapticTap();
               setOffset(0);
+              onSwipeOpenChange?.(null);
               onEdit(habit);
             }}
             className={`flex flex-col items-center justify-center gap-0.5 bg-sky-500 text-white text-[11px] font-bold transition-opacity ${
@@ -268,6 +286,7 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
           </button>
 
           <div
+            aria-hidden={offsetX >= -10}
             className={`flex items-stretch transition-opacity ${
               offsetX < -10 ? 'opacity-100' : 'opacity-0 pointer-events-none'
             }`}
@@ -275,10 +294,13 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
             {!habit.archived && (
               <button
                 type="button"
+                disabled={offsetX >= -10}
+                tabIndex={offsetX < -10 ? 0 : -1}
                 aria-label={`Log fall for ${habit.title}`}
                 onClick={() => {
                   hapticTap();
                   setOffset(0);
+                  onSwipeOpenChange?.(null);
                   onPressFall(habit);
                 }}
                 className="flex flex-col items-center justify-center gap-0.5 bg-amber-500 text-white text-[11px] font-bold active:brightness-95"
@@ -290,10 +312,13 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
             )}
             <button
               type="button"
+              disabled={offsetX >= -10}
+              tabIndex={offsetX < -10 ? 0 : -1}
               aria-label={`Delete ${habit.title}`}
               onClick={() => {
                 hapticTap();
                 setOffset(0);
+                onSwipeOpenChange?.(null);
                 onRequestDelete(habit);
               }}
               className="flex flex-col items-center justify-center gap-0.5 bg-rose-500 text-white text-[11px] font-bold active:brightness-95"
@@ -339,7 +364,7 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
             }`}
             style={{
               width: `${fillPercent}%`,
-              backgroundColor: isSaiyan ? undefined : color.fill,
+              backgroundColor: formMeta ? undefined : color.fill,
               borderRadius: '21px',
             }}
           >
@@ -503,10 +528,11 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
                 }}
               >
                 {hasRedFlame ? (
-                  <img
-                    src="/icons/flame.png"
-                    alt="Red Flame"
-                    className="w-[22px] h-[22px] object-contain animate-fire-flicker drop-shadow-[0_2px_6px_rgba(239,68,68,0.45)]"
+                  <HabitIconGlyph
+                    icon="flame"
+                    forceRedFlame
+                    days={liveDays}
+                    className="w-[22px] h-[22px]"
                   />
                 ) : isSaiyan ? (
                   <Zap className="w-5 h-5 fill-amber-400 text-amber-700" />
@@ -581,3 +607,18 @@ export const HabitBarCard: React.FC<HabitBarCardProps> = ({
     </div>
   );
 };
+
+// Skip 1s timer re-renders for archived (paused) habit cards (PERF-02)
+export const HabitBarCard = React.memo(HabitBarCardInner, (prev, next) => {
+  if (
+    prev.habit !== next.habit ||
+    prev.index !== next.index ||
+    prev.isSwipeOpen !== next.isSwipeOpen
+  ) {
+    return false;
+  }
+  if (prev.habit.archived && next.habit.archived) {
+    return true;
+  }
+  return prev.nowMs === next.nowMs;
+});

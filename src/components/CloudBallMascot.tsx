@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   MASCOT_ASSET_FILES,
   SAIYAN_FORM_META,
@@ -82,14 +82,21 @@ export const CloudBallMascot: React.FC<CloudBallMascotProps> = ({
         : variantToSaiyanForm(variant);
 
   const meta = effectiveForm !== 'none' ? SAIYAN_FORM_META[effectiveForm] : null;
-  const imgSrc = meta ? MASCOT_ASSET_FILES[meta.variant] : MASCOT_ASSET_FILES[variant];
+  const resolvedSrc =
+    (meta ? MASCOT_ASSET_FILES[meta.variant] : MASCOT_ASSET_FILES[variant]) ||
+    MASCOT_ASSET_FILES.happy;
+  const [imgSrc, setImgSrc] = useState(resolvedSrc);
+
+  useEffect(() => {
+    setImgSrc(resolvedSrc);
+  }, [resolvedSrc]);
+
   const animClass = staticPose ? '' : getPoseAnimClass(variant, effectiveForm);
 
   return (
     <div
       className={`relative inline-flex items-center justify-center select-none ${animClass} ${className}`}
       style={{ width: size, height: size }}
-      aria-label={`Timora mascot (${meta ? meta.label : variant})`}
     >
       {/* Subtle radiant cyan glow for Overall Levels 5-9 */}
       {radiantBlue && !meta && (
@@ -197,7 +204,12 @@ export const CloudBallMascot: React.FC<CloudBallMascotProps> = ({
       {/* Actual high-DPI transparent artwork */}
       <img
         src={imgSrc}
-        alt={`Timora ${meta ? meta.label : variant}`}
+        alt={`Timora ${meta ? meta.label : variant} mascot`}
+        onError={() => {
+          if (imgSrc !== MASCOT_ASSET_FILES.happy) {
+            setImgSrc(MASCOT_ASSET_FILES.happy);
+          }
+        }}
         className="w-full h-full object-contain relative z-10 pointer-events-none"
         style={{
           filter: meta

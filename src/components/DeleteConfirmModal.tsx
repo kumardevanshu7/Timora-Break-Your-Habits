@@ -1,5 +1,5 @@
-import React from 'react';
-import { Trash2, X } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
+import { Archive, Trash2, X } from 'lucide-react';
 import { CloudBallMascot } from './CloudBallMascot';
 import { useModalEffects } from '../hooks/useModalEffects';
 import { hapticTap } from '../utils/haptics';
@@ -8,17 +8,26 @@ interface DeleteConfirmModalProps {
   habitTitle: string | null;
   onCancel: () => void;
   onConfirm: () => void;
+  /** Optional real Archive action matching the helper copy */
+  onArchiveInstead?: () => void;
 }
 
 /**
  * Dedicated delete confirmation popup featuring `flame-delete.png`
- * nervously peeking into its coral mini trash bin!
+ * nervously peeking into its coral mini trash bin, guarded against double-taps.
  */
 export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
   habitTitle,
   onCancel,
   onConfirm,
+  onArchiveInstead,
 }) => {
+  const submittedRef = useRef(false);
+
+  useEffect(() => {
+    submittedRef.current = false;
+  }, [habitTitle]);
+
   useModalEffects(Boolean(habitTitle), onCancel);
   if (!habitTitle) return null;
 
@@ -53,7 +62,8 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
           Delete this habit?
         </h3>
         <p className="text-[13px] text-neutral-500 mt-1.5 leading-relaxed">
-          “<span className="font-semibold text-neutral-700">{habitTitle}</span>” will be permanently removed. You can also archive it instead.
+          “<span className="font-semibold text-neutral-700">{habitTitle}</span>” will be permanently removed.
+          {onArchiveInstead ? ' You can also archive it instead.' : ''}
         </p>
 
         <div className="mt-5 flex items-center gap-2.5">
@@ -70,6 +80,8 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
           <button
             type="button"
             onClick={() => {
+              if (submittedRef.current) return;
+              submittedRef.current = true;
               hapticTap();
               onConfirm();
             }}
@@ -79,6 +91,22 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
             Delete
           </button>
         </div>
+
+        {onArchiveInstead && (
+          <button
+            type="button"
+            onClick={() => {
+              if (submittedRef.current) return;
+              submittedRef.current = true;
+              hapticTap();
+              onArchiveInstead();
+            }}
+            className="mt-2.5 w-full h-11 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-[13px] font-bold inline-flex items-center justify-center gap-1.5 active:scale-95 transition"
+          >
+            <Archive className="w-4 h-4" />
+            Archive instead
+          </button>
+        )}
       </div>
     </div>
   );
