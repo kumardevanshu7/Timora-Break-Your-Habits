@@ -1,11 +1,21 @@
 {
-    "versionCode":  34,
-    "versionName":  "2.0.33",
+    "versionCode":  35,
+    "versionName":  "2.0.34",
     "apkUrl":  "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-    "sha256":  "9b5315e71b1c504ce9005d1bcee3b8be40a2af4106a3cbc85659411ee759cf87",
-    "notes":  "Weekly Recap card, smoother swipe gestures, smarter icons, and stronger backup reliability.",
-    "updatedAt":  "2026-12-27T09:11:32Z",
+    "sha256":  "0d10d5d49f6e019800735dc3ebff2cb862e0ca5e945c811b4a8407a727c1321b",
+    "notes":  "Smoother scrolling, polished transitions, and everyday stability improvements.",
+    "updatedAt":  "2026-12-27T09:26:42Z",
     "releases":  [
+                     {
+                         "versionCode":  35,
+                         "versionName":  "2.0.34",
+                         "updatedAt":  "2026-12-27T09:26:42Z",
+                         "points":  [
+                                        "Smoother scrolling and more fluid visual transitions across the app.",
+                                        "Refined spacing, sharper card rendering, and cleaner layout polish.",
+                                        "General performance tuning and minor bug fixes."
+                                    ]
+                     },
                      {
                          "versionCode":  34,
                          "versionName":  "2.0.33",
@@ -312,17 +322,6 @@
                                         "Added an easier clock picker with Today, Yesterday, custom date, and quick -5m / +5m / Now buttons",
                                         "Updated the live habit preview card to match the new timer layout",
                                         "Added support for choosing an earlier start time when creating a habit"
-                                    ]
-                     },
-                     {
-                         "versionCode":  9,
-                         "versionName":  "2.0.8",
-                         "updatedAt":  "2026-12-22T18:30:00Z",
-                         "points":  [
-                                        "Moved the live timer to the right side of each habit card for quicker reading",
-                                        "Placed the day count cleanly underneath each timer",
-                                        "Swiping left now shows both Fall and Delete buttons side by side",
-                                        "Pressing and holding any habit card shows a quick popup with total clean days"
                                     ]
                      }
                  ]
