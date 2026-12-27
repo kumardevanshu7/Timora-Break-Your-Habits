@@ -13,6 +13,7 @@ export interface PendingSyncQueue {
   deletes: Record<string, PendingDeleteEntry>;
   clearedAllAtMs: number;
   metaDirty: boolean;
+  metaUpdatedAtMs?: number;
 }
 
 const EMPTY_QUEUE = (): PendingSyncQueue => ({
@@ -20,6 +21,7 @@ const EMPTY_QUEUE = (): PendingSyncQueue => ({
   deletes: {},
   clearedAllAtMs: 0,
   metaDirty: false,
+  metaUpdatedAtMs: 0,
 });
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -45,6 +47,10 @@ export function readPendingQueue(uid: string): PendingSyncQueue {
           ? Math.max(0, Math.floor(parsed.clearedAllAtMs))
           : 0,
       metaDirty: Boolean(parsed.metaDirty),
+      metaUpdatedAtMs:
+        typeof parsed.metaUpdatedAtMs === 'number' && Number.isFinite(parsed.metaUpdatedAtMs)
+          ? Math.max(0, Math.floor(parsed.metaUpdatedAtMs))
+          : 0,
     };
   } catch {
     return EMPTY_QUEUE();
@@ -79,14 +85,15 @@ export function hasPendingChanges(queue: PendingSyncQueue): boolean {
 
 export function enqueuePendingUpsert(uid: string, habit: Habit): boolean {
   const q = readPendingQueue(uid);
+  const existingDel = q.deletes[habit.id];
+  const minAfterDelete = existingDel ? existingDel.deletedAtMs + 1 : 0;
   const stamped: Habit = {
     ...habit,
-    // Always stay strictly newer than any prior offline Clear All (prevents same-ms loss).
-    updatedAtMs: Math.max(Date.now(), habit.updatedAtMs ?? 0, q.clearedAllAtMs + 1),
+    // Always stay strictly newer than any prior offline Clear All or delete on same ms.
+    updatedAtMs: Math.max(Date.now(), habit.updatedAtMs ?? 0, q.clearedAllAtMs + 1, minAfterDelete),
     deletedAtMs: null,
   };
   q.upserts[habit.id] = stamped;
-  const existingDel = q.deletes[habit.id];
   if (existingDel && (stamped.updatedAtMs ?? 0) > existingDel.deletedAtMs) {
     delete q.deletes[habit.id];
   }
@@ -123,5 +130,51 @@ export function enqueuePendingClearAll(
 export function enqueuePendingMeta(uid: string): boolean {
   const q = readPendingQueue(uid);
   q.metaDirty = true;
+  q.metaUpdatedAtMs = Math.max(Date.now(), (q.metaUpdatedAtMs ?? 0) + 1);
   return writePendingQueue(uid, q);
+}
+
+/**
+ * Removes ONLY the exact mutations already flushed in `syncedSnapshot`, preserving
+ * any newer edits, deletes, clear-alls, or meta updates queued while sync was in flight.
+ */
+export function reconcilePendingQueueAfterSync(
+  uid: string,
+  syncedSnapshot: PendingSyncQueue,
+  metaSynced: boolean
+): void {
+  const latest = readPendingQueue(uid);
+  const next: PendingSyncQueue = {
+    upserts: { ...latest.upserts },
+    deletes: { ...latest.deletes },
+    clearedAllAtMs:
+      latest.clearedAllAtMs > syncedSnapshot.clearedAllAtMs ? latest.clearedAllAtMs : 0,
+    metaDirty: latest.metaDirty,
+    metaUpdatedAtMs: latest.metaUpdatedAtMs ?? 0,
+  };
+
+  for (const [id, syncedHabit] of Object.entries(syncedSnapshot.upserts)) {
+    const cur = next.upserts[id];
+    if (cur && (cur.updatedAtMs ?? 0) <= (syncedHabit.updatedAtMs ?? 0)) {
+      delete next.upserts[id];
+    }
+  }
+
+  for (const [id, syncedDel] of Object.entries(syncedSnapshot.deletes)) {
+    const cur = next.deletes[id];
+    if (cur && cur.deletedAtMs <= syncedDel.deletedAtMs) {
+      delete next.deletes[id];
+    }
+  }
+
+  if (metaSynced && (latest.metaUpdatedAtMs ?? 0) <= (syncedSnapshot.metaUpdatedAtMs ?? 0)) {
+    next.metaDirty = false;
+    next.metaUpdatedAtMs = 0;
+  }
+
+  if (hasPendingChanges(next)) {
+    writePendingQueue(uid, next);
+  } else {
+    clearPendingQueue(uid);
+  }
 }

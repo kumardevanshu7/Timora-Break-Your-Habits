@@ -138,6 +138,7 @@ export async function syncDailyReminderNotification(
           schedule: {
             on: { hour, minute },
             repeats: true,
+            allowWhileIdle: true,
           },
         },
       ],

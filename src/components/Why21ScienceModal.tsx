@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
+  ArrowDown,
   Brain,
   Clock,
   Cookie,
@@ -11,7 +10,6 @@ import {
   X,
 } from 'lucide-react';
 import { useModalEffects } from '../hooks/useModalEffects';
-import { useSheetDragClose } from '../hooks/useSheetDragClose';
 import { hapticSuccess, hapticTap } from '../utils/haptics';
 
 interface Why21ScienceModalProps {
@@ -19,49 +17,117 @@ interface Why21ScienceModalProps {
   onClose: () => void;
 }
 
-const TOTAL_SLIDES = 4;
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - clamp01(t), 3);
 
 /** Tilted pastel hardcover book illustration echoing Reference Pic 1 */
-const GuideBookIllustration: React.FC = () => (
-  <div className="relative w-[132px] h-[132px] mx-auto flex items-center justify-center">
-    {/* Soft lilac rounded backdrop */}
+const GuideBookIllustration: React.FC<{ progress: number }> = ({ progress }) => {
+  const rot = -14 + progress * 10;
+  const liftY = -progress * 26;
+  const sc = 1 - progress * 0.08;
+  return (
     <div
-      className="w-[104px] h-[104px] rounded-[28px] bg-[#E9D5FF] shadow-[0_14px_32px_-12px_rgba(168,85,247,0.45)]"
-      style={{ transform: 'rotate(-6deg)' }}
-    />
-    {/* Colored side index tabs */}
-    <div
-      className="absolute right-[10px] top-[26px] flex flex-col gap-1.5"
-      style={{ transform: 'rotate(-14deg)' }}
+      className="relative w-[156px] h-[156px] mx-auto flex items-center justify-center will-change-transform"
+      style={{
+        transform: `translate3d(0, ${liftY}px, 0) scale(${sc})`,
+      }}
     >
-      <span className="w-5 h-3.5 rounded-r-md bg-[#7DD3FC] shadow-xs" />
-      <span className="w-5 h-3.5 rounded-r-md bg-[#FDE047] shadow-xs" />
-      <span className="w-5 h-3.5 rounded-r-md bg-white border border-neutral-200/80 shadow-xs" />
-      <span className="w-4 h-3.5 rounded-r-md bg-[#E7D8C9] shadow-xs" />
-    </div>
-    {/* Tilted crisp hardcover */}
-    <div
-      className="absolute w-[84px] h-[108px] rounded-[14px] bg-gradient-to-br from-white via-[#FAF9F6] to-[#ECEAE4] border border-neutral-200/90 shadow-[0_16px_30px_-10px_rgba(15,23,42,0.28)] flex flex-col items-center justify-center"
-      style={{ transform: 'rotate(-14deg)' }}
-    >
-      {/* Spine fold */}
-      <span className="absolute left-2 inset-y-0 w-[1.5px] bg-neutral-200/90" />
-      <div className="flex flex-col items-center gap-1 ml-1">
-        <Brain className="w-7 h-7 text-neutral-300" strokeWidth={1.7} />
-        <span className="font-serif text-[13px] font-semibold text-neutral-400 leading-none">
-          21d
-        </span>
-      </div>
-      {/* Black bookmark ribbon */}
       <div
-        className="w-4 h-6 bg-[#171717] absolute -bottom-3 left-5"
-        style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%)' }}
+        className="w-[122px] h-[122px] rounded-[32px] bg-[#E9D5FF] shadow-[0_18px_38px_-14px_rgba(168,85,247,0.48)]"
+        style={{ transform: `rotate(${-6 - progress * 8}deg)` }}
       />
+      <div
+        className="absolute right-[10px] top-[30px] flex flex-col gap-2"
+        style={{ transform: `rotate(${rot}deg)` }}
+      >
+        <span className="w-6 h-4 rounded-r-md bg-[#7DD3FC] shadow-xs" />
+        <span className="w-6 h-4 rounded-r-md bg-[#FDE047] shadow-xs" />
+        <span className="w-6 h-4 rounded-r-md bg-white border border-neutral-200/80 shadow-xs" />
+        <span className="w-5 h-4 rounded-r-md bg-[#E7D8C9] shadow-xs" />
+      </div>
+      <div
+        className="absolute w-[100px] h-[128px] rounded-[16px] bg-gradient-to-br from-white via-[#FAF9F6] to-[#ECEAE4] border border-neutral-200/90 shadow-[0_18px_36px_-12px_rgba(15,23,42,0.28)] flex flex-col items-center justify-center"
+        style={{ transform: `rotate(${rot}deg)` }}
+      >
+        <span className="absolute left-2.5 inset-y-0 w-[1.5px] bg-neutral-200/90" />
+        <div className="flex flex-col items-center gap-1 ml-1">
+          <Brain className="w-8 h-8 text-neutral-300" strokeWidth={1.7} />
+          <span className="font-serif text-[16px] font-semibold text-neutral-400 leading-none">
+            21d
+          </span>
+        </div>
+        <div
+          className="w-4.5 h-7 bg-[#171717] absolute -bottom-3.5 left-6"
+          style={{
+            width: 18,
+            height: 28,
+            clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%)',
+          }}
+        />
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
-/** Colorful pinned note cards echoing Reference Pic 4 */
+const HABIT_BLOCKS = [
+  {
+    id: 'sleep',
+    title: 'Late Sleep',
+    stat: '~32% quit goal',
+    statColor: '#92400E',
+    bg: '#FDE047',
+    Icon: Clock,
+    startX: -115,
+    startY: -45,
+    startRot: -34,
+    endRot: -8,
+    posClass: 'top-2 left-2',
+    zIndex: 4,
+  },
+  {
+    id: 'procrastination',
+    title: 'Procrastination',
+    stat: '~24% quit goal',
+    statColor: '#6B21A8',
+    bg: '#C084FC',
+    Icon: Flame,
+    startX: 115,
+    startY: -30,
+    startRot: 32,
+    endRot: 7,
+    posClass: 'top-7 right-2',
+    zIndex: 3,
+  },
+  {
+    id: 'snacks',
+    title: 'Late Snacks',
+    stat: '~24% quit goal',
+    statColor: '#9F1239',
+    bg: '#FB7185',
+    Icon: Cookie,
+    startX: -95,
+    startY: 50,
+    startRot: 28,
+    endRot: 5,
+    posClass: 'bottom-14 left-5',
+    zIndex: 2,
+  },
+  {
+    id: 'scroll',
+    title: 'Doomscrolling',
+    stat: 'Top screen trap',
+    statColor: '#065F46',
+    bg: '#4ADE80',
+    Icon: EyeOff,
+    startX: 95,
+    startY: 60,
+    startRot: -28,
+    endRot: -7,
+    posClass: 'bottom-11 right-4',
+    zIndex: 1,
+  },
+] as const;
+
 const PIN_NOTES = [
   {
     num: '01',
@@ -71,7 +137,8 @@ const PIN_NOTES = [
     pinColor: '#F97316',
     boxBg: '#FFF1E8',
     numColor: '#EA580C',
-    tilt: '-2.2deg',
+    fromX: -54,
+    baseTilt: -2.2,
     align: 'self-start',
   },
   {
@@ -82,7 +149,8 @@ const PIN_NOTES = [
     pinColor: '#2563EB',
     boxBg: '#EDF4FF',
     numColor: '#1D4ED8',
-    tilt: '2.1deg',
+    fromX: 54,
+    baseTilt: 2.1,
     align: 'self-end',
   },
   {
@@ -93,7 +161,8 @@ const PIN_NOTES = [
     pinColor: '#7C3AED',
     boxBg: '#F4EDFF',
     numColor: '#6D28D9',
-    tilt: '-1.6deg',
+    fromX: -54,
+    baseTilt: -1.6,
     align: 'self-start',
   },
   {
@@ -104,402 +173,504 @@ const PIN_NOTES = [
     pinColor: '#10B981',
     boxBg: '#ECFDF5',
     numColor: '#047857',
-    tilt: '1.8deg',
+    fromX: 54,
+    baseTilt: 1.8,
     align: 'self-end',
   },
+] as const;
+
+const FINALE_CUBES = [
+  { bg: '#C084FC', size: 40, x: -120, y: -12, startRot: -90, endRot: -18, left: '10%', top: 8 },
+  { bg: '#FDE047', size: 36, x: 110, y: -24, startRot: 95, endRot: 22, right: '11%', top: 0 },
+  { bg: '#FFFFFF', size: 36, x: -55, y: -32, startRot: -65, endRot: 12, left: '28%', top: 44 },
+  { bg: '#FB7185', size: 40, x: 65, y: -18, startRot: 80, endRot: -11, right: '25%', top: 34 },
+  { bg: '#4ADE80', size: 34, x: 92, y: 12, startRot: -75, endRot: 16, right: '9%', top: 68 },
+  { bg: '#38BDF8', size: 46, x: 0, y: -48, startRot: -50, endRot: 11, left: '50%', top: 90, center: true },
 ] as const;
 
 export const Why21ScienceModal: React.FC<Why21ScienceModalProps> = ({
   open,
   onClose,
 }) => {
-  const [slide, setSlide] = useState(0);
-  const touchStartX = useRef<number | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const rafRef = useRef<number>(0);
+  const targetRef = useRef({ hero: 0, blocks: 0, pins: 0, finale: 0 });
+  const targetScrollPRef = useRef(0);
+  const reducedMotionRef = useRef(false);
+  const [scrollP, setScrollP] = useState(0);
+  const [secMetrics, setSecMetrics] = useState({
+    hero: 0,
+    blocks: 0,
+    pins: 0,
+    finale: 0,
+  });
+
+  const blocksRef = useRef<HTMLElement | null>(null);
+  const pinsRef = useRef<HTMLElement | null>(null);
+  const finaleRef = useRef<HTMLElement | null>(null);
 
   useModalEffects(open, onClose);
-  const { sheetStyle, backdropStyle, handleTouchProps, bodyScrollTouchHandlers } =
-    useSheetDragClose({ onClose });
+
+  const measure = () => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const st = scroller.scrollTop;
+    const vh = scroller.clientHeight || 1;
+    const maxScroll = Math.max(1, scroller.scrollHeight - vh);
+    const nextScrollP = clamp01(st / maxScroll);
+    targetScrollPRef.current = nextScrollP;
+
+    const calcReveal = (el: HTMLElement | null, lead = 0.92, span = 0.62) => {
+      if (!el) return 0;
+      const top = el.offsetTop;
+      const start = top - vh * lead;
+      const end = Math.min(start + vh * span, maxScroll);
+      return clamp01((st - start) / Math.max(1, end - start));
+    };
+
+    const nextTarget = {
+      hero: clamp01(st / Math.max(1, vh * 0.55)),
+      blocks: calcReveal(blocksRef.current, 0.9, 0.58),
+      pins: calcReveal(pinsRef.current, 0.88, 0.98),
+      finale: calcReveal(finaleRef.current, 0.92, 0.65),
+    };
+    targetRef.current = nextTarget;
+
+    if (reducedMotionRef.current) {
+      setScrollP(nextScrollP);
+      setSecMetrics(nextTarget);
+    }
+  };
 
   useEffect(() => {
-    if (open) setSlide(0);
+    if (!open) {
+      targetRef.current = { hero: 0, blocks: 0, pins: 0, finale: 0 };
+      targetScrollPRef.current = 0;
+      setScrollP(0);
+      setSecMetrics({ hero: 0, blocks: 0, pins: 0, finale: 0 });
+      return;
+    }
+    reducedMotionRef.current =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const scroller = scrollRef.current;
+    if (scroller) scroller.scrollTop = 0;
+    const id = window.setTimeout(measure, 40);
+    return () => {
+      window.clearTimeout(id);
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // Smooth inertia lerping loop (skipped automatically under prefers-reduced-motion)
+  useEffect(() => {
+    if (!open) return;
+    let id = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      if (!reducedMotionRef.current) {
+        const k = 1 - Math.exp(-Math.max(0, now - last) / 90);
+        last = now;
+        setScrollP((cur) => {
+          const t = targetScrollPRef.current;
+          return Math.abs(t - cur) < 0.001 ? cur : cur + (t - cur) * k;
+        });
+        setSecMetrics((cur) => {
+          const t = targetRef.current;
+          const keys = Object.keys(cur) as (keyof typeof cur)[];
+          if (keys.every((key) => Math.abs(t[key] - cur[key]) < 0.001)) return cur;
+          const next = { ...cur };
+          keys.forEach((key) => {
+            next[key] += (t[key] - cur[key]) * k;
+          });
+          return next;
+        });
+      }
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
   }, [open]);
 
   if (!open) return null;
 
-  const goNext = () => {
-    hapticTap();
-    if (slide < TOTAL_SLIDES - 1) setSlide((s) => s + 1);
-    else {
-      hapticSuccess();
-      onClose();
-    }
+  const handleScroll = () => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(measure);
   };
 
-  const goPrev = () => {
-    hapticTap();
-    if (slide > 0) setSlide((s) => s - 1);
-  };
+  const heroDashTotal = 146;
+  const heroDashOffset = heroDashTotal * (1 - clamp01(0.28 + secMetrics.hero * 0.9));
 
-  const onSwipeStart = (e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0]?.clientX ?? null;
-  };
-  const onSwipeEnd = (e: React.TouchEvent) => {
-    if (touchStartX.current === null) return;
-    const dx = (e.changedTouches[0]?.clientX ?? touchStartX.current) - touchStartX.current;
-    touchStartX.current = null;
-    if (dx < -48 && slide < TOTAL_SLIDES - 1) goNext();
-    else if (dx > 48 && slide > 0) goPrev();
-  };
+  const pinDashTotal = 620;
+  const pinDashOffset = pinDashTotal * (1 - clamp01(secMetrics.pins * 1.12));
+
+  const finaleE = easeOutCubic(secMetrics.finale);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px]"
-      style={backdropStyle}
-      onClick={onClose}
+      className="fixed inset-0 z-50 bg-[#F7F6F2] flex flex-col animate-fade-pop"
       role="dialog"
       aria-modal="true"
       aria-label="Why 21 Days Science Guide"
     >
+      {/* Full-screen sticky top header with live scroll reading bar */}
+      <header
+        className="sticky top-0 z-20 bg-[#F7F6F2]/92 backdrop-blur-md border-b border-black/[0.06] px-4 pb-3"
+        style={{ paddingTop: 'calc(max(var(--sat), 12px) + 10px)' }}
+      >
+        <div className="max-w-[460px] mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-7 h-7 rounded-xl bg-[#E9D5FF] text-[#581C87] flex items-center justify-center shrink-0">
+              <Sparkles className="w-3.5 h-3.5" />
+            </span>
+            <p className="font-serif text-[18px] text-[#171717] truncate leading-none">
+              Why 21 Days?
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-[11px] font-bold text-neutral-500 tabular-nums">
+              {Math.round(scrollP * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                hapticTap();
+                onClose();
+              }}
+              aria-label="Close guide"
+              className="w-9 h-9 rounded-full bg-white border border-neutral-200/90 flex items-center justify-center text-[#171717] active:scale-95 transition shadow-xs"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+        <div className="max-w-[460px] mx-auto mt-2.5 h-1 rounded-full bg-neutral-200/80 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-[#171717] will-change-transform origin-left"
+            style={{ transform: `scaleX(${Math.max(0.03, scrollP)})` }}
+          />
+        </div>
+      </header>
+
+      {/* Scrollable full-screen editorial story */}
       <div
-        className="w-full max-w-[460px] max-h-[92vh] bg-[#F7F6F2] rounded-t-[30px] shadow-2xl flex flex-col overflow-hidden animate-sheet-up"
-        style={{
-          ...sheetStyle,
-          paddingBottom: 'calc(var(--sab) + 18px)',
-        }}
-        onClick={(e) => e.stopPropagation()}
-        onTouchStart={onSwipeStart}
-        onTouchEnd={onSwipeEnd}
+        ref={scrollRef}
+        onScroll={handleScroll}
+        className="relative flex-1 overflow-y-auto overflow-x-hidden"
+        style={{ WebkitOverflowScrolling: 'touch' }}
         data-lenis-prevent
       >
-        {/* Drag handle */}
-        <div className="pt-3 pb-1 flex justify-center touch-none" {...handleTouchProps}>
-          <span className="w-10 h-1.5 rounded-full bg-neutral-300" />
-        </div>
+        <div className="max-w-[460px] mx-auto px-5 pb-12">
+          {/* ============ BAND 1 — HERO COVER (Pic 1 style) ============ */}
+          <section className="min-h-[78vh] flex flex-col items-center justify-center text-center pt-6 pb-8 relative">
+            <GuideBookIllustration progress={secMetrics.hero} />
 
-        {/* Top bar */}
-        <div className="px-5 pb-2 flex items-center justify-between gap-2 touch-none" {...handleTouchProps}>
-          <div className="flex items-center gap-1.5">
-            {Array.from({ length: TOTAL_SLIDES }).map((_, idx) => (
-              <button
-                key={idx}
-                type="button"
-                aria-label={`Go to slide ${idx + 1}`}
-                onClick={() => {
-                  hapticTap();
-                  setSlide(idx);
-                }}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  idx === slide ? 'w-7 bg-[#171717]' : 'w-2 bg-neutral-300'
-                }`}
-              />
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close guide"
-            className="w-9 h-9 rounded-full bg-white border border-neutral-200/80 flex items-center justify-center text-neutral-700 active:scale-95 transition shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+            <span className="mt-8 text-[11px] font-extrabold uppercase tracking-[0.16em] text-neutral-500">
+              Scroll Science Story
+            </span>
+            <h1 className="font-serif text-[42px] text-[#171717] tracking-[-0.03em] leading-[1.04] mt-2">
+              Why 21 Days?
+            </h1>
+            <p className="text-[14.5px] text-neutral-600 max-w-[310px] leading-relaxed mt-3">
+              What people quit most, how your body and brain really heal, and the honest truth behind resetting a habit.
+            </p>
 
-        {/* Slide viewport */}
-        <div
-          className="flex-1 overflow-y-auto px-5 py-2"
-          {...bodyScrollTouchHandlers}
-        >
-          {/* SLIDE 1 — Cover (Pic 1 style) */}
-          {slide === 0 && (
-            <div className="min-h-[450px] flex flex-col items-center justify-center text-center py-4 px-2 animate-fade-pop">
-              <GuideBookIllustration />
-              <span className="mt-6 text-[11px] font-extrabold uppercase tracking-[0.14em] text-neutral-500">
-                Science Guide • 4 Slides
+            <div className="mt-6 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#E9D5FF]/85 border border-purple-200 text-[#4C1D95] text-[12px] font-bold">
+              <Sparkles className="w-3.5 h-3.5" />
+              21d Drain → 21d Fill → 66d+ Autopilot
+            </div>
+
+            <div
+              className="mt-10 flex flex-col items-center gap-1.5 text-neutral-500 transition-opacity duration-300"
+              style={{ opacity: Math.max(0, 1 - secMetrics.hero * 2.2) }}
+            >
+              <span className="text-[11px] font-bold uppercase tracking-wider">
+                Scroll to explore
               </span>
-              <h2 className="font-serif text-[34px] text-[#171717] tracking-[-0.025em] leading-[1.08] mt-1.5">
-                Why 21 Days?
-              </h2>
-              <p className="text-[13.5px] text-neutral-600 max-w-[290px] leading-relaxed mt-2.5">
-                What people quit most, how your body and brain really heal, and the honest science behind resetting a habit.
+              <ArrowDown className="w-4 h-4 animate-bounce" />
+            </div>
+
+            {/* Winding scroll-drawn ribbon connecting Hero -> Section 1 */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 120 120"
+              className="w-[100px] h-[90px] mt-4 pointer-events-none"
+            >
+              <path
+                d="M 60 2 C 60 32, 20 34, 42 66 C 64 98, 92 78, 62 118"
+                fill="none"
+                stroke="#A855F7"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeDasharray={heroDashTotal}
+                strokeDashoffset={heroDashOffset}
+              />
+            </svg>
+          </section>
+
+          {/* ============ BAND 2 — SCROLL-SPINNING HABIT BLOCKS (Pic 3 style) ============ */}
+          <section ref={blocksRef} className="py-10 space-y-5">
+            <div>
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">
+                01 • Most Quitted Habits
               </p>
-
-              <div className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#E9D5FF]/80 border border-purple-200 text-[#4C1D95] text-[12px] font-bold">
-                <Sparkles className="w-3.5 h-3.5" />
-                21d Drain → 21d Fill → 66d+ Habit
-              </div>
-
-              <p className="mt-6 text-[11px] font-medium text-neutral-500">
-                Swipe left or tap Next to explore
+              <h2 className="font-serif text-[34px] text-[#171717] leading-[1.06] mt-1.5">
+                Drop what{' '}
+                <span className="text-[#D97706] italic">drains</span> you.
+              </h2>
+              <p className="text-[13.5px] text-neutral-600 mt-2 leading-relaxed">
+                About <strong className="text-[#171717]">43%</strong> of daily actions run on autopilot (Duke Univ.). Watch the top traps people try to leave behind:
               </p>
             </div>
-          )}
 
-          {/* SLIDE 2 — Top Habits People Quit (Pic 3 floating 3D-feel tiles + oval hole) */}
-          {slide === 1 && (
-            <div className="min-h-[450px] flex flex-col justify-between py-2 animate-fade-pop">
-              <div>
-                <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-amber-700">
-                  01 • Most Quitted Habits
-                </p>
-                <h2 className="font-serif text-[29px] text-[#171717] leading-[1.08] mt-1">
-                  Drop what{' '}
-                  <span className="text-[#D97706] italic">drains</span> you.
-                </h2>
-                <p className="text-[12.5px] text-neutral-600 mt-1.5 leading-snug">
-                  About <strong className="text-[#171717]">43%</strong> of daily actions run on autopilot (Duke Univ.). These top habits trap most people:
-                </p>
-              </div>
-
-              {/* Floating colorful tilted tiles dropping into portal oval (Pic 3 inspired) */}
-              <div className="relative h-[265px] my-2 flex items-center justify-center">
-                {/* Black oval drop hole at bottom */}
-                <div
-                  aria-hidden="true"
-                  className="absolute bottom-3 left-1/2 -translate-x-1/2 w-[235px] h-[34px] rounded-[50%] bg-[#171717]"
-                />
-
-                {/* Yellow tile — Late Sleep */}
-                <div
-                  className="absolute top-2 left-4 w-[112px] rounded-[20px] bg-[#FDE047] border-[2px] border-[#171717] p-2.5 shadow-[4px_5px_0_#171717] animate-cloud-float-slow"
-                  style={{ transform: 'rotate(-8deg)' }}
-                >
-                  <div className="w-8 h-8 rounded-full bg-white/80 flex items-center justify-center mx-auto">
-                    <Clock className="w-4 h-4 text-[#171717]" />
-                  </div>
-                  <div className="mt-2 bg-white rounded-lg py-1 px-1.5 text-center border border-[#171717]/15">
-                    <p className="text-[11px] font-extrabold text-[#171717] leading-tight">Late Sleep</p>
-                    <p className="text-[9.5px] font-bold text-amber-800">~32% quit goal</p>
-                  </div>
-                </div>
-
-                {/* Purple tile — Procrastination */}
-                <div
-                  className="absolute top-6 right-4 w-[114px] rounded-[20px] bg-[#C084FC] border-[2px] border-[#171717] p-2.5 shadow-[4px_5px_0_#171717] animate-cloud-float"
-                  style={{ transform: 'rotate(7deg)' }}
-                >
-                  <div className="w-8 h-8 rounded-full bg-white/85 flex items-center justify-center mx-auto">
-                    <Flame className="w-4 h-4 text-[#171717]" />
-                  </div>
-                  <div className="mt-2 bg-white rounded-lg py-1 px-1.5 text-center border border-[#171717]/15">
-                    <p className="text-[10.5px] font-extrabold text-[#171717] leading-tight">Procrastination</p>
-                    <p className="text-[9.5px] font-bold text-purple-800">~24% quit goal</p>
-                  </div>
-                </div>
-
-                {/* Coral tile — Late Snacking / Sugar */}
-                <div
-                  className="absolute bottom-14 left-8 w-[112px] rounded-[20px] bg-[#FB7185] border-[2px] border-[#171717] p-2.5 shadow-[4px_5px_0_#171717] animate-cloud-float"
-                  style={{ transform: 'rotate(5deg)', animationDelay: '0.6s' }}
-                >
-                  <div className="w-8 h-8 rounded-full bg-white/85 flex items-center justify-center mx-auto">
-                    <Cookie className="w-4 h-4 text-[#171717]" />
-                  </div>
-                  <div className="mt-2 bg-white rounded-lg py-1 px-1.5 text-center border border-[#171717]/15">
-                    <p className="text-[11px] font-extrabold text-[#171717] leading-tight">Late Snacks</p>
-                    <p className="text-[9.5px] font-bold text-rose-800">~24% quit goal</p>
-                  </div>
-                </div>
-
-                {/* Mint tile — Doomscrolling */}
-                <div
-                  className="absolute bottom-10 right-7 w-[114px] rounded-[20px] bg-[#4ADE80] border-[2px] border-[#171717] p-2.5 shadow-[4px_5px_0_#171717] animate-cloud-float-slow"
-                  style={{ transform: 'rotate(-7deg)', animationDelay: '0.9s' }}
-                >
-                  <div className="w-8 h-8 rounded-full bg-white/85 flex items-center justify-center mx-auto">
-                    <EyeOff className="w-4 h-4 text-[#171717]" />
-                  </div>
-                  <div className="mt-2 bg-white rounded-lg py-1 px-1.5 text-center border border-[#171717]/15">
-                    <p className="text-[11px] font-extrabold text-[#171717] leading-tight">Doomscrolling</p>
-                    <p className="text-[9.5px] font-bold text-emerald-900">Top screen trap</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-2xl bg-white border border-neutral-200/80 px-3.5 py-2.5 text-[11.5px] text-neutral-700 leading-snug">
-                <strong className="text-[#171717]">Why quick breaks fail:</strong> 37% of people quit within month 1 (Talker Research) because willpower fades fast. Seeing the habit drain out makes progress real.
-              </div>
-            </div>
-          )}
-
-          {/* SLIDE 3 — Body & Mind Healing Timeline (Pic 4 pinned sticky notes + dashed connector) */}
-          {slide === 2 && (
-            <div className="min-h-[450px] py-2 animate-fade-pop">
-              <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-sky-700">
-                02 • Body & Mind Timeline
-              </p>
-              <h2 className="font-serif text-[27px] text-[#171717] leading-[1.1] mt-1">
-                How you heal in 21+21 days
-              </h2>
-
+            {/* Scroll-linked animated blocks flying & spinning into the black oval hole */}
+            <div className="relative h-[300px] my-2 flex items-center justify-center">
               <div
-                className="relative mt-3.5 rounded-[24px] border border-neutral-200/80 px-3 py-4 flex flex-col gap-3 overflow-hidden"
+                aria-hidden="true"
+                className="absolute bottom-3 left-1/2 w-[260px] h-[38px] rounded-[50%] bg-[#171717] will-change-transform"
                 style={{
-                  backgroundColor: '#FFFFFF',
-                  backgroundImage:
-                    'repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(148,163,184,0.14) 28px)',
+                  transform: `translateX(-50%) scaleX(${0.65 + easeOutCubic(secMetrics.blocks) * 0.35})`,
                 }}
-              >
-                {/* Subtle winding dashed connector line behind cards */}
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 320 420"
-                  preserveAspectRatio="none"
-                  className="pointer-events-none absolute inset-0 w-full h-full"
-                >
-                  <path
-                    d="M 120 48 C 210 75, 220 120, 200 155 C 175 198, 95 210, 120 260 C 145 310, 235 320, 205 375"
-                    fill="none"
-                    stroke="#94A3B8"
-                    strokeWidth="2"
-                    strokeDasharray="6 6"
-                    strokeOpacity="0.6"
-                  />
-                </svg>
+              />
 
-                {PIN_NOTES.map((note) => (
+              {HABIT_BLOCKS.map((b, idx) => {
+                const staggerStart = idx * 0.12;
+                const localP = easeOutCubic(clamp01((secMetrics.blocks - staggerStart) / 0.65));
+                const tx = b.startX * (1 - localP);
+                const ty = b.startY * (1 - localP);
+                const rot = b.startRot + (b.endRot - b.startRot) * localP;
+                const sc = 0.72 + localP * 0.28;
+                const Icon = b.Icon;
+                return (
+                  <div
+                    key={b.id}
+                    className={`absolute w-[124px] rounded-[22px] border-[2px] border-[#171717] p-3 shadow-[4px_6px_0_#171717] will-change-transform ${b.posClass}`}
+                    style={{
+                      backgroundColor: b.bg,
+                      zIndex: b.zIndex,
+                      opacity: Math.min(1, localP * 1.4),
+                      transform: `translate3d(${tx}px, ${ty}px, 0) rotate(${rot}deg) scale(${sc})`,
+                    }}
+                  >
+                    <div className="w-9 h-9 rounded-full bg-white/90 flex items-center justify-center mx-auto">
+                      <Icon className="w-4.5 h-4.5 text-[#171717]" />
+                    </div>
+                    <div className="mt-2.5 bg-white rounded-xl py-1.5 px-1.5 text-center border border-[#171717]/15">
+                      <p className="text-[11.5px] font-extrabold text-[#171717] leading-tight">
+                        {b.title}
+                      </p>
+                      <p className="text-[9.5px] font-bold mt-0.5" style={{ color: b.statColor }}>
+                        {b.stat}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="rounded-2xl bg-white border border-neutral-200/90 px-4 py-3 text-[12.5px] text-neutral-700 leading-relaxed shadow-xs">
+              <strong className="text-[#171717]">Why quick breaks fail:</strong> 37% of people quit within month 1 (Talker Research) because willpower alone fades. Seeing the habit physically drain out keeps your brain engaged.
+            </div>
+          </section>
+
+          {/* ============ BAND 3 — SCROLL-DRAWN PINNED TIMELINE (Pic 4 style) ============ */}
+          <section ref={pinsRef} className="py-10">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-sky-700">
+              02 • Body & Mind Timeline
+            </p>
+            <h2 className="font-serif text-[32px] text-[#171717] leading-[1.08] mt-1.5">
+              How you heal in 21+21 days
+            </h2>
+
+            <div
+              className="relative mt-5 rounded-[28px] border border-neutral-200/90 px-3.5 py-6 flex flex-col gap-5 overflow-hidden shadow-xs"
+              style={{
+                backgroundColor: '#FFFFFF',
+                backgroundImage:
+                  'repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(148,163,184,0.14) 28px)',
+              }}
+            >
+              {/* Scroll-drawn dashed curved connector line linking 01 -> 02 -> 03 -> 04 */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 320 520"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute inset-0 w-full h-full"
+              >
+                <path
+                  d="M 110 56 C 240 82, 230 155, 200 185 C 155 228, 70 255, 115 315 C 160 375, 250 390, 210 470"
+                  fill="none"
+                  stroke="#64748B"
+                  strokeWidth="2.4"
+                  strokeDasharray="7 7"
+                  strokeOpacity="0.65"
+                />
+                <path
+                  d="M 110 56 C 240 82, 230 155, 200 185 C 155 228, 70 255, 115 315 C 160 375, 250 390, 210 470"
+                  fill="none"
+                  stroke="#171717"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  strokeDasharray={pinDashTotal}
+                  strokeDashoffset={pinDashOffset}
+                />
+              </svg>
+
+              {PIN_NOTES.map((note, idx) => {
+                const start = idx * 0.16;
+                const localP = easeOutCubic(clamp01((secMetrics.pins - start) / 0.42));
+                const tx = note.fromX * (1 - localP);
+                const rot = note.baseTilt + (idx % 2 === 0 ? -9 : 9) * (1 - localP);
+                const sc = 0.9 + localP * 0.1;
+                return (
                   <div
                     key={note.num}
-                    className={`relative w-[84%] rounded-[18px] bg-white border border-neutral-200/90 p-2 shadow-[0_10px_22px_-12px_rgba(15,23,42,0.22)] ${note.align}`}
-                    style={{ transform: `rotate(${note.tilt})` }}
+                    className={`relative w-[86%] rounded-[20px] bg-white border border-neutral-200/90 p-2.5 shadow-[0_12px_26px_-12px_rgba(15,23,42,0.22)] will-change-transform ${note.align}`}
+                    style={{
+                      opacity: Math.max(0.15, localP),
+                      transform: `translate3d(${tx}px, 0, 0) rotate(${rot}deg) scale(${sc})`,
+                    }}
                   >
-                    {/* Colored push-pin */}
                     <span
                       aria-hidden="true"
-                      className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full shadow-md border-2 border-white"
-                      style={{ backgroundColor: note.pinColor }}
+                      className="absolute -top-2.5 left-1/2 w-5 h-5 rounded-full shadow-md border-2 border-white will-change-transform"
+                      style={{
+                        backgroundColor: note.pinColor,
+                        transform: `translateX(-50%) scale(${0.6 + localP * 0.4})`,
+                      }}
                     />
                     <div
-                      className="rounded-[12px] px-3 pt-2.5 pb-2"
+                      className="rounded-[14px] px-3.5 pt-3 pb-2.5"
                       style={{ backgroundColor: note.boxBg }}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className="font-serif text-[14px] font-semibold leading-none"
+                          className="font-serif text-[16px] font-semibold leading-none"
                           style={{ color: note.numColor }}
                         >
                           {note.num}
                         </span>
-                        <span className="text-[10px] font-extrabold uppercase tracking-wide text-neutral-600">
+                        <span className="text-[10.5px] font-extrabold uppercase tracking-wide text-neutral-600">
                           {note.days}
                         </span>
                       </div>
-                      <p className="text-[13px] font-extrabold text-[#171717] mt-1 leading-tight">
+                      <p className="text-[14px] font-extrabold text-[#171717] mt-1 leading-tight">
                         {note.title}
                       </p>
-                      <p className="text-[11px] text-neutral-700 mt-0.5 leading-snug">
+                      <p className="text-[12px] text-neutral-700 mt-1 leading-snug">
                         {note.body}
                       </p>
                     </div>
                   </div>
-                ))}
-              </div>
+                );
+              })}
             </div>
-          )}
+          </section>
 
-          {/* SLIDE 4 — Myth vs Science + Outlined floating cubes into hole (Pic 2 style) */}
-          {slide === 3 && (
-            <div className="min-h-[450px] flex flex-col justify-between py-2 text-center animate-fade-pop">
-              <div>
-                <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-purple-700">
-                  03 • Myth vs Science
+          {/* ============ BAND 4 — MYTH VS SCIENCE FINALE (Pic 2 style) ============ */}
+          <section ref={finaleRef} className="pt-8 pb-6 text-center">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-purple-700">
+              03 • Myth vs Science
+            </p>
+            <h2 className="font-serif text-[36px] text-[#171717] leading-[1.06] mt-1.5">
+              21 days starts it.
+              <br />
+              <span className="italic text-[#2563EB]">66 days</span> wires it.
+            </h2>
+
+            <div className="space-y-3 text-left mt-5">
+              <div
+                className="rounded-2xl bg-white border-[1.5px] border-neutral-200 px-4 py-3.5 shadow-xs will-change-transform"
+                style={{
+                  opacity: Math.max(0.25, finaleE),
+                  transform: `translate3d(${-26 * (1 - finaleE)}px, 0, 0)`,
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[13px] font-extrabold text-[#171717]">
+                    Where “21 days” came from
+                  </p>
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10.5px] font-extrabold">
+                    1960
+                  </span>
+                </div>
+                <p className="text-[12.5px] text-neutral-600 mt-1.5 leading-relaxed">
+                  Dr. Maxwell Maltz wrote patients needed a <strong className="text-[#171717]">minimum of ~21 days</strong> to adjust to a new self-image — not instant habit perfection.
                 </p>
-                <h2 className="font-serif text-[31px] text-[#171717] leading-[1.06] mt-1">
-                  21 days starts it.
-                  <br />
-                  <span className="italic text-[#2563EB]">66 days</span> wires it.
-                </h2>
               </div>
 
-              {/* Honest comparison cards */}
-              <div className="space-y-2 text-left mt-3">
-                <div className="rounded-2xl bg-white border-[1.5px] border-neutral-200 px-3.5 py-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[12px] font-extrabold text-[#171717]">
-                      Where “21 days” came from
-                    </p>
-                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">
-                      1960
-                    </span>
-                  </div>
-                  <p className="text-[11.5px] text-neutral-600 mt-1 leading-snug">
-                    Dr. Maxwell Maltz wrote patients needed a <strong className="text-[#171717]">minimum of ~21 days</strong> to adjust to a new self-image — not instant habit perfection.
+              <div
+                className="rounded-2xl bg-white border-[1.5px] border-sky-200 px-4 py-3.5 shadow-xs will-change-transform"
+                style={{
+                  opacity: Math.max(0.25, finaleE),
+                  transform: `translate3d(${26 * (1 - finaleE)}px, 0, 0)`,
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[13px] font-extrabold text-[#171717]">
+                    UCL Real-World Study
                   </p>
+                  <span className="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[10.5px] font-extrabold">
+                    Avg 66d
+                  </span>
                 </div>
-
-                <div className="rounded-2xl bg-white border-[1.5px] border-sky-200 px-3.5 py-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[12px] font-extrabold text-[#171717]">
-                      UCL Real-World Study
-                    </p>
-                    <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[10px] font-extrabold">
-                      Avg 66d
-                    </span>
-                  </div>
-                  <p className="text-[11.5px] text-neutral-600 mt-1 leading-snug">
-                    Dr. Phillippa Lally (2009) found true autopilot takes <strong className="text-[#171717]">18–254 days</strong> (avg 66). Good news: <strong className="text-emerald-700">1 slip does NOT ruin progress.</strong>
-                  </p>
-                </div>
+                <p className="text-[12.5px] text-neutral-600 mt-1.5 leading-relaxed">
+                  Dr. Phillippa Lally (2009) found true autopilot takes <strong className="text-[#171717]">18–254 days</strong> (avg 66). Good news: <strong className="text-emerald-700">1 slip does NOT ruin progress.</strong>
+                </p>
               </div>
-
-              {/* Floating outlined pastel blocks dropping into hole (Pic 2 inspired) */}
-              <div className="relative h-[132px] mt-2 flex items-end justify-center overflow-hidden">
-                <div
-                  aria-hidden="true"
-                  className="absolute bottom-2 left-1/2 -translate-x-1/2 w-[230px] h-[28px] rounded-[50%] bg-[#171717]"
-                />
-                <span
-                  className="absolute top-3 left-7 w-9 h-9 rounded-xl bg-[#C084FC] border-2 border-[#171717] shadow-[3px_3px_0_#171717] animate-cloud-float"
-                  style={{ transform: 'rotate(-16deg)' }}
-                />
-                <span
-                  className="absolute top-1 right-10 w-8 h-8 rounded-xl bg-[#FDE047] border-2 border-[#171717] shadow-[3px_3px_0_#171717] animate-cloud-float-slow"
-                  style={{ transform: 'rotate(18deg)' }}
-                />
-                <span
-                  className="absolute top-10 left-24 w-8 h-8 rounded-xl bg-white border-2 border-[#171717] shadow-[3px_3px_0_#171717] animate-cloud-float-slow"
-                  style={{ transform: 'rotate(12deg)', animationDelay: '0.5s' }}
-                />
-                <span
-                  className="absolute top-8 right-24 w-9 h-9 rounded-xl bg-[#FB7185] border-2 border-[#171717] shadow-[3px_3px_0_#171717] animate-cloud-float"
-                  style={{ transform: 'rotate(-10deg)', animationDelay: '0.8s' }}
-                />
-                <span
-                  className="absolute bottom-9 right-8 w-8 h-8 rounded-xl bg-[#4ADE80] border-2 border-[#171717] shadow-[3px_3px_0_#171717] animate-cloud-float-slow"
-                  style={{ transform: 'rotate(15deg)', animationDelay: '0.3s' }}
-                />
-                <span
-                  className="absolute bottom-3 left-1/2 -translate-x-1/2 w-10 h-10 rounded-xl bg-[#38BDF8] border-2 border-[#171717] shadow-[3px_3px_0_#171717]"
-                  style={{ transform: 'translateX(-50%) rotate(11deg)' }}
-                />
-              </div>
-
-              <p className="text-[11px] font-semibold text-neutral-600 mt-1">
-                So treat <strong className="text-[#171717]">Day 21</strong> as your clean checkpoint, <strong className="text-sky-700">Day 42</strong> as refill, and keep climbing past <strong className="text-[#171717]">66d+</strong>!
-              </p>
             </div>
-          )}
-        </div>
 
-        {/* Bottom slide controls */}
-        <div className="px-5 pt-3 flex items-center gap-2.5">
-          {slide > 0 && (
-            <button
-              type="button"
-              onClick={goPrev}
-              aria-label="Previous slide"
-              className="w-12 h-12 rounded-full bg-white border border-neutral-200/90 flex items-center justify-center text-[#171717] active:scale-95 transition shrink-0"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={goNext}
-            className="flex-1 h-12 rounded-full bg-[#171717] text-white text-[13.5px] font-bold inline-flex items-center justify-center gap-2 active:scale-[0.98] transition shadow-md"
-          >
-            {slide === TOTAL_SLIDES - 1 ? 'Got it, back to Load Out' : 'Next'}
-            {slide < TOTAL_SLIDES - 1 && <ArrowRight className="w-4 h-4" />}
-          </button>
+            {/* Scroll-spinning outlined pastel blocks dropping into the bottom portal hole */}
+            <div className="relative h-[168px] mt-6 overflow-hidden">
+              <div
+                aria-hidden="true"
+                className="absolute bottom-3 left-1/2 -translate-x-1/2 w-[260px] h-[34px] rounded-[50%] bg-[#171717]"
+              />
+              {FINALE_CUBES.map((c, idx) => {
+                const lp = easeOutCubic(clamp01((secMetrics.finale - idx * 0.06) / 0.72));
+                const tx = c.x * (1 - lp);
+                const ty = c.y * (1 - lp);
+                const rot = c.startRot + (c.endRot - c.startRot) * lp;
+                const posStyle: React.CSSProperties = {
+                  backgroundColor: c.bg,
+                  width: c.size,
+                  height: c.size,
+                  top: c.top,
+                  opacity: Math.max(0.1, lp),
+                  transform: `${'center' in c && c.center ? 'translateX(-50%) ' : ''}translate3d(${tx}px, ${ty}px, 0) rotate(${rot}deg) scale(${0.7 + lp * 0.3})`,
+                };
+                if ('left' in c && c.left) posStyle.left = c.left;
+                if ('right' in c && c.right) posStyle.right = c.right;
+                return (
+                  <span
+                    key={idx}
+                    className="absolute rounded-xl border-2 border-[#171717] shadow-[3px_4px_0_#171717] will-change-transform"
+                    style={posStyle}
+                  />
+                );
+              })}
+            </div>
+
+            <p className="text-[12.5px] font-semibold text-neutral-600 mt-2 max-w-[320px] mx-auto leading-relaxed">
+              Treat <strong className="text-[#171717]">Day 21</strong> as your clean checkpoint, <strong className="text-sky-700">Day 42</strong> as refill, and keep climbing past <strong className="text-[#171717]">66d+</strong>!
+            </p>
+
+            <div style={{ paddingBottom: 'calc(var(--sab) + 12px)' }} className="mt-6">
+              <button
+                type="button"
+                onClick={() => {
+                  hapticSuccess();
+                  onClose();
+                }}
+                className="w-full h-12 rounded-full bg-[#171717] text-white text-[14px] font-bold active:scale-[0.98] transition shadow-lg"
+              >
+                Got it, back to Load Out
+              </button>
+            </div>
+          </section>
         </div>
       </div>
     </div>

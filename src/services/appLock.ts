@@ -70,7 +70,7 @@ export function readAppLockConfig(): AppLockConfig {
   }
 }
 
-export function saveAppLockConfig(cfg: AppLockConfig): void {
+export function saveAppLockConfig(cfg: AppLockConfig): boolean {
   try {
     const stamped: AppLockConfig = {
       ...cfg,
@@ -78,8 +78,9 @@ export function saveAppLockConfig(cfg: AppLockConfig): void {
       configuredVersionCode: cfg.enabled ? OTA_CONFIG.currentVersionCode : 0,
     };
     localStorage.setItem(APP_LOCK_STORAGE_KEY, JSON.stringify(stamped));
+    return true;
   } catch {
-    // ignore storage errors
+    return false;
   }
 }
 

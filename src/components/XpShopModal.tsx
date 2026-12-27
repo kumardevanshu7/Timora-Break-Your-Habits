@@ -107,6 +107,7 @@ export const XpShopModal: React.FC<XpShopModalProps> = ({
       <div
         className="w-full max-w-[460px] max-h-[92vh] bg-[#1C1C1E] text-white rounded-t-[32px] overflow-hidden flex flex-col animate-sheet-up shadow-2xl border-t border-white/10"
         style={{ ...drag.sheetStyle, paddingBottom: 'calc(var(--sab) + 18px)' }}
+        onTransitionEnd={drag.onSheetTransitionEnd}
         onClick={(e) => e.stopPropagation()}
         data-lenis-prevent
       >

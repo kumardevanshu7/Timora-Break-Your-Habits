@@ -255,7 +255,7 @@ body,
 }
 
 .animate-sheet-up {
-  animation: slideUpSheet 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: slideUpSheet 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .animate-fade-pop {
@@ -798,5 +798,17 @@ body,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .animate-loadout-wave,
+  .animate-loadout-wave-slow,
+  .animate-loadout-bubble,
+  .animate-loadout-drop,
+  .animate-loadout-fill-rise,
+  .animate-loadout-liquid-rise,
+  .animate-loadout-pure-glow,
+  .animate-loadout-sparkle,
+  .animate-bounce {
+    animation: none !important;
   }
 }

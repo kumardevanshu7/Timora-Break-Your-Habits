@@ -10,7 +10,7 @@ import {
   startOfMonth,
   subMonths,
 } from 'date-fns';
-import { ChevronLeft, ChevronRight, Flame, Trophy, Zap } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Flame, Sparkles, Trophy, Zap } from 'lucide-react';
 import { getHabitSaiyanForm, getLevelInfo } from '../config/levels';
 import { getPastelColor } from '../config/colors';
 import { SAIYAN_FORM_META } from '../config/mascotAssets';
@@ -25,6 +25,8 @@ interface CalendarViewProps {
   today: Date;
   overallStatus: OverallLevelStatus;
   gender: CharacterGender;
+  hasLastWeekRecap?: boolean;
+  onOpenLastWeekRecap?: () => void;
   onSelectHabit: (habit: Habit) => void;
 }
 
@@ -33,6 +35,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   today,
   overallStatus,
   gender,
+  hasLastWeekRecap = false,
+  onOpenLastWeekRecap,
   onSelectHabit,
 }) => {
   const [viewedMonth, setViewedMonth] = useState<Date>(() => startOfMonth(today));
@@ -86,6 +90,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <p className="text-[12.5px] text-neutral-600 mt-0.5">
             Every bar grows together — zero reset on level-up.
           </p>
+          {hasLastWeekRecap && onOpenLastWeekRecap && (
+            <button
+              type="button"
+              onClick={() => {
+                hapticTap();
+                onOpenLastWeekRecap();
+              }}
+              className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-neutral-900 text-white text-[11px] font-bold active:scale-95 transition-transform"
+            >
+              <Sparkles className="w-3 h-3 text-amber-300" />
+              Last week
+            </button>
+          )}
         </div>
         <EvolutionCharacter
           stage={overallStatus.evolution}

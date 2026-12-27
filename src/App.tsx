@@ -32,12 +32,14 @@ import { OverallLevelSheet } from './components/OverallLevelSheet';
 import { SettingsView } from './components/SettingsView';
 import { ShareStoryModal } from './components/ShareStoryModal';
 import { StreakView } from './components/StreakView';
+import { WeeklyRecapModal } from './components/WeeklyRecapModal';
 import { Why21ScienceModal } from './components/Why21ScienceModal';
 import { XpShopModal } from './components/XpShopModal';
 import { evaluateAchievements } from './config/achievements';
 import type { CharacterGender } from './config/evolution';
 import { IS_PLAY_BUILD, isDemoAdminEmail } from './config/legal';
 import { LOAD_OUT_PUBLIC_RELEASE } from './config/loadOut';
+import type { LoadOutBodyTemplateId } from './config/loadOutBodyTemplates';
 import { DEFAULT_CARD_ID, DEFAULT_TITLE_ID, getShopTitleById } from './config/xpShop';
 import {
   checkBiometricAvailable,
@@ -95,12 +97,20 @@ import {
   enqueuePendingUpsert,
   hasPendingChanges,
   readPendingQueue,
+  reconcilePendingQueueAfterSync,
 } from './utils/pendingSyncQueue';
 import {
   getUnlockedFireStreakHabits,
   isNoFapHabitText,
 } from './utils/nofapDetector';
 import { getCurrentDayProgress, getHabitElapsedMs } from './utils/timer';
+import {
+  buildWeeklyRecap,
+  getPreviousCompleteWeekStart,
+  markRecapWeekShown,
+  shouldAutoOpenWeeklyRecap,
+  type WeeklyRecapData,
+} from './utils/weeklyRecap';
 
 const FILTER_OPTIONS: Array<{ id: FilterMode; label: string }> = [
   { id: 'all', label: 'All' },
@@ -157,14 +167,23 @@ export function App() {
     equippedCardId,
     equippedTitleId,
     pinnedAchievementId,
+    unlockedAchievementIds,
     unlockShopItem,
     equipShopItem,
     setPinnedAchievementId,
+    recordUnlockedAchievements,
   } = useTimoraStore();
 
   const { currentDate, todayISO } = useCurrentDateKey();
   // Live 1-second timer tick so every habit bar & countdown ticks smoothly in real time
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const checkQueueWrite = (ok: boolean) => {
+    if (!ok) {
+      console.warn('[Timora] Could not persist offline change to sync queue.');
+      setSyncStatus('error');
+    }
+  };
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -181,13 +200,13 @@ export function App() {
         if (hydratedForUidRef.current === currentUid) {
           for (const h of changed) {
             void upsertHabitToCloud(currentUid, h).catch(() => {
-              enqueuePendingUpsert(currentUid, h);
+              checkQueueWrite(enqueuePendingUpsert(currentUid, h));
               setSyncStatus('error');
             });
           }
         } else {
           for (const h of changed) {
-            enqueuePendingUpsert(currentUid, h);
+            checkQueueWrite(enqueuePendingUpsert(currentUid, h));
           }
         }
       }
@@ -208,12 +227,15 @@ export function App() {
   const [loadOutPreviewGender, setLoadOutPreviewGender] = useState<CharacterGender>(
     () => userProfile?.gender ?? 'boy'
   );
+  const [loadOutBodyTemplate, setLoadOutBodyTemplate] = useState<LoadOutBodyTemplateId>('classic');
   const [showOverallSheet, setShowOverallSheet] = useState(false);
   const [editingProfileModal, setEditingProfileModal] = useState(false);
   const [showAchievementsModal, setShowAchievementsModal] = useState(false);
   const [showXpShopModal, setShowXpShopModal] = useState(false);
   const [showShareStory, setShowShareStory] = useState(false);
   const [shareStoryHabitId, setShareStoryHabitId] = useState<string | null>(null);
+  const [showWeeklyRecap, setShowWeeklyRecap] = useState(false);
+  const [weeklyRecapData, setWeeklyRecapData] = useState<WeeklyRecapData | null>(null);
   const [showAppLockSettings, setShowAppLockSettings] = useState(false);
   const [openSwipeHabitId, setOpenSwipeHabitId] = useState<string | null>(null);
   const [appLockCfg, setAppLockCfg] = useState<AppLockConfig>(() => readAppLockConfig());
@@ -472,12 +494,25 @@ export function App() {
         ? currentState.reminderTime
         : snapshot.meta.reminderTime ?? currentState.reminderTime;
 
+      const mergedUnlockedShopIds =
+        pending.metaDirty
+          ? Array.from(
+              new Set([
+                ...(snapshot.meta.unlockedShopIds ?? []),
+                ...currentState.unlockedShopIds,
+              ])
+            )
+          : snapshot.meta.unlockedShopIds;
+      const mergedSpentXp = pending.metaDirty
+        ? Math.max(snapshot.meta.spentXp ?? 0, currentState.spentXp)
+        : snapshot.meta.spentXp;
+
       applyCloudMeta({
         userProfile: mergedProfile,
         reminderEnabled: mergedReminderEnabled,
         reminderTime: mergedReminderTime,
-        unlockedShopIds: pending.metaDirty ? currentState.unlockedShopIds : snapshot.meta.unlockedShopIds,
-        spentXp: pending.metaDirty ? currentState.spentXp : snapshot.meta.spentXp,
+        unlockedShopIds: mergedUnlockedShopIds,
+        spentXp: mergedSpentXp,
         equippedCardId: pending.metaDirty ? currentState.equippedCardId : snapshot.meta.equippedCardId,
         equippedTitleId: pending.metaDirty ? currentState.equippedTitleId : snapshot.meta.equippedTitleId,
         pinnedAchievementId: pending.metaDirty ? currentState.pinnedAchievementId : snapshot.meta.pinnedAchievementId,
@@ -508,7 +543,7 @@ export function App() {
         if (auth.currentUser?.uid !== user.uid) return;
       }
 
-      clearPendingQueue(user.uid);
+      reconcilePendingQueueAfterSync(user.uid, pending, needsMetaPush);
 
       const postState = useTimoraStore.getState();
       saveAccountLocalCache(user.uid, {
@@ -645,7 +680,7 @@ export function App() {
     const uid = auth.currentUser?.uid ?? authUser?.uid;
     if (!uid) return;
     if (hydratedForUidRef.current !== uid) {
-      enqueuePendingMeta(uid);
+      checkQueueWrite(enqueuePendingMeta(uid));
       return;
     }
     const state = useTimoraStore.getState();
@@ -666,7 +701,7 @@ export function App() {
         setLastSyncedLabel(format(new Date(), 'h:mm a'));
       })
       .catch(() => {
-        enqueuePendingMeta(uid);
+        checkQueueWrite(enqueuePendingMeta(uid));
         setSyncStatus('error');
       });
   };
@@ -675,7 +710,7 @@ export function App() {
     const uid = auth.currentUser?.uid ?? authUser?.uid;
     if (!habit || !uid || suppressTimerSyncRef.current || useTimoraStore.getState().demoMode) return;
     if (hydratedForUidRef.current !== uid) {
-      enqueuePendingUpsert(uid, habit);
+      checkQueueWrite(enqueuePendingUpsert(uid, habit));
       return;
     }
     setSyncStatus('syncing');
@@ -685,7 +720,7 @@ export function App() {
         setLastSyncedLabel(format(new Date(), 'h:mm a'));
       })
       .catch(() => {
-        enqueuePendingUpsert(uid, habit);
+        checkQueueWrite(enqueuePendingUpsert(uid, habit));
         setSyncStatus('error');
       });
   };
@@ -696,6 +731,7 @@ export function App() {
     achievementsOpen: false,
     xpShopOpen: false,
     shareStoryOpen: false,
+    weeklyRecapOpen: false,
     appLockSettingsOpen: false,
     otaDialogOpen: false,
     otaDownloading: false,
@@ -718,6 +754,7 @@ export function App() {
     achievementsOpen: showAchievementsModal,
     xpShopOpen: showXpShopModal,
     shareStoryOpen: showShareStory,
+    weeklyRecapOpen: showWeeklyRecap,
     appLockSettingsOpen: showAppLockSettings,
     otaDialogOpen: !IS_PLAY_BUILD && ota.uiState.kind !== 'hidden',
     otaDownloading: !IS_PLAY_BUILD && ota.uiState.kind === 'downloading',
@@ -751,6 +788,8 @@ export function App() {
         setShowAppLockSettings(false);
       } else if (s.shareStoryOpen) {
         setShowShareStory(false);
+      } else if (s.weeklyRecapOpen) {
+        setShowWeeklyRecap(false);
       } else if (s.xpShopOpen) {
         setShowXpShopModal(false);
       } else if (s.achievementsOpen) {
@@ -856,14 +895,14 @@ export function App() {
               setLastSyncedLabel(format(new Date(), 'h:mm a'));
             })
             .catch(() => {
-              enqueuePendingClearAll(uid, victims, clearedAtMs);
+              checkQueueWrite(enqueuePendingClearAll(uid, victims, clearedAtMs));
               setSyncStatus('error');
             })
             .finally(() => {
               suppressTimerSyncRef.current = false;
             });
         } else {
-          enqueuePendingClearAll(uid, victims, clearedAtMs);
+          checkQueueWrite(enqueuePendingClearAll(uid, victims, clearedAtMs));
           suppressTimerSyncRef.current = false;
         }
       } else {
@@ -883,6 +922,7 @@ export function App() {
           if (hasPendingChanges(pending)) {
             try {
               const flushPromise = (async () => {
+                const remoteSnap = await pullUserSnapshotFromCloud(oldUid);
                 if (pending.clearedAllAtMs > 0) {
                   await tombstoneAllHabitsInCloud(
                     oldUid,
@@ -890,14 +930,15 @@ export function App() {
                     pending.clearedAllAtMs
                   );
                 }
-                const upserts = Object.values(pending.upserts);
-                const tombstones = Object.entries(pending.deletes).map(([id, d]) => ({
-                  id,
-                  deletedAtMs: d.deletedAtMs,
-                  updatedAtMs: d.deletedAtMs,
-                }));
-                if (upserts.length > 0 || tombstones.length > 0) {
-                  await pushHabitsDeltaToCloud(oldUid, upserts, tombstones);
+                const { upsertsToPush, tombstonesToPush } = mergeHabitsWithTombstones(
+                  Object.values(pending.upserts),
+                  remoteSnap.habits,
+                  remoteSnap.deletedHabits,
+                  pending.deletes,
+                  pending.clearedAllAtMs
+                );
+                if (upsertsToPush.length > 0 || tombstonesToPush.length > 0) {
+                  await pushHabitsDeltaToCloud(oldUid, upsertsToPush, tombstonesToPush);
                 }
                 if (pending.metaDirty) {
                   const st = useTimoraStore.getState();
@@ -920,7 +961,7 @@ export function App() {
                   window.setTimeout(() => reject(new Error('Cloud backup timed out')), 3500)
                 ),
               ]);
-              clearPendingQueue(oldUid);
+              reconcilePendingQueueAfterSync(oldUid, pending, pending.metaDirty);
             } catch {
               flushFailed = true;
             }
@@ -1016,6 +1057,81 @@ export function App() {
   const effectiveDemoMode = isDemoAdmin && demoMode;
   const canAccessLoadOut = LOAD_OUT_PUBLIC_RELEASE || effectiveDemoMode;
   const showingLoadOut = activeTab === 'today' && todayMode === 'loadout' && canAccessLoadOut;
+
+  const latestCompletedRecap = useMemo(() => {
+    const source = effectiveDemoMode ? demoHabits : habits;
+    const prevMon = getPreviousCompleteWeekStart(currentDate);
+    return buildWeeklyRecap(source, prevMon, currentDate);
+  }, [effectiveDemoMode, demoHabits, habits, currentDate]);
+
+  // Auto-open previous full Mon–Sun recap once per week on or after Monday (never Sunday, never in Demo Sandbox)
+  useEffect(() => {
+    if (!authReady || effectiveDemoMode) return;
+    if (authUser && pullInFlightUidRef.current === authUser.uid) return;
+    if (authUser && syncStatus === 'syncing') return;
+    const anyBlockingOverlay =
+      (isAppLocked && appLockCfg.enabled) ||
+      showOnboardingOverlay ||
+      editingProfileModal ||
+      showWeeklyRecap ||
+      showAchievementsModal ||
+      showXpShopModal ||
+      showShareStory ||
+      showAppLockSettings ||
+      (!IS_PLAY_BUILD && ota.uiState.kind !== 'hidden') ||
+      Boolean(deleteCandidate) ||
+      Boolean(fallCandidate) ||
+      Boolean(pendingConfirm) ||
+      showLoginNudge ||
+      Boolean(nofapPromptTitle) ||
+      Boolean(celebration) ||
+      showAuthModal ||
+      showAddSheet ||
+      showOverallSheet ||
+      Boolean(selectedHabitId) ||
+      showAddLoadOut ||
+      Boolean(selectedLoadOutId) ||
+      showWhy21Modal;
+    if (anyBlockingOverlay) return;
+
+    const scopeKey = authUser?.uid ?? 'guest';
+    const eligible = shouldAutoOpenWeeklyRecap(habits, currentDate, scopeKey);
+    if (!eligible) return;
+
+    markRecapWeekShown(eligible.weekStartISO, scopeKey);
+    setWeeklyRecapData(eligible);
+    setShowWeeklyRecap(true);
+  }, [
+    authReady,
+    authUser,
+    syncStatus,
+    effectiveDemoMode,
+    habits,
+    currentDate,
+    isAppLocked,
+    appLockCfg.enabled,
+    showOnboardingOverlay,
+    editingProfileModal,
+    showWeeklyRecap,
+    showAchievementsModal,
+    showXpShopModal,
+    showShareStory,
+    showAppLockSettings,
+    ota.uiState.kind,
+    deleteCandidate,
+    fallCandidate,
+    pendingConfirm,
+    showLoginNudge,
+    nofapPromptTitle,
+    celebration,
+    showAuthModal,
+    showAddSheet,
+    showOverallSheet,
+    selectedHabitId,
+    showAddLoadOut,
+    selectedLoadOutId,
+    showWhy21Modal,
+  ]);
   const workspaceHabits = effectiveDemoMode ? demoHabits : habits;
   const selectedLoadOutItem = useMemo(
     () => demoLoadOutHabits.find((it) => it.id === selectedLoadOutId) ?? null,
@@ -1102,13 +1218,34 @@ export function App() {
       overallLevel: overallStatus.level,
       fifthHighestDays: overallStatus.fifthHighestDays,
       unlockedShopCount: paidShopUnlockCount,
+      savedUnlockedIds: effectiveDemoMode ? [] : unlockedAchievementIds,
     }),
-    [workspaceHabits, overallStatus.totalXp, overallStatus.level, overallStatus.fifthHighestDays, paidShopUnlockCount]
+    [
+      workspaceHabits,
+      overallStatus.totalXp,
+      overallStatus.level,
+      overallStatus.fifthHighestDays,
+      paidShopUnlockCount,
+      effectiveDemoMode,
+      unlockedAchievementIds,
+    ]
   );
   const achievementSummary = useMemo(
     () => evaluateAchievements(achievementContext),
     [achievementContext]
   );
+
+  // Persist newly unlocked real-account achievement IDs so earned badges never re-lock after a Fall.
+  useEffect(() => {
+    if (effectiveDemoMode) return;
+    const saved = new Set(unlockedAchievementIds);
+    const newlyUnlocked = achievementSummary.items
+      .filter((i) => i.unlocked && !saved.has(i.id))
+      .map((i) => i.id);
+    if (newlyUnlocked.length > 0) {
+      recordUnlockedAchievements(newlyUnlocked);
+    }
+  }, [effectiveDemoMode, achievementSummary.items, unlockedAchievementIds, recordUnlockedAchievements]);
   const unlockedBadges = useMemo(
     () => achievementSummary.items.filter((i) => i.unlocked),
     [achievementSummary.items]
@@ -1226,11 +1363,11 @@ export function App() {
             setLastSyncedLabel(format(new Date(), 'h:mm a'));
           })
           .catch(() => {
-            enqueuePendingDelete(uid, victim, deletedAtMs);
+            checkQueueWrite(enqueuePendingDelete(uid, victim, deletedAtMs));
             setSyncStatus('error');
           });
       } else {
-        enqueuePendingDelete(uid, victim, deletedAtMs);
+        checkQueueWrite(enqueuePendingDelete(uid, victim, deletedAtMs));
       }
     }
   };
@@ -1432,8 +1569,10 @@ export function App() {
             <LoadOutView
               items={demoLoadOutHabits}
               gender={loadOutPreviewGender}
+              bodyTemplate={loadOutBodyTemplate}
               isSandboxOnly={!LOAD_OUT_PUBLIC_RELEASE && effectiveDemoMode}
               onChangeGender={setLoadOutPreviewGender}
+              onChangeBodyTemplate={setLoadOutBodyTemplate}
               onOpenAdd={() => setShowAddLoadOut(true)}
               onOpenWhy21={() => setShowWhy21Modal(true)}
               onSelectItem={(it) => setSelectedLoadOutId(it.id)}
@@ -1545,6 +1684,11 @@ export function App() {
               today={currentDate}
               overallStatus={overallStatus}
               gender={userProfile?.gender ?? 'boy'}
+              hasLastWeekRecap={latestCompletedRecap.hasActivity}
+              onOpenLastWeekRecap={() => {
+                setWeeklyRecapData(latestCompletedRecap);
+                setShowWeeklyRecap(true);
+              }}
               onSelectHabit={(h) => setSelectedHabitId(h.id)}
             />
           )}
@@ -1709,6 +1853,7 @@ export function App() {
             <AddLoadOutModal
               open={showAddLoadOut}
               gender={loadOutPreviewGender}
+              bodyTemplate={loadOutBodyTemplate}
               existingPresetIds={demoLoadOutHabits.map((it) => it.presetId)}
               onClose={() => setShowAddLoadOut(false)}
               onAdd={(presetId) => {
@@ -1718,6 +1863,7 @@ export function App() {
             <LoadOutDetailModal
               item={selectedLoadOutItem}
               gender={loadOutPreviewGender}
+              bodyTemplate={loadOutBodyTemplate}
               isSandboxOnly={!LOAD_OUT_PUBLIC_RELEASE && effectiveDemoMode}
               onClose={() => setSelectedLoadOutId(null)}
               onAdvanceDays={advanceDemoLoadOutDays}
@@ -1904,6 +2050,13 @@ export function App() {
           equippedTitle={equippedTitleObj}
           featuredBadge={featuredBadge}
           onClose={() => setShowShareStory(false)}
+        />
+
+        <WeeklyRecapModal
+          open={showWeeklyRecap}
+          recap={weeklyRecapData}
+          equippedCardId={equippedCardId}
+          onClose={() => setShowWeeklyRecap(false)}
         />
 
         <XpShopModal

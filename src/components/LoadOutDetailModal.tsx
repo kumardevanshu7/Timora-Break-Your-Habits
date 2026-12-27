@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Droplets,
   FastForward,
@@ -12,6 +12,7 @@ import {
   getLoadOutPreset,
   type LoadOutHabit,
 } from '../config/loadOut';
+import type { LoadOutBodyTemplateId } from '../config/loadOutBodyTemplates';
 import { useModalEffects } from '../hooks/useModalEffects';
 import { useSheetDragClose } from '../hooks/useSheetDragClose';
 import { hapticSuccess, hapticTap } from '../utils/haptics';
@@ -20,6 +21,7 @@ import { LoadOutBodyFigure } from './LoadOutBodyFigure';
 interface LoadOutDetailModalProps {
   item: LoadOutHabit | null;
   gender: CharacterGender;
+  bodyTemplate: LoadOutBodyTemplateId;
   isSandboxOnly: boolean;
   onClose: () => void;
   onAdvanceDays: (id: string, delta: number) => void;
@@ -39,6 +41,7 @@ const STEPS = [
 export const LoadOutDetailModal: React.FC<LoadOutDetailModalProps> = ({
   item,
   gender,
+  bodyTemplate,
   isSandboxOnly,
   onClose,
   onAdvanceDays,
@@ -47,10 +50,15 @@ export const LoadOutDetailModal: React.FC<LoadOutDetailModalProps> = ({
   onFallReset,
   onRemove,
 }) => {
+  const [confirmAction, setConfirmAction] = useState<null | 'reset' | 'remove'>(null);
   const open = Boolean(item);
   useModalEffects(open, onClose);
-  const { sheetStyle, backdropStyle, handleTouchProps, bodyScrollTouchHandlers } =
+  const { sheetStyle, backdropStyle, onSheetTransitionEnd, handleTouchProps, bodyScrollTouchHandlers } =
     useSheetDragClose({ onClose });
+
+  useEffect(() => {
+    setConfirmAction(null);
+  }, [item?.id, open]);
 
   if (!item) return null;
 
@@ -81,6 +89,7 @@ export const LoadOutDetailModal: React.FC<LoadOutDetailModalProps> = ({
           ...sheetStyle,
           paddingBottom: 'calc(var(--sab) + 18px)',
         }}
+        onTransitionEnd={onSheetTransitionEnd}
         onClick={(e) => e.stopPropagation()}
         data-lenis-prevent
       >
@@ -126,6 +135,7 @@ export const LoadOutDetailModal: React.FC<LoadOutDetailModalProps> = ({
             <LoadOutBodyFigure
               presetId={item.presetId}
               gender={gender}
+              templateId={bodyTemplate}
               days={item.days}
               dropAnimNonce={item.dropAnimNonce}
               size="md"
@@ -248,32 +258,70 @@ export const LoadOutDetailModal: React.FC<LoadOutDetailModalProps> = ({
             </div>
           )}
 
-          {/* Fall Reset + Remove */}
-          <div className="flex items-center gap-2.5 pb-1">
-            <button
-              type="button"
-              onClick={() => {
-                hapticTap();
-                onFallReset(item.id);
-              }}
-              className="flex-1 h-11 rounded-full bg-rose-50 border border-rose-200 text-rose-800 text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 active:scale-95 transition"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Fall → Refill Day 0
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                hapticTap();
-                onRemove(item.id);
-                onClose();
-              }}
-              aria-label="Remove Load Out"
-              className="h-11 w-11 rounded-full bg-neutral-100 text-neutral-700 flex items-center justify-center active:scale-95 transition shrink-0"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
+          {/* Fall Reset + Remove with safe in-app confirmation step */}
+          {confirmAction ? (
+            <div className="rounded-2xl bg-rose-50 border border-rose-200 p-3 space-y-2 pb-3 animate-fade-pop">
+              <p className="text-[12px] font-bold text-rose-950 text-center">
+                {confirmAction === 'reset'
+                  ? `Reset "${item.title}" back to Day 0?`
+                  : `Remove "${item.title}" from Load Out?`}
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    setConfirmAction(null);
+                  }}
+                  className="flex-1 h-10 rounded-full bg-white border border-rose-200 text-neutral-700 text-[12px] font-bold active:scale-95 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    if (confirmAction === 'reset') {
+                      onFallReset(item.id);
+                      setConfirmAction(null);
+                    } else {
+                      setConfirmAction(null);
+                      onRemove(item.id);
+                      onClose();
+                    }
+                  }}
+                  className="flex-1 h-10 rounded-full bg-rose-600 text-white text-[12px] font-bold active:scale-95 transition"
+                >
+                  {confirmAction === 'reset' ? 'Yes, reset Day 0' : 'Yes, remove'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2.5 pb-1">
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  setConfirmAction('reset');
+                }}
+                className="flex-1 h-11 rounded-full bg-rose-50 border border-rose-200 text-rose-800 text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 active:scale-95 transition"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Fall → Refill Day 0
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  setConfirmAction('remove');
+                }}
+                aria-label="Remove Load Out"
+                className="h-11 w-11 rounded-full bg-neutral-100 text-neutral-700 flex items-center justify-center active:scale-95 transition shrink-0"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

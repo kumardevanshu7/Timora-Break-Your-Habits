@@ -77,7 +77,7 @@ export function safeOptionalPositiveInt(val: unknown): number | null {
 export function sanitizeFallLogs(raw: unknown): FallLogEntry[] {
   if (!Array.isArray(raw)) return [];
   const out: FallLogEntry[] = [];
-  for (const item of raw.slice(0, 100)) {
+  for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
     const f = item as Record<string, unknown>;
     const atMs = safeNonNegativeInt(f.atMs);
@@ -95,7 +95,9 @@ export function sanitizeFallLogs(raw: unknown): FallLogEntry[] {
       xpPenalty: Math.min(500, safeNonNegativeInt(f.xpPenalty)),
     });
   }
-  return out;
+  // App stores fall logs newest-first; sort by atMs desc before capping at 100
+  out.sort((a, b) => b.atMs - a.atMs);
+  return out.slice(0, 100);
 }
 
 export function sanitizeHabitFromCloud(id: string, d: Record<string, unknown>): Habit {

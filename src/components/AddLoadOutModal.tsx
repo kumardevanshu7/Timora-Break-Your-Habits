@@ -7,6 +7,7 @@ import {
   getLoadOutPreset,
   type LoadOutCategory,
 } from '../config/loadOut';
+import type { LoadOutBodyTemplateId } from '../config/loadOutBodyTemplates';
 import { HabitVectorIcon } from '../config/tablerIcons';
 import { useModalEffects } from '../hooks/useModalEffects';
 import { useSheetDragClose } from '../hooks/useSheetDragClose';
@@ -16,6 +17,7 @@ import { LoadOutBodyFigure } from './LoadOutBodyFigure';
 interface AddLoadOutModalProps {
   open: boolean;
   gender: CharacterGender;
+  bodyTemplate: LoadOutBodyTemplateId;
   existingPresetIds: string[];
   onClose: () => void;
   onAdd: (presetId: string) => void;
@@ -24,6 +26,7 @@ interface AddLoadOutModalProps {
 export const AddLoadOutModal: React.FC<AddLoadOutModalProps> = ({
   open,
   gender,
+  bodyTemplate,
   existingPresetIds,
   onClose,
   onAdd,
@@ -33,7 +36,7 @@ export const AddLoadOutModal: React.FC<AddLoadOutModalProps> = ({
   const [previewNonce, setPreviewNonce] = useState(1);
 
   useModalEffects(open, onClose);
-  const { sheetStyle, backdropStyle, handleTouchProps, bodyScrollTouchHandlers } =
+  const { sheetStyle, backdropStyle, onSheetTransitionEnd, handleTouchProps, bodyScrollTouchHandlers } =
     useSheetDragClose({ onClose });
 
   useEffect(() => {
@@ -87,6 +90,7 @@ export const AddLoadOutModal: React.FC<AddLoadOutModalProps> = ({
           ...sheetStyle,
           paddingBottom: 'calc(var(--sab) + 18px)',
         }}
+        onTransitionEnd={onSheetTransitionEnd}
         onClick={(e) => e.stopPropagation()}
         data-lenis-prevent
       >
@@ -122,6 +126,7 @@ export const AddLoadOutModal: React.FC<AddLoadOutModalProps> = ({
               <LoadOutBodyFigure
                 presetId={selectedPresetId}
                 gender={gender}
+                templateId={bodyTemplate}
                 days={0}
                 dropAnimNonce={previewNonce}
                 size="sm"

@@ -133,7 +133,7 @@ test('silent check keeps dialog hidden while surfacing floating popup & update d
   );
 
   const fake = createFakeBridge({ installedCode: 2, installedName: '2.0.1', remoteInfo });
-  const ctrl = new OtaUpdateController(fake.bridge);
+  const ctrl = new OtaUpdateController(fake.bridge, { isPlayBuild: false });
   await ctrl.initializeAndSilentCheck();
 
   const snap = ctrl.getSnapshot();
@@ -168,7 +168,7 @@ test('download progress, needsPermission, readyToInstall, and error events trans
     'GitHub Raw'
   );
   const fake = createFakeBridge({ remoteInfo });
-  const ctrl = new OtaUpdateController(fake.bridge);
+  const ctrl = new OtaUpdateController(fake.bridge, { isPlayBuild: false });
   await ctrl.initializeAndSilentCheck();
   await ctrl.startDownload(remoteInfo);
 
@@ -202,7 +202,7 @@ test('one-time justUpdated celebration fires on launch after update', async () =
     installedName: '2.0.1',
     justUpdated: { updated: true, versionCode: 2, versionName: '2.0.1' },
   });
-  const ctrl = new OtaUpdateController(fake.bridge);
+  const ctrl = new OtaUpdateController(fake.bridge, { isPlayBuild: false });
   await ctrl.initializeAndSilentCheck();
 
   assert.equal(ctrl.getSnapshot().uiState.kind, 'justUpdated');
@@ -257,7 +257,7 @@ test('OtaUpdateController survives StrictMode remount and still receives native 
     'GitHub Raw'
   );
   const fake = createFakeBridge({ installedCode: 4, installedName: '2.0.3', remoteInfo });
-  const ctrl = new OtaUpdateController(fake.bridge);
+  const ctrl = new OtaUpdateController(fake.bridge, { isPlayBuild: false });
   let notifications = 0;
   const unsub = ctrl.subscribe(() => {
     notifications++;
@@ -302,7 +302,7 @@ test('silent background check never closes an open dialog and web download close
     openedWeb: true,
     checkGate,
   });
-  const ctrl = new OtaUpdateController(fake.bridge);
+  const ctrl = new OtaUpdateController(fake.bridge, { isPlayBuild: false });
 
   const silentPromise = ctrl.initializeAndSilentCheck();
   // User starts web download while silent check is still in flight -> closes cleanly (not stuck at 0%)
@@ -325,7 +325,7 @@ test('silent background check never closes an open dialog and web download close
     shouldFailCheck: true,
     checkGate: failGate,
   });
-  const ctrl2 = new OtaUpdateController(fakeFail.bridge);
+  const ctrl2 = new OtaUpdateController(fakeFail.bridge, { isPlayBuild: false });
   const bgFail = ctrl2.initializeAndSilentCheck();
   const manualFail = ctrl2.checkManually();
   releaseFailCheck();
@@ -344,7 +344,7 @@ test('startDownload blocks missing sha256 and guards concurrent duplicate downlo
     'GitHub Raw'
   );
   const fake1 = createFakeBridge({ remoteInfo: missingSha });
-  const ctrl1 = new OtaUpdateController(fake1.bridge);
+  const ctrl1 = new OtaUpdateController(fake1.bridge, { isPlayBuild: false });
   await ctrl1.startDownload(missingSha);
   assert.equal(ctrl1.getSnapshot().uiState.kind, 'error');
   assert.equal(fake1.getStats().downloadCalls, 0);
@@ -357,9 +357,64 @@ test('startDownload blocks missing sha256 and guards concurrent duplicate downlo
     'GitHub Raw'
   );
   const fake2 = createFakeBridge({ remoteInfo: valid });
-  const ctrl2 = new OtaUpdateController(fake2.bridge);
+  const ctrl2 = new OtaUpdateController(fake2.bridge, { isPlayBuild: false });
   await ctrl2.startDownload(valid);
   await ctrl2.startDownload(valid); // concurrent tap while downloading -> ignored!
   assert.equal(fake2.getStats().downloadCalls, 1);
   ctrl2.dispose();
+});
+
+test('Play Store build blocks OTA controller methods and cancelDownload ignores late progress', async () => {
+  const valid = parseManifestJson(
+    { versionCode: 6, versionName: '2.0.5', notes: 'Sideload only', sha256: VALID_TEST_SHA },
+    5,
+    '2.0.4',
+    'GitHub Raw'
+  );
+  let checkCalls = 0;
+  let subscribeCalls = 0;
+  const fakePlay = createFakeBridge({ installedCode: 5, installedName: '2.0.4', remoteInfo: valid });
+  const wrappedBridge: OtaPlatformBridge = {
+    ...fakePlay.bridge,
+    async checkForUpdate(args) {
+      checkCalls++;
+      return fakePlay.bridge.checkForUpdate(args);
+    },
+    async subscribeEvents(cb) {
+      subscribeCalls++;
+      return fakePlay.bridge.subscribeEvents(cb);
+    },
+  };
+  const playCtrl = new OtaUpdateController(wrappedBridge, { isPlayBuild: true });
+  await playCtrl.initializeAndSilentCheck();
+  await playCtrl.openFromToolbar();
+  await playCtrl.checkManually();
+  await playCtrl.startDownload(valid);
+  assert.equal(checkCalls, 0);
+  assert.equal(subscribeCalls, 0);
+  assert.equal(fakePlay.getStats().downloadCalls, 0);
+  assert.equal(playCtrl.getSnapshot().uiState.kind, 'hidden');
+  playCtrl.dispose();
+
+  // #5 Late progress event after cancelDownload must NOT reopen downloading dialog
+  const fakeSide = createFakeBridge({ installedCode: 5, installedName: '2.0.4', remoteInfo: valid });
+  const sideCtrl = new OtaUpdateController(fakeSide.bridge, { isPlayBuild: false });
+  await sideCtrl.initializeAndSilentCheck();
+  await sideCtrl.startDownload(valid);
+  await sideCtrl.cancelDownload();
+  assert.equal(sideCtrl.getSnapshot().uiState.kind, 'hidden');
+  fakeSide.emit({
+    type: 'progress',
+    data: { mirror: 'GitHub Raw', progress: 0.8, percent: 80, downloadedMb: 16, totalMb: 20 },
+  });
+  assert.equal(sideCtrl.getSnapshot().uiState.kind, 'hidden');
+
+  // Starting a brand-new download re-enables progress events cleanly
+  await sideCtrl.startDownload(valid);
+  fakeSide.emit({
+    type: 'progress',
+    data: { mirror: 'GitHub Raw', progress: 0.2, percent: 20, downloadedMb: 4, totalMb: 20 },
+  });
+  assert.equal(sideCtrl.getSnapshot().uiState.kind, 'downloading');
+  sideCtrl.dispose();
 });

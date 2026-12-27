@@ -63,7 +63,7 @@ export const LOAD_OUT_CATEGORIES: Array<{ id: LoadOutCategory; label: string }> 
 ];
 
 export const LOAD_OUT_PRESETS: LoadOutPreset[] = [
-  // Junk Food (6)
+  // Junk Food (8)
   {
     id: 'pizza',
     label: 'Pizza',
@@ -177,17 +177,6 @@ export const LOAD_OUT_PRESETS: LoadOutPreset[] = [
     pillText: '#9F1239',
   },
   {
-    id: 'tiktok',
-    label: 'TikTok',
-    category: 'digital',
-    icon: 'tiktok',
-    fillTop: '#CBD5E1',
-    fillBottom: '#334155',
-    iconTint: '#0F172A',
-    pillBg: '#F1F5F9',
-    pillText: '#1E293B',
-  },
-  {
     id: 'gaming',
     label: 'Gaming',
     category: 'digital',
@@ -221,7 +210,7 @@ export const LOAD_OUT_PRESETS: LoadOutPreset[] = [
     pillText: '#312E81',
   },
 
-  // Habits (4)
+  // Habits (7)
   {
     id: 'smoking',
     label: 'Smoking',
@@ -288,12 +277,38 @@ export const LOAD_OUT_PRESETS: LoadOutPreset[] = [
     pillBg: '#F5F3FF',
     pillText: '#5B21B6',
   },
+  {
+    id: 'retention',
+    label: 'Retention',
+    category: 'habits',
+    icon: 'droplets',
+    fillTop: '#E2E8F0',
+    fillBottom: '#64748B',
+    iconTint: '#334155',
+    pillBg: '#F8FAFC',
+    pillText: '#334155',
+  },
 ];
 
-const FALLBACK_PRESET = LOAD_OUT_PRESETS[0];
+const FALLBACK_PRESET: LoadOutPreset = {
+  id: 'custom',
+  label: 'Habit',
+  category: 'habits',
+  icon: 'sparkles',
+  fillTop: '#CBD5E1',
+  fillBottom: '#64748B',
+  iconTint: '#334155',
+  pillBg: '#F1F5F9',
+  pillText: '#334155',
+};
 
 export function getLoadOutPreset(presetId: string): LoadOutPreset {
-  return LOAD_OUT_PRESETS.find((p) => p.id === presetId) ?? FALLBACK_PRESET;
+  const found = LOAD_OUT_PRESETS.find((p) => p.id === presetId);
+  if (!found) {
+    console.warn(`[LoadOut] Unknown presetId "${presetId}", using neutral fallback.`);
+    return FALLBACK_PRESET;
+  }
+  return found;
 }
 
 export function computeLoadOutPhase(rawDays: number): LoadOutPhaseInfo {

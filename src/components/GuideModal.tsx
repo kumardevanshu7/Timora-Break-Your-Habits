@@ -29,6 +29,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose }) => {
       <div
         className="w-full max-w-[460px] max-h-[86vh] rounded-t-[32px] bg-[#FAF9F6] border-t border-neutral-200/80 shadow-2xl flex flex-col overflow-hidden animate-sheet-up"
         style={{ ...drag.sheetStyle, paddingBottom: 'calc(var(--sab) + 18px)' }}
+        onTransitionEnd={drag.onSheetTransitionEnd}
         onClick={(e) => e.stopPropagation()}
       >
         <div

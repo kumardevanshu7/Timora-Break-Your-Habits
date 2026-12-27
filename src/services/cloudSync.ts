@@ -45,8 +45,8 @@ const BATCH_LIMIT = 450;
 
 export interface CloudUserMeta {
   displayName?: string;
-  reminderEnabled: boolean;
-  reminderTime: string;
+  reminderEnabled?: boolean;
+  reminderTime?: string;
   previewSaiyanForm?: SaiyanForm;
   userProfile?: UserProfile | null;
   unlockedShopIds?: string[];
@@ -140,10 +140,15 @@ function serializeUserMetaPayload(meta: CloudUserMeta) {
 
   const payload: Record<string, unknown> = {
     displayName: (meta.displayName || safeProfile?.name || 'Timora User').slice(0, 80),
-    reminderEnabled: Boolean(meta.reminderEnabled),
-    reminderTime: (meta.reminderTime || '20:30').slice(0, 10),
     updatedAt: serverTimestamp(),
   };
+
+  if (typeof meta.reminderEnabled === 'boolean') {
+    payload.reminderEnabled = meta.reminderEnabled;
+  }
+  if (typeof meta.reminderTime === 'string' && meta.reminderTime.trim().length > 0) {
+    payload.reminderTime = meta.reminderTime.trim().slice(0, 10);
+  }
 
   // Never overwrite an existing cloud userProfile with null on partial/empty merges.
   if (safeProfile !== null) {
@@ -187,9 +192,40 @@ async function commitChunked(
 
 /**
  * Updates only the user metadata document (`users/{uid}`).
+ * Pulls existing remote metadata first so `unlockedShopIds` is merged as a union
+ * and `spentXp` keeps the max — preventing a fresh device from wiping shop purchases.
  */
 export async function pushUserMetaToCloud(uid: string, meta: CloudUserMeta): Promise<void> {
-  await setDoc(doc(db, 'users', uid), serializeUserMetaPayload(meta), { merge: true });
+  const ref = doc(db, 'users', uid);
+  let mergedMeta: CloudUserMeta = meta;
+  const existingSnap = await getDoc(ref);
+  if (existingSnap.exists()) {
+    const remote = existingSnap.data() as Record<string, unknown>;
+    const remoteShopIds = sanitizeShopIdsFromCloud(remote.unlockedShopIds) ?? [];
+    const localShopIds = sanitizeShopIdsFromCloud(meta.unlockedShopIds) ?? [];
+    const mergedShopIds =
+      remoteShopIds.length > 0 || localShopIds.length > 0
+        ? Array.from(new Set([...remoteShopIds, ...localShopIds]))
+        : undefined;
+    const remoteSpent =
+      typeof remote.spentXp === 'number' && Number.isFinite(remote.spentXp) && remote.spentXp >= 0
+        ? Math.floor(remote.spentXp)
+        : 0;
+    const localSpent =
+      typeof meta.spentXp === 'number' && Number.isFinite(meta.spentXp) && meta.spentXp >= 0
+        ? Math.floor(meta.spentXp)
+        : 0;
+    const mergedSpent =
+      remote.spentXp !== undefined || meta.spentXp !== undefined
+        ? Math.max(remoteSpent, localSpent)
+        : undefined;
+    mergedMeta = {
+      ...meta,
+      ...(mergedShopIds ? { unlockedShopIds: mergedShopIds } : {}),
+      ...(mergedSpent !== undefined ? { spentXp: mergedSpent } : {}),
+    };
+  }
+  await setDoc(ref, serializeUserMetaPayload(mergedMeta), { merge: true });
 }
 
 /**
@@ -268,9 +304,18 @@ export async function tombstoneAllHabitsInCloud(
   for (const v of localVictims) {
     ids.add(typeof v === 'string' ? v : v.id);
   }
+  const remoteNewer = new Set<string>();
   snap.forEach((docSnap) => {
-    ids.add(docSnap.id);
+    const data = docSnap.data() as Record<string, unknown>;
+    if (safeNonNegativeInt(data.updatedAtMs) > deletedAtMs) {
+      remoteNewer.add(docSnap.id);
+    } else {
+      ids.add(docSnap.id);
+    }
   });
+  for (const id of remoteNewer) {
+    ids.delete(id);
+  }
 
   const ops = Array.from(ids).map((id) => ({
     type: 'set' as const,

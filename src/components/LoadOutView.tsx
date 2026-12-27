@@ -6,14 +6,20 @@ import {
   getLoadOutPreset,
   type LoadOutHabit,
 } from '../config/loadOut';
+import {
+  LOAD_OUT_BODY_TEMPLATES,
+  type LoadOutBodyTemplateId,
+} from '../config/loadOutBodyTemplates';
 import { hapticTap } from '../utils/haptics';
 import { LoadOutBodyFigure } from './LoadOutBodyFigure';
 
 interface LoadOutViewProps {
   items: LoadOutHabit[];
   gender: CharacterGender;
+  bodyTemplate: LoadOutBodyTemplateId;
   isSandboxOnly: boolean;
   onChangeGender: (gender: CharacterGender) => void;
+  onChangeBodyTemplate: (tpl: LoadOutBodyTemplateId) => void;
   onOpenAdd: () => void;
   onOpenWhy21: () => void;
   onSelectItem: (item: LoadOutHabit) => void;
@@ -22,8 +28,10 @@ interface LoadOutViewProps {
 export const LoadOutView: React.FC<LoadOutViewProps> = ({
   items,
   gender,
+  bodyTemplate,
   isSandboxOnly,
   onChangeGender,
+  onChangeBodyTemplate,
   onOpenAdd,
   onOpenWhy21,
   onSelectItem,
@@ -76,7 +84,31 @@ export const LoadOutView: React.FC<LoadOutViewProps> = ({
         </div>
       </div>
 
-      {/* Tiny summary strip + quick Add trigger */}
+      {/* Compact 6-Template Body Style Switcher (Classic, Athletic, Soft, Chibi, Zen, Hero) */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        {LOAD_OUT_BODY_TEMPLATES.map((tpl) => {
+          const active = tpl.id === bodyTemplate;
+          return (
+            <button
+              key={tpl.id}
+              type="button"
+              onClick={() => {
+                hapticTap();
+                onChangeBodyTemplate(tpl.id);
+              }}
+              className={`shrink-0 h-7 px-3 rounded-full text-[11px] font-bold border transition active:scale-95 ${
+                active
+                  ? 'bg-[#171717] border-[#171717] text-white'
+                  : 'bg-white border-slate-200/90 text-slate-600'
+              }`}
+            >
+              {tpl.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Tiny summary strip + quick Why 21? & Add triggers */}
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-600 whitespace-nowrap min-w-0">
           <span>{activeCount} active</span>
@@ -122,6 +154,7 @@ export const LoadOutView: React.FC<LoadOutViewProps> = ({
           <LoadOutBodyFigure
             presetId="pizza"
             gender={gender}
+            templateId={bodyTemplate}
             days={21}
             size="md"
           />
@@ -185,6 +218,7 @@ export const LoadOutView: React.FC<LoadOutViewProps> = ({
                   <LoadOutBodyFigure
                     presetId={item.presetId}
                     gender={gender}
+                    templateId={bodyTemplate}
                     days={item.days}
                     dropAnimNonce={item.dropAnimNonce}
                     size="sm"

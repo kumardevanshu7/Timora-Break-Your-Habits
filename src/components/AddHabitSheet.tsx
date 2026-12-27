@@ -124,6 +124,7 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
         onSubmit={handleSubmit}
         className="w-full max-w-[460px] max-h-[92vh] bg-[#FAF9F6] rounded-t-[32px] overflow-hidden flex flex-col animate-sheet-up shadow-2xl"
         style={{ ...drag.sheetStyle, paddingBottom: 'calc(var(--sab) + 18px)' }}
+        onTransitionEnd={drag.onSheetTransitionEnd}
         onClick={(e) => e.stopPropagation()}
       >
         <div

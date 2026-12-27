@@ -1,11 +1,34 @@
 {
-    "versionCode":  32,
-    "versionName":  "2.0.31",
+    "versionCode":  34,
+    "versionName":  "2.0.33",
     "apkUrl":  "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-    "sha256":  "65e036604f5947751e1186f59bdc253596706ab0dae28281d9125eb822b8e058",
-    "notes":  "Smoother animations, faster screens, and everyday bug fixes.",
-    "updatedAt":  "2026-12-26T23:21:55Z",
+    "sha256":  "9b5315e71b1c504ce9005d1bcee3b8be40a2af4106a3cbc85659411ee759cf87",
+    "notes":  "Weekly Recap card, smoother swipe gestures, smarter icons, and stronger backup reliability.",
+    "updatedAt":  "2026-12-27T09:11:32Z",
     "releases":  [
+                     {
+                         "versionCode":  34,
+                         "versionName":  "2.0.33",
+                         "updatedAt":  "2026-12-27T09:11:32Z",
+                         "points":  [
+                                        "New Weekly Recap card every Monday showing your clean days, slips, and shareable story image.",
+                                        "Unlocked achievements now stay earned even after a reset, and habit icons match titles more accurately.",
+                                        "Smoother swipe-to-close sheets with better touch feel and crisp backdrops.",
+                                        "Calendar now marks clean days strictly after each full 24 hours, plus more reliable reminders and backups.",
+                                        "Improved privacy controls when sharing, plus safer download cancellation and lock error feedback."
+                                    ]
+                     },
+                     {
+                         "versionCode":  33,
+                         "versionName":  "2.0.32",
+                         "updatedAt":  "2026-12-27T08:20:06Z",
+                         "points":  [
+                                        "Smoother scrolling and visual transitions across the app",
+                                        "Cleaner icon sharpness and improved spacing on Android screens",
+                                        "Faster navigation and general stability improvements",
+                                        "Everyday layout polish and minor bug fixes"
+                                    ]
+                     },
                      {
                          "versionCode":  32,
                          "versionName":  "2.0.31",
@@ -300,34 +323,6 @@
                                         "Placed the day count cleanly underneath each timer",
                                         "Swiping left now shows both Fall and Delete buttons side by side",
                                         "Pressing and holding any habit card shows a quick popup with total clean days"
-                                    ]
-                     },
-                     {
-                         "versionCode":  8,
-                         "versionName":  "2.0.7",
-                         "updatedAt":  "2026-12-22T18:10:00Z",
-                         "points":  [
-                                        "Habits now run on live 24-hour timers that automatically add +1 Day every 24 hours",
-                                        "Replaced manual check boxes with a clean live header and ticking timers",
-                                        "Added a Fall button with a reason log, XP adjustment, and fresh timer restart",
-                                        "Added a Fall \u0026 Restart history inside each habit showing dates, streaks, and notes",
-                                        "Added Fall summary details inside the Level sheet and cloud backup",
-                                        "Every overall level-up now shows a Congratulations popup, plus evolutions every 10 levels",
-                                        "Aligned the hanging mascot smoothly onto the welcome line and widened habit keyword detection"
-                                    ]
-                     },
-                     {
-                         "versionCode":  7,
-                         "versionName":  "2.0.6",
-                         "updatedAt":  "2026-12-22T17:36:00Z",
-                         "points":  [
-                                        "Added the final Stage 7 Girl artwork ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â all 10 Boy and 10 Girl stages are now complete",
-                                        "Extended habit milestones all the way up to 365 days",
-                                        "Added broader private-habit keyword detection with an encouraging start message",
-                                        "Unlocked the animated Fire Streak tab in the bottom bar starting at Day 9",
-                                        "Brought back the swinging mascot on the final welcome slide",
-                                        "Improved date labels and added smoother scrolling throughout the app",
-                                        "Fixed an issue where cancelling an update download blocked future checks"
                                     ]
                      }
                  ]

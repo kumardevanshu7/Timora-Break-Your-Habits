@@ -92,14 +92,13 @@ export function computeFallXpPenalty(streakDaysBefore: number): number {
   return Math.min(120, 20 + safeDays * 5);
 }
 
-/** Builds YYYY-MM-DD dates covered from `startedAtMs` through `nowMs` (for Calendar & Fire Strip). */
+/** Builds YYYY-MM-DD dates on which each full 24-hour clean day completed. */
 export function buildCleanDateList(startedAtMs: number, nowMs: number, maxDays = 400): string[] {
   const completed = getCompletedDaysFromElapsed(Math.max(0, nowMs - startedAtMs));
   const count = Math.min(completed, maxDays);
   const dates: string[] = [];
-  const base = new Date(nowMs);
-  for (let i = count - 1; i >= 0; i--) {
-    const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i);
+  for (let i = completed - count + 1; i <= completed; i++) {
+    const d = new Date(startedAtMs + i * MS_PER_DAY);
     const y = d.getFullYear();
     const m = pad2(d.getMonth() + 1);
     const day = pad2(d.getDate());

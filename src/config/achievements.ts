@@ -10,6 +10,8 @@ export interface AchievementContext {
   overallLevel: number;
   fifthHighestDays: number;
   unlockedShopCount: number;
+  /** Previously unlocked badge IDs persisted locally so earned badges never re-lock after a Fall */
+  savedUnlockedIds?: Iterable<string>;
 }
 
 export interface AchievementDef {
@@ -67,7 +69,16 @@ function countZeroSlipBest(habits: Habit[], threshold: number): number {
 }
 
 function countFallLogs(habits: Habit[]): number {
-  return habits.reduce((s, h) => s + (Array.isArray(h.fallLogs) ? h.fallLogs.length : 0), 0);
+  return habits.reduce((s, h) => {
+    if (!Array.isArray(h.fallLogs)) return s;
+    return (
+      s +
+      h.fallLogs.filter((e) => {
+        const r = typeof e?.reason === 'string' ? e.reason.trim() : '';
+        return r.length > 0 && r.toLowerCase() !== 'relapsed';
+      }).length
+    );
+  }, 0);
 }
 
 function maxComebackDays(habits: Habit[]): number {
@@ -141,7 +152,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     category: 'streaks',
     accent: '#6366F1',
     target: 14,
-    measure: (c) => maxBestDays(c.habits),
+    measure: (c) => maxBestDays(c.habits.filter((h) => !h.archived)),
   },
   {
     id: 'habit-builder',
@@ -381,7 +392,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     category: 'grit',
     accent: '#8B5CF6',
     target: 1,
-    measure: (c) => c.habits.filter((h) => SOCIAL_ICON_IDS.has(h.icon)).length,
+    measure: (c) =>
+      c.habits.filter(
+        (h) => SOCIAL_ICON_IDS.has(h.icon) || h.icon === 'smartphone-off' || h.icon === 'tv'
+      ).length,
   },
   {
     id: 'clean-fuel',
@@ -474,14 +488,17 @@ export function evaluateAchievements(ctx: AchievementContext): {
   totalCount: number;
   longestActiveDays: number;
 } {
+  const savedSet = new Set(ctx.savedUnlockedIds ?? []);
   const items: AchievementStatus[] = ACHIEVEMENTS.map((def) => {
     const measured = def.measure(ctx);
     const raw = Number.isFinite(measured) ? Math.max(0, Math.floor(measured)) : 0;
-    const unlocked = raw >= def.target;
-    const progressPct = Math.min(100, Math.round((raw / Math.max(1, def.target)) * 100));
+    const unlocked = savedSet.has(def.id) || raw >= def.target;
+    const progressPct = unlocked
+      ? 100
+      : Math.min(100, Math.round((raw / Math.max(1, def.target)) * 100));
     return {
       ...def,
-      current: Math.min(def.target, raw),
+      current: unlocked ? def.target : Math.min(def.target, raw),
       unlocked,
       progressPct,
     };

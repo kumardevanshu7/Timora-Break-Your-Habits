@@ -102,9 +102,14 @@ export const AppLockSettingsModal: React.FC<AppLockSettingsModalProps> = ({
         confirmed,
         biometricAvailable ? bioToggle : false
       );
+      const saved = saveAppLockConfig(nextCfg);
+      if (!saved) {
+        setError('Could not save PIN on this device. Please try again.');
+        setDraftPin('');
+        return;
+      }
       resetPinFailures();
       setLockedUntilMs(0);
-      saveAppLockConfig(nextCfg);
       onConfigChange(nextCfg);
       hapticSuccess();
       setMode('overview');
@@ -179,7 +184,11 @@ export const AppLockSettingsModal: React.FC<AppLockSettingsModalProps> = ({
         clean,
         () => {
           const next = { ...config, biometricEnabled: !config.biometricEnabled };
-          saveAppLockConfig(next);
+          if (!saveAppLockConfig(next)) {
+            setError('Could not save biometric setting on this device. Please try again.');
+            setDraftPin('');
+            return;
+          }
           onConfigChange(next);
           setBioToggle(next.biometricEnabled);
           hapticTap();

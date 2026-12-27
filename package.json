@@ -1,7 +1,7 @@
 {
     "name":  "timora",
     "private":  true,
-    "version":  "2.0.31",
+    "version":  "2.0.33",
     "type":  "module",
     "scripts":  {
                     "dev":  "vite",
@@ -9,6 +9,7 @@
                     "preview":  "vite preview",
                     "test:ota":  "npx esbuild tests/otaUpdate.test.ts --bundle --platform=node --format=esm --outfile=.tmp-tests/otaUpdate.test.mjs \u0026\u0026 node --test .tmp-tests/otaUpdate.test.mjs",
                     "test:audit":  "npx esbuild tests/cloudAndStore.test.ts --bundle --platform=node --format=esm --outfile=.tmp-tests/cloudAndStore.test.mjs \u0026\u0026 node --test .tmp-tests/cloudAndStore.test.mjs",
+                    "test:recap":  "npx esbuild tests/weeklyRecap.test.ts --bundle --platform=node --format=esm --outfile=.tmp-tests/weeklyRecap.test.mjs \u0026\u0026 node --test .tmp-tests/weeklyRecap.test.mjs",
                     "cap":  "cap"
                 },
     "dependencies":  {

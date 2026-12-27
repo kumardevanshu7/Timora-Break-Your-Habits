@@ -67,6 +67,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
       <div
         className="w-full max-w-[460px] max-h-[90vh] bg-[#FAF9F6] rounded-t-[32px] overflow-hidden flex flex-col animate-sheet-up shadow-2xl"
         style={{ ...drag.sheetStyle, paddingBottom: 'calc(var(--sab) + 16px)' }}
+        onTransitionEnd={drag.onSheetTransitionEnd}
         onClick={(e) => e.stopPropagation()}
         data-lenis-prevent
       >

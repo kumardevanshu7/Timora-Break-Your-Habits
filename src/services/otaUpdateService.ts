@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import { IS_PLAY_BUILD } from '../config/legal';
 import { OTA_CONFIG } from '../config/otaConfig';
 
 export interface OtaReleaseEntry {
@@ -89,13 +90,6 @@ export interface OtaPlatformBridge {
   subscribeEvents(listener: (event: OtaEventPayload) => void): Promise<() => void>;
 }
 
-const DEFAULT_ALLOWED_HOSTS = [
-  'github.com',
-  'raw.githubusercontent.com',
-  'cdn.jsdelivr.net',
-  'api.github.com',
-];
-
 const SHA256_RE = /^[a-f0-9]{64}$/i;
 
 /**
@@ -136,7 +130,7 @@ export function isAllowedApkUrl(rawUrl: string, liveSiteBaseUrl = ''): boolean {
       // ignore invalid liveSiteBaseUrl
     }
   }
-  return DEFAULT_ALLOWED_HOSTS.includes(host) ? false : false;
+  return false;
 }
 
 /**
@@ -245,6 +239,9 @@ export class CapacitorOtaBridge implements OtaPlatformBridge {
     githubRepo: string;
     liveSiteBaseUrl: string;
   }): Promise<OtaVersionInfo> {
+    if (IS_PLAY_BUILD) {
+      throw new Error('Updates are managed through Google Play.');
+    }
     if (this.isNativeAndroid) {
       return NativeOta.checkForUpdate(args);
     }
@@ -311,6 +308,9 @@ export class CapacitorOtaBridge implements OtaPlatformBridge {
     githubRepo: string;
     liveSiteBaseUrl: string;
   }) {
+    if (IS_PLAY_BUILD) {
+      throw new Error('Direct downloads are disabled in Play Store builds.');
+    }
     if (this.isNativeAndroid) {
       return NativeOta.downloadAndInstall(args);
     }
@@ -362,7 +362,7 @@ export class CapacitorOtaBridge implements OtaPlatformBridge {
   }
 
   async subscribeEvents(listener: (event: OtaEventPayload) => void): Promise<() => void> {
-    if (!this.isNativeAndroid) {
+    if (IS_PLAY_BUILD || !this.isNativeAndroid) {
       return () => {};
     }
     const handle = await NativeOta.addListener('otaEvent', listener);
@@ -376,12 +376,14 @@ export class OtaUpdateController {
   private readonly bridge: OtaPlatformBridge;
   private readonly githubRepo: string;
   private readonly liveSiteBaseUrl: string;
+  private readonly isPlayBuild: boolean;
   private listeners = new Set<() => void>();
   private unsubscribeEvents: (() => void) | null = null;
   private subscribingPromise: Promise<void> | null = null;
   private initialized = false;
   private versionLoaded = false;
   private activeInfo: OtaVersionInfo | null = null;
+  private cancelled = false;
 
   private snapshot: OtaControllerSnapshot = {
     uiState: { kind: 'hidden' },
@@ -394,11 +396,12 @@ export class OtaUpdateController {
 
   constructor(
     bridge: OtaPlatformBridge,
-    options?: { githubRepo?: string; liveSiteBaseUrl?: string }
+    options?: { githubRepo?: string; liveSiteBaseUrl?: string; isPlayBuild?: boolean }
   ) {
     this.bridge = bridge;
     this.githubRepo = options?.githubRepo ?? OTA_CONFIG.githubRepo;
     this.liveSiteBaseUrl = options?.liveSiteBaseUrl ?? OTA_CONFIG.liveSiteBaseUrl;
+    this.isPlayBuild = options?.isPlayBuild ?? IS_PLAY_BUILD;
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -419,6 +422,7 @@ export class OtaUpdateController {
     const info = this.activeInfo ?? this.snapshot.availableUpdate;
     switch (event.type) {
       case 'progress':
+        if (this.cancelled) return;
         if (info) {
           this.emit({
             uiState: {
@@ -475,6 +479,7 @@ export class OtaUpdateController {
   }
 
   async initializeAndSilentCheck(): Promise<void> {
+    if (this.isPlayBuild) return;
     await this.ensureSubscribed();
 
     if (!this.versionLoaded) {
@@ -532,6 +537,7 @@ export class OtaUpdateController {
   }
 
   async openFromToolbar(): Promise<void> {
+    if (this.isPlayBuild) return;
     await this.ensureSubscribed();
     if (this.snapshot.availableUpdate?.hasUpdate) {
       this.activeInfo = this.snapshot.availableUpdate;
@@ -545,6 +551,7 @@ export class OtaUpdateController {
   }
 
   async checkManually(): Promise<void> {
+    if (this.isPlayBuild) return;
     await this.ensureSubscribed();
     this.emit({
       uiState: { kind: 'checking', message: 'Checking for the latest version…' },
@@ -583,6 +590,7 @@ export class OtaUpdateController {
   }
 
   async startDownload(info?: OtaVersionInfo): Promise<void> {
+    if (this.isPlayBuild) return;
     if (this.snapshot.uiState.kind === 'downloading') return;
     await this.ensureSubscribed();
     const target = info ?? this.activeInfo ?? this.snapshot.availableUpdate;
@@ -597,6 +605,7 @@ export class OtaUpdateController {
       });
       return;
     }
+    this.cancelled = false;
     this.activeInfo = target;
     this.emit({
       uiState: {
@@ -631,6 +640,7 @@ export class OtaUpdateController {
   }
 
   async cancelDownload(): Promise<void> {
+    this.cancelled = true;
     try {
       await this.bridge.cancelDownload?.();
     } catch {

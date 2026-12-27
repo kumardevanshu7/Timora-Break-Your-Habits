@@ -4,6 +4,7 @@ import {
   clampStartedAtMs,
   mergeHabitsWithTombstones,
   mergeLocalAndCloudHabits,
+  sanitizeFallLogs,
   sanitizeHabitFromCloud,
   toLocalISODate,
 } from '../src/services/cloudSanitize.ts';
@@ -16,9 +17,15 @@ import { HABIT_PRESETS, getHabitIconOption, inferHabitIconFromTitle } from '../s
 import { PASTEL_COLORS } from '../src/config/colors.ts';
 import { getEvolutionStageByNumber, getEvolutionStageForLevel } from '../src/config/evolution.ts';
 import {
+  LOAD_OUT_BODY_TEMPLATES,
+  getBodyGeometry,
+  hasCleanBodyGlyph,
+} from '../src/config/loadOutBodyTemplates.ts';
+import {
   LOAD_OUT_PRESETS,
   LOAD_OUT_PUBLIC_RELEASE,
   computeLoadOutPhase,
+  getLoadOutPreset,
 } from '../src/config/loadOut.ts';
 import { computeOverallLevel } from '../src/config/overallLevels.ts';
 import { ACHIEVEMENTS, evaluateAchievements } from '../src/config/achievements.ts';
@@ -26,11 +33,13 @@ import {
   CURRENT_PIN_KDF,
   createAppLockConfig,
   getPinLockoutDurationMs,
+  saveAppLockConfig,
   shouldResetLockForVersion,
   upgradeAppLockConfigIfLegacy,
   verifyPin,
 } from '../src/services/appLock.ts';
 import {
+  buildCleanDateList,
   computeFallXpPenalty,
   formatHoldDaysLabel,
   formatLiveTimer,
@@ -49,8 +58,10 @@ import {
 import {
   enqueuePendingClearAll,
   enqueuePendingDelete,
+  enqueuePendingMeta,
   enqueuePendingUpsert,
   readPendingQueue,
+  reconcilePendingQueueAfterSync,
 } from '../src/utils/pendingSyncQueue.ts';
 import type { Habit } from '../src/types.ts';
 
@@ -885,6 +896,52 @@ test('Load Out feature: 21+21 phase math, presets integrity, and strict Admin De
   assert.equal(LOAD_OUT_PUBLIC_RELEASE, false);
   assert.equal(LOAD_OUT_PRESETS.length, 20);
   assert.equal(new Set(LOAD_OUT_PRESETS.map((p) => p.id)).size, 20);
+  assert.equal(LOAD_OUT_PRESETS.some((p) => p.id === 'tiktok'), false);
+  assert.equal(LOAD_OUT_PRESETS.some((p) => p.id === 'retention'), true);
+  // Every slashed icon must have a clean un-slashed override for rendering inside the body
+  for (const id of ['candy-off', 'coffee', 'bottle-off', 'eye-off', 'cigarette-off', 'wine-off', 'smartphone-off', 'alarm-clock', 'droplets'] as const) {
+    assert.equal(hasCleanBodyGlyph(id), true, `missing clean body glyph for ${id}`);
+  }
+  // All 6 Boy & Girl templates must return valid SVG geometry & updated slot coordinates
+  assert.equal(LOAD_OUT_BODY_TEMPLATES.length, 6);
+  for (const tpl of LOAD_OUT_BODY_TEMPLATES) {
+    for (const gender of ['boy', 'girl'] as const) {
+      const g = getBodyGeometry(tpl.id, gender);
+      assert.ok(g.bodyPath.startsWith('M '), `${tpl.id}/${gender} path`);
+      assert.ok(g.bottomY > g.topY, `${tpl.id}/${gender} bounds`);
+      assert.ok(g.iconSlots.length >= 15, `${tpl.id}/${gender} slots`);
+    }
+  }
+  // Template audit assertions (no gap slot at (60,196), hero/athletic-girl/chibi/zen coordinates & bun topY)
+  assert.equal(
+    getBodyGeometry('classic', 'boy').iconSlots.some((s) => s.x === 60 && s.y === 196),
+    false
+  );
+  assert.equal(getBodyGeometry('hero', 'boy').iconSlots[0].x, 36);
+  assert.equal(getBodyGeometry('hero', 'girl').iconSlots[1].x, 84);
+  assert.ok(getBodyGeometry('hero', 'boy').bubbles.some((b) => b.cx === 39 && b.cy === 176));
+  assert.ok(getBodyGeometry('hero', 'girl').bubbles.some((b) => b.cx === 48 && b.cy === 132));
+  assert.ok(getBodyGeometry('athletic', 'girl').iconSlots.some((s) => s.x === 52 && s.y === 92));
+  assert.ok(getBodyGeometry('athletic', 'girl').iconSlots.some((s) => s.x === 68 && s.y === 92));
+  assert.ok(getBodyGeometry('chibi', 'boy').iconSlots.some((s) => s.x === 48 && s.y === 106));
+  assert.ok(getBodyGeometry('chibi', 'girl').iconSlots.some((s) => s.x === 72 && s.y === 106));
+  assert.ok(getBodyGeometry('chibi', 'boy').bubbles.some((b) => b.cx === 57 && b.cy === 96));
+  assert.ok(getBodyGeometry('zen', 'boy').iconSlots.some((s) => s.x === 32 && s.y === 118));
+  assert.ok(getBodyGeometry('zen', 'girl').iconSlots.some((s) => s.x === 88 && s.y === 118));
+  assert.equal(getBodyGeometry('zen', 'girl').topY, 26);
+
+  // Unknown presetId returns neutral fallback (not Pizza) and warns
+  const warnings: string[] = [];
+  const origWarn = console.warn;
+  console.warn = (...args: unknown[]) => { warnings.push(args.join(' ')); };
+  try {
+    const unknown = getLoadOutPreset('non-existent-preset');
+    assert.equal(unknown.id, 'custom');
+    assert.equal(unknown.icon, 'sparkles');
+    assert.equal(warnings.length, 1);
+  } finally {
+    console.warn = origWarn;
+  }
 
   // Day 0..20 drain, Day 21 empty, Day 22..41 water fill, Day 42+ pure body
   const d0 = computeLoadOutPhase(0);
@@ -960,4 +1017,222 @@ test('Load Out feature: 21+21 phase math, presets integrity, and strict Admin De
   store.setDemoMode(false);
   assert.equal(useTimoraStore.getState().demoLoadOutHabits.length, 0);
   assert.equal(useTimoraStore.getState().habits.length, 1);
+});
+
+test('Config bug fixes: icon word boundaries, scroll-breaker, active two-weeks, honest-log & sticky achievements', () => {
+  // #3 inferHabitIconFromTitle false-positive & missing keyword fixes
+  assert.equal(inferHabitIconFromTitle('No chocolate'), 'candy-off');
+  assert.equal(inferHabitIconFromTitle('No cold drinks'), 'soda');
+  assert.equal(inferHabitIconFromTitle('No soft drinks'), 'soda');
+  assert.equal(inferHabitIconFromTitle('Stop stealing'), 'flame');
+  assert.equal(inferHabitIconFromTitle('No steak'), 'flame');
+  assert.equal(inferHabitIconFromTitle('Water bottle'), 'flame');
+  assert.equal(inferHabitIconFromTitle('Cotton candy'), 'candy-off');
+  assert.equal(inferHabitIconFromTitle('Use headphones less'), 'flame');
+  assert.equal(inferHabitIconFromTitle('No gutka'), 'cigarette-off');
+  assert.equal(inferHabitIconFromTitle('No tobacco'), 'cigarette-off');
+  assert.equal(inferHabitIconFromTitle('No chai'), 'coffee');
+  assert.equal(inferHabitIconFromTitle('No smartphone'), 'smartphone-off');
+
+  // #4 scroll-breaker includes smartphone-off & tv
+  const doomHabit: Habit = {
+    id: 'h-doom',
+    title: 'No Doomscrolling',
+    note: '',
+    icon: 'smartphone-off',
+    colorId: 'sky-breeze',
+    days: 0,
+    startedAtMs: Date.now(),
+    fallLogs: [],
+    checkedDates: [],
+    slips: 0,
+    bestDays: 0,
+    createdAt: '2026-12-27',
+  };
+  const evalDoom = evaluateAchievements({
+    habits: [doomHabit],
+    totalXp: 0,
+    overallLevel: 1,
+    fifthHighestDays: 0,
+    unlockedShopCount: 0,
+  });
+  assert.equal(evalDoom.items.find((i) => i.id === 'scroll-breaker')?.unlocked, true);
+
+  // #7 two-weeks ignores archived habits; honest-log rejects blank / fallback 'Relapsed'
+  const arch14: Habit = {
+    ...doomHabit,
+    id: 'h-arch',
+    icon: 'flame',
+    days: 20,
+    bestDays: 20,
+    archived: true,
+    fallLogs: [{ id: 'f1', atMs: 1, dateISO: '2026-12-27', streakDaysBefore: 5, streakDurationMs: 5 * MS_PER_DAY, reason: 'Relapsed', xpPenalty: 10 }],
+  };
+  const evalArch = evaluateAchievements({
+    habits: [arch14],
+    totalXp: 0,
+    overallLevel: 1,
+    fifthHighestDays: 0,
+    unlockedShopCount: 0,
+  });
+  assert.equal(evalArch.items.find((i) => i.id === 'two-weeks')?.unlocked, false);
+  assert.equal(evalArch.items.find((i) => i.id === 'honest-log')?.unlocked, false);
+
+  const honestHabit: Habit = {
+    ...arch14,
+    archived: false,
+    fallLogs: [{ id: 'f2', atMs: 2, dateISO: '2026-12-27', streakDaysBefore: 5, streakDurationMs: 5 * MS_PER_DAY, reason: 'Late night stress', xpPenalty: 10 }],
+  };
+  const evalHonest = evaluateAchievements({
+    habits: [honestHabit],
+    totalXp: 0,
+    overallLevel: 1,
+    fifthHighestDays: 0,
+    unlockedShopCount: 0,
+  });
+  assert.equal(evalHonest.items.find((i) => i.id === 'honest-log')?.unlocked, true);
+  assert.equal(evalHonest.items.find((i) => i.id === 'two-weeks')?.unlocked, true);
+
+  // #2 sticky unlocked achievements survive Fall drop to 0
+  const evalSticky = evaluateAchievements({
+    habits: [],
+    totalXp: 0,
+    overallLevel: 1,
+    fifthHighestDays: 0,
+    unlockedShopCount: 0,
+    savedUnlockedIds: ['century-total', 'xp-1000', 'lv-10'],
+  });
+  assert.equal(evalSticky.items.find((i) => i.id === 'century-total')?.unlocked, true);
+  assert.equal(evalSticky.items.find((i) => i.id === 'xp-1000')?.unlocked, true);
+  assert.equal(evalSticky.items.find((i) => i.id === 'lv-10')?.unlocked, true);
+});
+
+test('Hooks & utils audit fixes: clean completion dates, NoFap false positives & lossless sync queue', () => {
+  // #3 buildCleanDateList records the date each full 24h day actually completes
+  const startMs = new Date(2026, 0, 1, 10, 0, 0).getTime();
+  assert.deepEqual(buildCleanDateList(startMs, new Date(2026, 0, 2, 9, 59, 0).getTime()), []);
+  assert.deepEqual(buildCleanDateList(startMs, new Date(2026, 0, 3, 9, 0, 0).getTime()), ['2026-01-02']);
+  assert.deepEqual(buildCleanDateList(startMs, new Date(2026, 0, 3, 11, 0, 0).getTime()), [
+    '2026-01-02',
+    '2026-01-03',
+  ]);
+
+  // #4 NoFap detector drops false-positive broad patterns and catches PMO / pron
+  assert.equal(isNoFapHabitText('No screens after nightfall'), false);
+  assert.equal(isNoFapHabitText('Stop pair hilana'), false);
+  assert.equal(isNoFapHabitText('No nude lipstick'), false);
+  assert.equal(isNoFapHabitText('No muthi snacks'), false);
+  assert.equal(isNoFapHabitText('Quit PMO'), true);
+  assert.equal(isNoFapHabitText('No pron'), true);
+  assert.equal(isNoFapHabitText('Stop muth marna'), true);
+  assert.equal(isNoFapHabitText('Stop lund hilana'), true);
+
+  // #5 same-ms delete + upsert never coexist; #6 reconcilePendingQueueAfterSync keeps in-flight edits
+  const mem = new Map<string, string>();
+  const origLS = (globalThis as { localStorage?: unknown }).localStorage;
+  (globalThis as { localStorage: Storage }).localStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => { mem.set(k, v); },
+    removeItem: (k: string) => { mem.delete(k); },
+    clear: () => { mem.clear(); },
+    key: () => null,
+    length: 0,
+  };
+  try {
+    const uid = 'uid-hook-audit';
+    const baseHabit: Habit = {
+      id: 'h-same-ms',
+      title: 'No Soda',
+      note: '',
+      icon: 'soda',
+      colorId: 'sky-breeze',
+      days: 1,
+      bestDays: 1,
+      slips: 0,
+      createdAt: '2026-12-27',
+      startedAtMs: Date.now() - MS_PER_DAY,
+      updatedAtMs: 50_000,
+      fallLogs: [],
+      checkedDates: [],
+    };
+    const sameMs = Date.now() + 5000;
+    enqueuePendingDelete(uid, baseHabit, sameMs);
+    enqueuePendingUpsert(uid, { ...baseHabit, updatedAtMs: sameMs });
+    const afterSameMs = readPendingQueue(uid);
+    assert.equal(afterSameMs.deletes[baseHabit.id], undefined);
+    assert.ok((afterSameMs.upserts[baseHabit.id].updatedAtMs ?? 0) > sameMs);
+
+    // Snapshot before in-flight edit
+    enqueuePendingMeta(uid);
+    const snapshot = readPendingQueue(uid);
+    // Simulate new edit & meta toggle arriving DURING async cloud push
+    enqueuePendingUpsert(uid, {
+      ...baseHabit,
+      id: 'h-new-during-sync',
+      updatedAtMs: Date.now() + 10_000,
+    });
+    enqueuePendingMeta(uid);
+
+    reconcilePendingQueueAfterSync(uid, snapshot, true);
+    const afterReconcile = readPendingQueue(uid);
+    assert.equal(afterReconcile.upserts[baseHabit.id], undefined);
+    assert.ok(afterReconcile.upserts['h-new-during-sync']);
+    assert.equal(afterReconcile.metaDirty, true);
+  } finally {
+    if (origLS === undefined) delete (globalThis as { localStorage?: unknown }).localStorage;
+    else (globalThis as { localStorage?: unknown }).localStorage = origLS;
+  }
+});
+
+test('Services audit fixes: sanitizeFallLogs keeps newest 100 desc & saveAppLockConfig returns boolean', () => {
+  // #2 120 ascending fall logs -> must retain newest 100 sorted descending by atMs
+  const baseTs = Date.now() - 200 * MS_PER_DAY;
+  const ascending = Array.from({ length: 120 }, (_, i) => ({
+    id: `f-${i}`,
+    atMs: baseTs + (i + 1) * 1000,
+    reason: `Log ${i}`,
+    xpPenalty: 10,
+  }));
+  const cleaned = sanitizeFallLogs(ascending);
+  assert.equal(cleaned.length, 100);
+  assert.equal(cleaned[0].id, 'f-119');
+  assert.equal(cleaned[99].id, 'f-20');
+  assert.ok(cleaned[0].atMs > cleaned[1].atMs);
+
+  // #7 saveAppLockConfig reports storage write failure as false, success as true
+  const origLS = (globalThis as { localStorage?: unknown }).localStorage;
+  const sampleCfg = {
+    enabled: true,
+    biometricEnabled: false,
+    pinHash: 'abc',
+    pinSalt: 'def',
+    kdf: CURRENT_PIN_KDF,
+  };
+  try {
+    (globalThis as { localStorage: Storage }).localStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: () => {},
+      clear: () => {},
+      key: () => null,
+      length: 0,
+    };
+    assert.equal(saveAppLockConfig(sampleCfg), false);
+
+    const mem = new Map<string, string>();
+    (globalThis as { localStorage: Storage }).localStorage = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => { mem.set(k, v); },
+      removeItem: (k: string) => { mem.delete(k); },
+      clear: () => { mem.clear(); },
+      key: () => null,
+      length: 0,
+    };
+    assert.equal(saveAppLockConfig(sampleCfg), true);
+  } finally {
+    if (origLS === undefined) delete (globalThis as { localStorage?: unknown }).localStorage;
+    else (globalThis as { localStorage?: unknown }).localStorage = origLS;
+  }
 });

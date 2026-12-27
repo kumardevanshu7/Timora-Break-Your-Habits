@@ -70,7 +70,12 @@ service cloud.firestore {
       // User's habits to break
       match /habits/{habitId} {
         allow read: if isOwner(userId);
-        allow create, update: if isOwner(userId) && isValidHabit(request.resource.data);
+        allow create: if isOwner(userId) && isValidHabit(request.resource.data);
+        allow update: if isOwner(userId)
+          && isValidHabit(request.resource.data)
+          && (!('updatedAtMs' in resource.data)
+            || !('updatedAtMs' in request.resource.data)
+            || request.resource.data.updatedAtMs >= resource.data.updatedAtMs);
         allow delete: if isOwner(userId);
       }
 
