@@ -21,15 +21,6 @@ interface OnboardingFlowProps {
   onComplete: () => void;
 }
 
-const QUICK_BAD_HABITS = [
-  'Doomscrolling',
-  'Added Sugar',
-  'Late-Night Reels',
-  'Junk Food',
-  'Smoking',
-  'Snooze Button',
-];
-
 const MILESTONE_CHIPS = LEVEL_STAGES.map((stage) => ({
   day: `${stage.targetDays}d`,
   form:
@@ -94,7 +85,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   const [age, setAge] = useState(
     typeof initialProfile?.age === 'number' ? String(initialProfile.age) : ''
   );
-  const [biggestHabit, setBiggestHabit] = useState(initialProfile?.biggestHabit ?? '');
   const [gender, setGender] = useState<CharacterGender>(initialProfile?.gender ?? 'boy');
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -306,7 +296,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     onSaveProfile({
       name: trimmedName,
       age: safeAge,
-      biggestHabit: biggestHabit.trim(),
+      biggestHabit: '',
       gender,
     });
     if (editProfileOnly) {
@@ -460,49 +450,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                   })}
                 </div>
               </div>
-            </div>
-
-            <div className="rounded-[26px] bg-white border border-neutral-200/80 p-4 shadow-card space-y-2.5">
-              <label
-                htmlFor="timora-habit"
-                className="text-[11.5px] font-extrabold uppercase tracking-wider text-neutral-600"
-              >
-                First Habit to Break (optional)
-              </label>
-              <input
-                id="timora-habit"
-                type="text"
-                maxLength={38}
-                value={biggestHabit}
-                onChange={(e) => setBiggestHabit(e.target.value)}
-                placeholder="e.g. Late-Night Reels or Smoking"
-                className="w-full h-11 px-4 rounded-2xl bg-[#FAF9F6] border border-neutral-200 text-[14px] font-semibold text-[#171717] placeholder:text-neutral-400 focus:outline-none focus:border-sky-400 focus:bg-white transition"
-              />
-              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                {QUICK_BAD_HABITS.map((chip) => {
-                  const selected = biggestHabit.toLowerCase() === chip.toLowerCase();
-                  return (
-                    <button
-                      key={chip}
-                      type="button"
-                      onClick={() => {
-                        hapticTap();
-                        setBiggestHabit(chip);
-                      }}
-                      className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition active:scale-95 ${
-                        selected
-                          ? 'bg-[#171717] text-white border-[#171717]'
-                          : 'bg-[#FAF9F6] text-neutral-700 border-neutral-200'
-                      }`}
-                    >
-                      {chip}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-[11px] text-neutral-500">
-                Starts fresh at Day 0 — no pre-filled sample data.
-              </p>
             </div>
 
             {formError && (
