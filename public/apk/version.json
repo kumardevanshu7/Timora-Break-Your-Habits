@@ -1,16 +1,21 @@
 {
     "versionCode":  36,
     "versionName":  "2.0.35",
-    "apkUrl":  "Simplified welcome setup by removing the optional first habit box so you can jump straight into your journey./apk/Redesigned SSJ 2 lightning sparks to stay sharp along the card edges with a clean golden border and zero text overlap.",
+    "apkUrl":  "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
     "sha256":  "e78cc10c1c6372e63508aa997d96369f9c420222faaa72b093ef960dd4260d23",
     "notes":  "Load Out Beta is now live, plus cleaner onboarding, fresh-start reset, and sharper SSJ 2 lightning sparks.",
-    "updatedAt":  "2027-01-01T08:11:29Z",
+    "updatedAt":  "2027-01-01T08:12:07Z",
     "releases":  [
                      {
                          "versionCode":  36,
                          "versionName":  "2.0.35",
-                         "updatedAt":  "2027-01-01T08:11:29Z",
-                         "points":  "Load Out (Beta) is now available right on the Today screen — drain a habit over 21 days, then refill with pure water for 21 days (saved on your device)."
+                         "updatedAt":  "2027-01-01T08:12:07Z",
+                         "points":  [
+                                        "Load Out (Beta) is now available right on the Today screen - drain a habit over 21 days, then refill with pure water for 21 days (saved on your device).",
+                                        "Clear All Habits now resets your app cleanly and restarts right from onboarding for a true fresh start.",
+                                        "Simplified welcome setup by removing the optional first habit box so you can jump straight into your journey.",
+                                        "Redesigned SSJ 2 lightning sparks to stay sharp along the card edges with a clean golden border and zero text overlap."
+                                    ]
                      },
                      {
                          "versionCode":  35,
