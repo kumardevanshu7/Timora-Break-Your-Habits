@@ -38,8 +38,12 @@ import { XpShopModal } from './components/XpShopModal';
 import { evaluateAchievements } from './config/achievements';
 import type { CharacterGender } from './config/evolution';
 import { IS_PLAY_BUILD, isDemoAdminEmail } from './config/legal';
-import { LOAD_OUT_PUBLIC_RELEASE } from './config/loadOut';
-import type { LoadOutBodyTemplateId } from './config/loadOutBodyTemplates';
+import {
+  LOAD_OUT_PUBLIC_BETA,
+  LOAD_OUT_PUBLIC_RELEASE,
+  getLoadOutDisplayDays,
+} from './config/loadOut';
+import type { LoadOutHabit } from './config/loadOut';
 import { DEFAULT_CARD_ID, DEFAULT_TITLE_ID, getShopTitleById } from './config/xpShop';
 import {
   checkBiometricAvailable,
@@ -124,6 +128,8 @@ export function App() {
   const {
     habits,
     demoHabits,
+    loadOutHabits,
+    loadOutBodyTemplate,
     demoLoadOutHabits,
     userProfile,
     hasSeenOnboarding,
@@ -144,6 +150,11 @@ export function App() {
     setActiveTab,
     setFilterMode,
     setDemoMode,
+    setLoadOutBodyTemplate,
+    replaceLoadOutHabits,
+    addLoadOutHabit,
+    resetLoadOutHabitFall,
+    removeLoadOutHabit,
     addDemoLoadOut,
     advanceDemoLoadOutDays,
     setDemoLoadOutDays,
@@ -227,7 +238,6 @@ export function App() {
   const [loadOutPreviewGender, setLoadOutPreviewGender] = useState<CharacterGender>(
     () => userProfile?.gender ?? 'boy'
   );
-  const [loadOutBodyTemplate, setLoadOutBodyTemplate] = useState<LoadOutBodyTemplateId>('classic');
   const [showOverallSheet, setShowOverallSheet] = useState(false);
   const [editingProfileModal, setEditingProfileModal] = useState(false);
   const [showAchievementsModal, setShowAchievementsModal] = useState(false);
@@ -278,7 +288,12 @@ export function App() {
   const hydrateAccountRef = useRef<
     (
       user: FirebaseUser,
-      options?: { isFromGuest?: boolean; guestHabits?: Habit[]; guestProfile?: UserProfile | null }
+      options?: {
+        isFromGuest?: boolean;
+        guestHabits?: Habit[];
+        guestProfile?: UserProfile | null;
+        guestLoadOutHabits?: LoadOutHabit[];
+      }
     ) => Promise<void>
   >(async () => {});
 
@@ -303,6 +318,8 @@ export function App() {
       equippedCardId,
       equippedTitleId,
       pinnedAchievementId,
+      loadOutHabits,
+      loadOutBodyTemplate,
     });
   }, [
     authUser,
@@ -315,6 +332,8 @@ export function App() {
     equippedCardId,
     equippedTitleId,
     pinnedAchievementId,
+    loadOutHabits,
+    loadOutBodyTemplate,
   ]);
 
   // Snappy Lenis smooth scroll (crisp on wheel/desktop without slowing down Android touch!)
@@ -453,6 +472,7 @@ export function App() {
       isFromGuest?: boolean;
       guestHabits?: Habit[];
       guestProfile?: UserProfile | null;
+      guestLoadOutHabits?: LoadOutHabit[];
     }
   ): Promise<void> => {
     if (pullInFlightUidRef.current === user.uid) return;
@@ -546,16 +566,26 @@ export function App() {
       reconcilePendingQueueAfterSync(user.uid, pending, needsMetaPush);
 
       const postState = useTimoraStore.getState();
+      if (
+        options?.isFromGuest &&
+        postState.loadOutHabits.length === 0 &&
+        (options.guestLoadOutHabits?.length ?? 0) > 0
+      ) {
+        replaceLoadOutHabits(options.guestLoadOutHabits ?? []);
+      }
+      const savedState = useTimoraStore.getState();
       saveAccountLocalCache(user.uid, {
-        habits: postState.habits,
-        userProfile: postState.userProfile,
-        reminderEnabled: postState.reminderEnabled,
-        reminderTime: postState.reminderTime,
-        spentXp: postState.spentXp,
-        unlockedShopIds: postState.unlockedShopIds,
-        equippedCardId: postState.equippedCardId,
-        equippedTitleId: postState.equippedTitleId,
-        pinnedAchievementId: postState.pinnedAchievementId,
+        habits: savedState.habits,
+        userProfile: savedState.userProfile,
+        reminderEnabled: savedState.reminderEnabled,
+        reminderTime: savedState.reminderTime,
+        spentXp: savedState.spentXp,
+        unlockedShopIds: savedState.unlockedShopIds,
+        equippedCardId: savedState.equippedCardId,
+        equippedTitleId: savedState.equippedTitleId,
+        pinnedAchievementId: savedState.pinnedAchievementId,
+        loadOutHabits: savedState.loadOutHabits,
+        loadOutBodyTemplate: savedState.loadOutBodyTemplate,
       });
 
       hydratedForUidRef.current = user.uid;
@@ -639,6 +669,9 @@ export function App() {
       const guestProfileBeforeSwitch = isFromGuest
         ? useTimoraStore.getState().userProfile
         : null;
+      const guestLoadOutBeforeSwitch = isFromGuest
+        ? useTimoraStore.getState().loadOutHabits
+        : [];
 
       if (previousUid && previousUid !== user.uid) {
         resetLocalAccountSession();
@@ -648,6 +681,10 @@ export function App() {
       const cached = readAccountLocalCache(user.uid);
       if (cached) {
         replaceHabitsFromCloud(cached.habits);
+        replaceLoadOutHabits(cached.loadOutHabits ?? []);
+        if (cached.loadOutBodyTemplate) {
+          setLoadOutBodyTemplate(cached.loadOutBodyTemplate);
+        }
         applyCloudMeta({
           userProfile: cached.userProfile,
           reminderEnabled: cached.reminderEnabled,
@@ -660,12 +697,14 @@ export function App() {
         });
       } else if (previousUid && previousUid !== user.uid) {
         replaceHabitsFromCloud([]);
+        replaceLoadOutHabits([]);
       }
 
       await hydrateAccountRef.current(user, {
         isFromGuest,
         guestHabits: guestHabitsBeforeSwitch,
         guestProfile: guestProfileBeforeSwitch,
+        guestLoadOutHabits: guestLoadOutBeforeSwitch,
       });
     });
     return () => unsub();
@@ -886,6 +925,20 @@ export function App() {
       suppressTimerSyncRef.current = true;
       clearAllHabits();
       setPendingConfirm(null);
+      if (!inSandbox) {
+        setTodayMode('habits');
+        setShowFilters(false);
+        setSelectedHabitId(null);
+        setEditingHabit(null);
+        setShowAddSheet(false);
+        setOpenSwipeHabitId(null);
+        setSelectedLoadOutId(null);
+        setShowAddLoadOut(false);
+        setShowWhy21Modal(false);
+        setNofapPromptTitle(null);
+        setShowOverallSheet(false);
+        setEditingProfileModal(false);
+      }
       if (uid && !inSandbox) {
         if (hydratedForUidRef.current === uid) {
           setSyncStatus('syncing');
@@ -1055,7 +1108,9 @@ export function App() {
     [authUser?.email]
   );
   const effectiveDemoMode = isDemoAdmin && demoMode;
-  const canAccessLoadOut = LOAD_OUT_PUBLIC_RELEASE || effectiveDemoMode;
+  const isLoadOutBeta = !LOAD_OUT_PUBLIC_RELEASE;
+  const isLoadOutSandbox = effectiveDemoMode;
+  const canAccessLoadOut = LOAD_OUT_PUBLIC_RELEASE || LOAD_OUT_PUBLIC_BETA || effectiveDemoMode;
   const showingLoadOut = activeTab === 'today' && todayMode === 'loadout' && canAccessLoadOut;
 
   const latestCompletedRecap = useMemo(() => {
@@ -1133,12 +1188,22 @@ export function App() {
     showWhy21Modal,
   ]);
   const workspaceHabits = effectiveDemoMode ? demoHabits : habits;
+  const displayLoadOutItems = useMemo(
+    () =>
+      isLoadOutSandbox
+        ? demoLoadOutHabits
+        : loadOutHabits.map((it) => ({
+            ...it,
+            days: getLoadOutDisplayDays(it, nowMs, false),
+          })),
+    [isLoadOutSandbox, demoLoadOutHabits, loadOutHabits, nowMs]
+  );
   const selectedLoadOutItem = useMemo(
-    () => demoLoadOutHabits.find((it) => it.id === selectedLoadOutId) ?? null,
-    [demoLoadOutHabits, selectedLoadOutId]
+    () => displayLoadOutItems.find((it) => it.id === selectedLoadOutId) ?? null,
+    [displayLoadOutItems, selectedLoadOutId]
   );
 
-  // Reset Load Out mode and modals immediately if sandbox exits or user is not authorized
+  // Reset Load Out mode and modals immediately if unauthorized
   useEffect(() => {
     if (!canAccessLoadOut) {
       setTodayMode('habits');
@@ -1148,12 +1213,17 @@ export function App() {
     }
   }, [canAccessLoadOut]);
 
-  // Default Load Out silhouette gender to profile gender when switching into Load Out
+  // Clear open Load Out detail modal when switching between Sandbox and real workspace
   useEffect(() => {
-    if (effectiveDemoMode && userProfile?.gender) {
+    setSelectedLoadOutId(null);
+  }, [isLoadOutSandbox]);
+
+  // Default Load Out silhouette gender to profile gender when profile changes or sandbox toggles
+  useEffect(() => {
+    if (userProfile?.gender) {
       setLoadOutPreviewGender(userProfile.gender);
     }
-  }, [effectiveDemoMode, userProfile?.gender]);
+  }, [isLoadOutSandbox, userProfile?.gender]);
 
   const activeHabits = useMemo(
     () => workspaceHabits.filter((h) => !h.archived),
@@ -1376,10 +1446,12 @@ export function App() {
     switch (pendingConfirm) {
       case 'clearAll':
         return {
-          title: 'Clear all habits?',
-          description: authUser
-            ? 'This removes all habits from this device and your private cloud backup. This cannot be undone.'
-            : 'This removes all habits from this device. This cannot be undone.',
+          title: effectiveDemoMode ? 'Clear sandbox habits?' : 'Clear all habits?',
+          description: effectiveDemoMode
+            ? 'This clears only the sandbox demo habits. Your real habits and onboarding stay safe.'
+            : authUser
+              ? 'This removes all habits from this device and your private cloud backup and restarts from onboarding. This cannot be undone.'
+              : 'This removes all habits from this device and restarts from onboarding. This cannot be undone.',
           confirmLabel: 'Clear all',
           tone: 'danger' as const,
           mascot: 'delete' as const,
@@ -1508,7 +1580,7 @@ export function App() {
                     }`}
                   >
                     {modeOpt.label}
-                    {modeOpt.id === 'loadout' && !LOAD_OUT_PUBLIC_RELEASE && (
+                    {modeOpt.id === 'loadout' && isLoadOutBeta && (
                       <span
                         className={`ml-1.5 text-[9.5px] font-extrabold uppercase tracking-wide ${
                           active ? 'text-sky-300' : 'text-sky-700'
@@ -1567,10 +1639,11 @@ export function App() {
         <main className="flex-1">
           {activeTab === 'today' && showingLoadOut ? (
             <LoadOutView
-              items={demoLoadOutHabits}
+              items={displayLoadOutItems}
               gender={loadOutPreviewGender}
               bodyTemplate={loadOutBodyTemplate}
-              isSandboxOnly={!LOAD_OUT_PUBLIC_RELEASE && effectiveDemoMode}
+              isSandboxOnly={isLoadOutSandbox}
+              isBeta={isLoadOutBeta}
               onChangeGender={setLoadOutPreviewGender}
               onChangeBodyTemplate={setLoadOutBodyTemplate}
               onOpenAdd={() => setShowAddLoadOut(true)}
@@ -1854,23 +1927,29 @@ export function App() {
               open={showAddLoadOut}
               gender={loadOutPreviewGender}
               bodyTemplate={loadOutBodyTemplate}
-              existingPresetIds={demoLoadOutHabits.map((it) => it.presetId)}
+              existingPresetIds={displayLoadOutItems.map((it) => it.presetId)}
               onClose={() => setShowAddLoadOut(false)}
               onAdd={(presetId) => {
-                addDemoLoadOut(presetId);
+                if (isLoadOutSandbox) {
+                  addDemoLoadOut(presetId);
+                } else {
+                  addLoadOutHabit(presetId);
+                }
               }}
             />
             <LoadOutDetailModal
               item={selectedLoadOutItem}
               gender={loadOutPreviewGender}
               bodyTemplate={loadOutBodyTemplate}
-              isSandboxOnly={!LOAD_OUT_PUBLIC_RELEASE && effectiveDemoMode}
+              isSandboxOnly={isLoadOutSandbox}
+              isBeta={isLoadOutBeta}
+              nowMs={nowMs}
               onClose={() => setSelectedLoadOutId(null)}
               onAdvanceDays={advanceDemoLoadOutDays}
               onSetDays={setDemoLoadOutDays}
               onReplayDrop={replayDemoLoadOutDrop}
-              onFallReset={resetDemoLoadOutFall}
-              onRemove={removeDemoLoadOut}
+              onFallReset={isLoadOutSandbox ? resetDemoLoadOutFall : resetLoadOutHabitFall}
+              onRemove={isLoadOutSandbox ? removeDemoLoadOut : removeLoadOutHabit}
             />
             <Why21ScienceModal
               open={showWhy21Modal}

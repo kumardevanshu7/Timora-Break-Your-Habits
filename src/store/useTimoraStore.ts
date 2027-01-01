@@ -13,6 +13,10 @@ import {
   getLoadOutPreset,
   type LoadOutHabit,
 } from '../config/loadOut';
+import {
+  LOAD_OUT_BODY_TEMPLATES,
+  type LoadOutBodyTemplateId,
+} from '../config/loadOutBodyTemplates';
 import { MIN_USER_AGE } from '../config/legal';
 import { OTA_CONFIG } from '../config/otaConfig';
 import { computeOverallLevel, MAX_OVERALL_LEVEL } from '../config/overallLevels';
@@ -100,6 +104,47 @@ export function getAccountCacheKey(uid: string): string {
   return `timora-acct-${uid}`;
 }
 
+const VALID_LOAD_OUT_TEMPLATES = new Set<string>(
+  LOAD_OUT_BODY_TEMPLATES.map((t) => t.id)
+);
+
+function sanitizeLoadOutHabits(raw: unknown): LoadOutHabit[] {
+  if (!Array.isArray(raw)) return [];
+  const out: LoadOutHabit[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const it = entry as Partial<LoadOutHabit>;
+    if (typeof it.id !== 'string' || !it.id.trim()) continue;
+    const preset = getLoadOutPreset(typeof it.presetId === 'string' ? it.presetId : '');
+    const createdAtMs =
+      typeof it.createdAtMs === 'number' && Number.isFinite(it.createdAtMs) && it.createdAtMs > 0
+        ? Math.floor(it.createdAtMs)
+        : Date.now();
+    const startedAtMs =
+      typeof it.startedAtMs === 'number' && Number.isFinite(it.startedAtMs) && it.startedAtMs > 0
+        ? Math.floor(it.startedAtMs)
+        : createdAtMs;
+    out.push({
+      id: it.id,
+      presetId: preset.id,
+      title: typeof it.title === 'string' && it.title.trim() ? it.title.trim().slice(0, 40) : preset.label,
+      category: preset.category,
+      icon: preset.icon,
+      days:
+        typeof it.days === 'number' && Number.isFinite(it.days) && it.days >= 0
+          ? Math.floor(it.days)
+          : 0,
+      startedAtMs,
+      dropAnimNonce:
+        typeof it.dropAnimNonce === 'number' && Number.isFinite(it.dropAnimNonce) && it.dropAnimNonce >= 0
+          ? Math.floor(it.dropAnimNonce)
+          : 1,
+      createdAtMs,
+    });
+  }
+  return out;
+}
+
 export interface AccountLocalCachePayload {
   habits: Habit[];
   userProfile: UserProfile | null;
@@ -110,6 +155,8 @@ export interface AccountLocalCachePayload {
   equippedCardId?: string;
   equippedTitleId?: string;
   pinnedAchievementId?: string | null;
+  loadOutHabits?: LoadOutHabit[];
+  loadOutBodyTemplate?: LoadOutBodyTemplateId;
 }
 
 export function saveAccountLocalCache(
@@ -306,6 +353,10 @@ interface TimoraState {
   habits: Habit[];
   /** Completely isolated Sandbox workspace habits — NEVER synced to Firestore or mixed with real habits! */
   demoHabits: Habit[];
+  /** Real locally persisted Load Out Beta items (isolated per account, never mixed with Sandbox). */
+  loadOutHabits: LoadOutHabit[];
+  /** Persisted Load Out body silhouette template choice. */
+  loadOutBodyTemplate: LoadOutBodyTemplateId;
   /** Completely isolated Admin Demo Load Out items — NEVER synced to Firestore or mixed with real habits! */
   demoLoadOutHabits: LoadOutHabit[];
   userProfile: UserProfile | null;
@@ -355,6 +406,11 @@ interface TimoraState {
   setActiveTab: (tab: ActiveTab) => void;
   setFilterMode: (mode: FilterMode) => void;
   setDemoMode: (enabled: boolean) => void;
+  setLoadOutBodyTemplate: (tpl: LoadOutBodyTemplateId) => void;
+  replaceLoadOutHabits: (items: LoadOutHabit[]) => void;
+  addLoadOutHabit: (presetId: string) => LoadOutHabit;
+  resetLoadOutHabitFall: (id: string) => void;
+  removeLoadOutHabit: (id: string) => void;
   addDemoLoadOut: (presetId: string) => LoadOutHabit;
   advanceDemoLoadOutDays: (id: string, delta: number) => void;
   setDemoLoadOutDays: (id: string, days: number) => void;
@@ -405,6 +461,8 @@ export const useTimoraStore = create<TimoraState>()(
     (set, get) => ({
       habits: [],
       demoHabits: [],
+      loadOutHabits: [],
+      loadOutBodyTemplate: 'classic',
       demoLoadOutHabits: [],
       userProfile: null,
       hasSeenOnboarding: false,
@@ -606,6 +664,7 @@ export const useTimoraStore = create<TimoraState>()(
         set({
           habits: [],
           demoHabits: [],
+          loadOutHabits: [],
           demoLoadOutHabits: [],
           demoMode: false,
           userProfile: null,
@@ -643,6 +702,50 @@ export const useTimoraStore = create<TimoraState>()(
             : [],
           filterMode: 'all',
           celebrationQueue: enabled ? state.celebrationQueue : [],
+        })),
+
+      setLoadOutBodyTemplate: (tpl) =>
+        set({
+          loadOutBodyTemplate: VALID_LOAD_OUT_TEMPLATES.has(tpl) ? tpl : 'classic',
+        }),
+
+      replaceLoadOutHabits: (items) =>
+        set({ loadOutHabits: sanitizeLoadOutHabits(items) }),
+
+      addLoadOutHabit: (presetId) => {
+        const preset = getLoadOutPreset(presetId);
+        const now = Date.now();
+        const item: LoadOutHabit = {
+          id: `lo-${now}-${Math.random().toString(36).slice(2, 6)}`,
+          presetId: preset.id,
+          title: preset.label,
+          category: preset.category,
+          icon: preset.icon,
+          days: 0,
+          startedAtMs: now,
+          dropAnimNonce: 1,
+          createdAtMs: now,
+        };
+        set((state) => ({
+          loadOutHabits: [item, ...state.loadOutHabits],
+        }));
+        return item;
+      },
+
+      resetLoadOutHabitFall: (id) => {
+        const now = Date.now();
+        set((state) => ({
+          loadOutHabits: state.loadOutHabits.map((it) =>
+            it.id === id
+              ? { ...it, days: 0, startedAtMs: now, dropAnimNonce: it.dropAnimNonce + 1 }
+              : it
+          ),
+        }));
+      },
+
+      removeLoadOutHabit: (id) =>
+        set((state) => ({
+          loadOutHabits: state.loadOutHabits.filter((it) => it.id !== id),
         })),
 
       addDemoLoadOut: (presetId) => {
@@ -1202,12 +1305,26 @@ export const useTimoraStore = create<TimoraState>()(
 
       clearAllHabits: () =>
         set((state) => {
-          const key = state.demoMode ? 'demoHabits' : 'habits';
+          if (state.demoMode) {
+            return {
+              demoHabits: [],
+              filterMode: 'all',
+              celebrationQueue: [],
+              prevBestBeforeToday: {},
+              lastSlipHabitTitle: null,
+            } as Partial<TimoraState>;
+          }
           return {
-            [key]: [],
+            habits: [],
+            loadOutHabits: [],
+            userProfile: null,
+            hasSeenOnboarding: false,
+            showOnboardingOverlay: true,
+            activeTab: 'today',
             filterMode: 'all',
             celebrationQueue: [],
             prevBestBeforeToday: {},
+            lastSlipHabitTitle: null,
           } as Partial<TimoraState>;
         }),
     }),
@@ -1215,6 +1332,8 @@ export const useTimoraStore = create<TimoraState>()(
       name: 'timora-storage-v1',
       partialize: (state) => ({
         habits: state.habits,
+        loadOutHabits: state.loadOutHabits,
+        loadOutBodyTemplate: state.loadOutBodyTemplate,
         userProfile: state.userProfile,
         hasSeenOnboarding: state.hasSeenOnboarding,
         lastSeenAppVersionCode: state.lastSeenAppVersionCode,
@@ -1238,6 +1357,10 @@ export const useTimoraStore = create<TimoraState>()(
           .map((h) => migrateHabit(h, nowMs));
         if (!Array.isArray(state.demoHabits)) {
           state.demoHabits = [];
+        }
+        state.loadOutHabits = sanitizeLoadOutHabits(state.loadOutHabits);
+        if (!VALID_LOAD_OUT_TEMPLATES.has(state.loadOutBodyTemplate)) {
+          state.loadOutBodyTemplate = 'classic';
         }
         state.demoLoadOutHabits = [];
         state.demoMode = false;

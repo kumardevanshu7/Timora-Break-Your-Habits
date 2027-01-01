@@ -584,34 +584,65 @@ body,
   animation: flameIgnitionBar 3s linear forwards;
 }
 
-/* ============ SSJ 2 Electric Sparks inside progress bar ============ */
-@keyframes ssj2BoltFlashA {
-  0%, 100% { opacity: 0.22; transform: translateX(0) scaleY(0.95); }
-  12% { opacity: 0.95; transform: translateX(-2px) scaleY(1.06); }
-  19% { opacity: 0.28; }
-  28% { opacity: 0.85; transform: translateX(1px) scaleY(1); }
-  45% { opacity: 0.18; }
-  74% { opacity: 0.25; }
-  81% { opacity: 0.92; transform: translateX(-1px) scaleY(1.04); }
-  89% { opacity: 0.24; }
+/* ============ SSJ 2 Electric Arcs (sharp tapered white bolts + cyan glow, rest invisible) ============ */
+.ssj2-spark-glow {
+  filter: drop-shadow(0 0 1px rgba(2, 132, 199, 0.95))
+    drop-shadow(0 0 2.8px rgba(56, 189, 248, 0.95))
+    drop-shadow(0 0 6px rgba(14, 165, 233, 0.65));
+  will-change: opacity;
 }
 
-@keyframes ssj2BoltFlashB {
-  0%, 30%, 100% { opacity: 0.18; transform: translateY(0) scale(0.96); }
-  40% { opacity: 0.94; transform: translateY(-2px) scale(1.06); }
-  48% { opacity: 0.25; }
-  56% { opacity: 0.84; transform: translateY(1px) scale(1); }
-  68% { opacity: 0.20; }
+@keyframes ssj2ArcFlashA {
+  0%, 10%, 24%, 100% { opacity: 0; }
+  12% { opacity: 1; }
+  15% { opacity: 0.12; }
+  18% { opacity: 0.96; }
+  21% { opacity: 0.3; }
 }
 
-.animate-ssj2-bolt-a {
-  transform-origin: center;
-  animation: ssj2BoltFlashA 2.1s ease-in-out infinite;
+@keyframes ssj2ArcFlashB {
+  0%, 44%, 58%, 100% { opacity: 0; }
+  46% { opacity: 1; }
+  49% { opacity: 0.1; }
+  52% { opacity: 0.94; }
+  55% { opacity: 0.25; }
 }
 
-.animate-ssj2-bolt-b {
-  transform-origin: center;
-  animation: ssj2BoltFlashB 2.5s ease-in-out infinite;
+@keyframes ssj2ArcFlashC {
+  0%, 72%, 85%, 100% { opacity: 0; }
+  74% { opacity: 0.98; }
+  77% { opacity: 0.12; }
+  80% { opacity: 0.9; }
+}
+
+@keyframes ssj2EdgeFlash {
+  0%, 24%, 37%, 76%, 87%, 100% { opacity: 0; }
+  26% { opacity: 1; }
+  29% { opacity: 0.16; }
+  32% { opacity: 0.95; }
+  78% { opacity: 0.94; }
+  81% { opacity: 0.14; }
+  84% { opacity: 0.88; }
+}
+
+.animate-ssj2-arc-a {
+  opacity: 0;
+  animation: ssj2ArcFlashA 2.9s linear infinite;
+}
+
+.animate-ssj2-arc-b {
+  opacity: 0;
+  animation: ssj2ArcFlashB 3.7s linear infinite;
+}
+
+.animate-ssj2-arc-c {
+  opacity: 0;
+  animation: ssj2ArcFlashC 4.1s linear infinite;
+}
+
+.animate-ssj2-edge {
+  opacity: 0;
+  animation: ssj2EdgeFlash 2.3s linear infinite;
 }
 
 /* ============ SSJ 3 Soft-Opacity Rising Flames inside progress bar ============ */

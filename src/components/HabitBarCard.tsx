@@ -348,7 +348,7 @@ const HabitBarCardInner: React.FC<HabitBarCardProps> = ({
           }}
           className={`relative w-full rounded-[22px] overflow-hidden bg-white select-none ${
             formMeta
-              ? `shadow-saiyan ring-2 ${formMeta.borderClass}`
+              ? `shadow-saiyan border-2 ${formMeta.borderClass}`
               : 'border border-neutral-200/70 shadow-card'
           }`}
           style={{
@@ -365,91 +365,72 @@ const HabitBarCardInner: React.FC<HabitBarCardProps> = ({
             style={{
               width: `${fillPercent}%`,
               backgroundColor: formMeta ? undefined : color.fill,
-              borderRadius: '21px',
+              borderRadius: '19px',
+              boxShadow:
+                saiyanForm === 'ssj2'
+                  ? 'inset -1.5px 0 6px rgba(255, 255, 255, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.72), inset 0 -1px 0 rgba(255, 255, 255, 0.5)'
+                  : undefined,
             }}
           >
-            {/* SSJ 2: Subtle crackling electric lightning sparks INSIDE the bar */}
+            {/* SSJ 2: Tapered needle-sharp electric arcs hugging empty rim bands (zero text overlap) */}
             {saiyanForm === 'ssj2' && (
-              <svg
-                viewBox="0 0 260 76"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-                className="absolute inset-0 w-full h-full pointer-events-none"
-              >
-                <path
-                  d="M28 6 L19 28 L31 28 L20 56 L42 32 L30 32 Z"
-                  fill="#0EA5E9"
-                  opacity="0.32"
-                  className="animate-ssj2-bolt-a"
-                />
-                <path
-                  d="M92 4 L80 28 L96 27 L83 68"
-                  fill="none"
-                  stroke="#0284C7"
-                  strokeWidth="2.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="animate-ssj2-bolt-b"
-                  style={{ animationDelay: '-0.8s' }}
-                />
-                <path
-                  d="M92 4 L80 28 L96 27 L83 68"
-                  fill="none"
-                  stroke="#E0F2FE"
-                  strokeWidth="1.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="animate-ssj2-bolt-b"
-                  style={{ animationDelay: '-0.8s' }}
-                />
-                <path
-                  d="M156 10 L144 34 L159 33 L147 68"
-                  fill="none"
-                  stroke="#0EA5E9"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="animate-ssj2-bolt-a"
-                  style={{ animationDelay: '-0.4s' }}
-                />
-                <path
-                  d="M156 10 L144 34 L159 33 L147 68"
-                  fill="none"
-                  stroke="#FFFFFF"
-                  strokeWidth="1.15"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="animate-ssj2-bolt-a"
-                  style={{ animationDelay: '-0.4s' }}
-                />
-                <path
-                  d="M214 6 L203 26 L218 27 L204 58"
-                  fill="none"
-                  stroke="#0284C7"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="animate-ssj2-bolt-b"
-                />
-                <path
-                  d="M214 6 L203 26 L218 27 L204 58"
-                  fill="none"
-                  stroke="#FFFFFF"
-                  strokeWidth="1"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="animate-ssj2-bolt-b"
-                />
-                <path
-                  d="M54 60 L68 44 L78 54 L96 36"
-                  fill="none"
-                  stroke="#0EA5E9"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  className="animate-ssj2-bolt-a"
-                  style={{ animationDelay: '-1.3s' }}
-                />
-              </svg>
+              <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
+                {/* Top-left rim spark (above flame icon) */}
+                <svg
+                  viewBox="0 0 110 26"
+                  className="absolute top-0 left-[10px] w-[54px] h-[13px] ssj2-spark-glow animate-ssj2-arc-c"
+                >
+                  <path
+                    fill="#FFFFFF"
+                    d="M2 22 L16 10 L26 11 L48 3 L50 6 L66 13 L84 6 L108 3 L85 10 L65 18 L48 9 L30 15 L18 14 Z M48 8 L58 21 L52 13 Z"
+                  />
+                </svg>
+
+                {/* Top-center rim forked crackle (strictly above title) */}
+                <svg
+                  viewBox="0 0 160 24"
+                  className="absolute top-0 left-[26%] w-[78px] h-[12px] ssj2-spark-glow animate-ssj2-arc-a"
+                >
+                  <path
+                    fill="#FFFFFF"
+                    d="M2 14 L26 6 L39 12 L68 2 L71 5 L92 12 L118 4 L158 9 L118 9 L91 18 L68 7 L39 17 L25 10 Z M68 6 L78 21 L72 11 Z M117 6 L128 16 L121 9 Z"
+                  />
+                </svg>
+
+                {/* Bottom-center rim forked crackle (strictly below subtitle) */}
+                <svg
+                  viewBox="0 0 160 24"
+                  className="absolute bottom-0 left-[40%] w-[78px] h-[12px] ssj2-spark-glow animate-ssj2-arc-b"
+                >
+                  <path
+                    fill="#FFFFFF"
+                    d="M2 17 L28 19 L46 8 L72 16 L98 6 L124 14 L158 11 L123 19 L97 11 L71 21 L47 13 L29 22 Z M46 11 L54 2 L50 10 Z M97 8 L108 2 L101 8 Z"
+                  />
+                </svg>
+
+                {/* Top-right rim micro-arc (strictly in empty strip above timer) */}
+                <svg
+                  viewBox="0 0 110 22"
+                  className="absolute top-0 right-[14px] w-[54px] h-[11px] ssj2-spark-glow animate-ssj2-edge"
+                >
+                  <path
+                    fill="#FFFFFF"
+                    d="M2 12 L24 5 L42 12 L66 3 L88 10 L108 6 L87 14 L65 8 L41 17 L23 9 Z M65 6 L72 18 L68 9 Z"
+                  />
+                </svg>
+
+                {/* Left-rim vertical micro-spark (strictly left of flame circle) */}
+                <svg
+                  viewBox="0 0 22 72"
+                  className="absolute left-[1px] top-1/2 -translate-y-1/2 w-[11px] h-[36px] ssj2-spark-glow animate-ssj2-edge"
+                  style={{ animationDelay: '-1.15s' }}
+                >
+                  <path
+                    fill="#FFFFFF"
+                    d="M14 2 L6 20 L13 30 L5 48 L12 70 L9 48 L17 29 L10 20 Z M11 29 L20 35 L13 32 Z"
+                  />
+                </svg>
+              </div>
             )}
 
             {/* SSJ 3: Soft light-opacity rising golden-amber flames INSIDE the bar */}

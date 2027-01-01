@@ -1,11 +1,18 @@
 import type { HabitIconId } from '../types';
 
 /**
- * Owner rollout flag for Load Out.
- * Keep `false` while testing exclusively inside Admin Demo Sandbox.
- * Flip to `true` when ready to release Load Out to every user in an update.
+ * Owner rollout flag for Load Out (General Availability, removes BETA badge).
+ * Keep `false` while Load Out is in Public Beta.
+ * Flip to `true` when ready to graduate Load Out out of beta.
  */
 export const LOAD_OUT_PUBLIC_RELEASE = false;
+
+/**
+ * Public Beta rollout flag for Load Out.
+ * When `true` while `LOAD_OUT_PUBLIC_RELEASE` is `false`, Load Out is enabled
+ * in the main app with the BETA badge and local persistence, separate from Sandbox.
+ */
+export const LOAD_OUT_PUBLIC_BETA = true;
 
 export const LOAD_OUT_DRAIN_DAYS = 21;
 export const LOAD_OUT_FILL_DAYS = 21;
@@ -33,11 +40,42 @@ export interface LoadOutHabit {
   title: string;
   category: LoadOutCategory;
   icon: HabitIconId;
-  /** Current simulated/clean days (0..42+) */
+  /** Current simulated/clean days (0..42+) for Sandbox items, or cached baseline for real items */
   days: number;
+  /** Exact Unix ms timestamp when the clean timer started (used for live 24h progression in real app) */
+  startedAtMs?: number;
   /** Incremented whenever a habit is added, Fall resets to Day 0, or Replay Drop is tapped */
   dropAnimNonce: number;
   createdAtMs: number;
+}
+
+const MS_PER_DAY = 86_400_000;
+
+/**
+ * Returns live clean days for a Load Out habit.
+ * Sandbox items always use their manually controlled `days`; real app items advance
+ * automatically every 24 hours from `startedAtMs`.
+ */
+export function getLoadOutDisplayDays(
+  item: Pick<LoadOutHabit, 'days' | 'startedAtMs'>,
+  nowMs = Date.now(),
+  isSandbox = false
+): number {
+  if (isSandbox) {
+    return typeof item.days === 'number' && Number.isFinite(item.days) && item.days >= 0
+      ? Math.floor(item.days)
+      : 0;
+  }
+  if (
+    typeof item.startedAtMs === 'number' &&
+    Number.isFinite(item.startedAtMs) &&
+    item.startedAtMs > 0
+  ) {
+    return Math.max(0, Math.floor(Math.max(0, nowMs - item.startedAtMs) / MS_PER_DAY));
+  }
+  return typeof item.days === 'number' && Number.isFinite(item.days) && item.days >= 0
+    ? Math.floor(item.days)
+    : 0;
 }
 
 export interface LoadOutPhaseInfo {

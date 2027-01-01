@@ -523,7 +523,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               Clear All Habits
             </p>
             <p className="text-[12px] text-neutral-600">
-              Start fresh with an empty list
+              {demoMode
+                ? 'Clear only sandbox demo habits'
+                : 'Reset habits & start fresh from onboarding'}
             </p>
           </div>
         </button>

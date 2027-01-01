@@ -16,6 +16,7 @@ import type { LoadOutBodyTemplateId } from '../config/loadOutBodyTemplates';
 import { useModalEffects } from '../hooks/useModalEffects';
 import { useSheetDragClose } from '../hooks/useSheetDragClose';
 import { hapticSuccess, hapticTap } from '../utils/haptics';
+import { formatShortDuration, getRemainingToNextDayMs } from '../utils/timer';
 import { LoadOutBodyFigure } from './LoadOutBodyFigure';
 
 interface LoadOutDetailModalProps {
@@ -23,6 +24,8 @@ interface LoadOutDetailModalProps {
   gender: CharacterGender;
   bodyTemplate: LoadOutBodyTemplateId;
   isSandboxOnly: boolean;
+  isBeta?: boolean;
+  nowMs?: number;
   onClose: () => void;
   onAdvanceDays: (id: string, delta: number) => void;
   onSetDays: (id: string, days: number) => void;
@@ -43,6 +46,8 @@ export const LoadOutDetailModal: React.FC<LoadOutDetailModalProps> = ({
   gender,
   bodyTemplate,
   isSandboxOnly,
+  isBeta = false,
+  nowMs = Date.now(),
   onClose,
   onAdvanceDays,
   onSetDays,
@@ -64,6 +69,14 @@ export const LoadOutDetailModal: React.FC<LoadOutDetailModalProps> = ({
 
   const preset = getLoadOutPreset(item.presetId);
   const info = computeLoadOutPhase(item.days);
+  const hasLiveTimer =
+    !isSandboxOnly &&
+    typeof item.startedAtMs === 'number' &&
+    Number.isFinite(item.startedAtMs) &&
+    item.startedAtMs > 0;
+  const remainingMs = hasLiveTimer
+    ? getRemainingToNextDayMs(Math.max(0, nowMs - item.startedAtMs!))
+    : 0;
 
   const stageIdx =
     info.phase === 'drain'
@@ -146,6 +159,16 @@ export const LoadOutDetailModal: React.FC<LoadOutDetailModalProps> = ({
             <p className="text-[11.5px] text-slate-600 text-center max-w-[290px] mt-0.5 leading-snug">
               {info.statusSub}
             </p>
+            {hasLiveTimer && (
+              <span className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/80 border border-slate-200/80 text-[10.5px] font-bold text-slate-700 tabular-nums">
+                Live 24h • Day {info.safeDays + 1} in {formatShortDuration(remainingMs)}
+              </span>
+            )}
+            {!isSandboxOnly && isBeta && (
+              <p className="mt-1.5 text-[10px] font-semibold text-slate-500">
+                Beta • Saved on this device
+              </p>
+            )}
           </div>
 
           {/* 4-Step 21+21d Timeline */}

@@ -23,8 +23,10 @@ import {
 } from '../src/config/loadOutBodyTemplates.ts';
 import {
   LOAD_OUT_PRESETS,
+  LOAD_OUT_PUBLIC_BETA,
   LOAD_OUT_PUBLIC_RELEASE,
   computeLoadOutPhase,
+  getLoadOutDisplayDays,
   getLoadOutPreset,
 } from '../src/config/loadOut.ts';
 import { computeOverallLevel } from '../src/config/overallLevels.ts';
@@ -892,8 +894,9 @@ test('Batch 7 hardening: redacted pending deletes, clear-all race, equip kind ch
 });
 
 test('Load Out feature: 21+21 phase math, presets integrity, and strict Admin Demo sandbox isolation', () => {
-  // Feature flag must stay false until owner explicitly approves public release
+  // General Availability flag stays false (Beta badge visible) while Public Beta is enabled
   assert.equal(LOAD_OUT_PUBLIC_RELEASE, false);
+  assert.equal(LOAD_OUT_PUBLIC_BETA, true);
   assert.equal(LOAD_OUT_PRESETS.length, 20);
   assert.equal(new Set(LOAD_OUT_PRESETS.map((p) => p.id)).size, 20);
   assert.equal(LOAD_OUT_PRESETS.some((p) => p.id === 'tiktok'), false);
@@ -1017,6 +1020,62 @@ test('Load Out feature: 21+21 phase math, presets integrity, and strict Admin De
   store.setDemoMode(false);
   assert.equal(useTimoraStore.getState().demoLoadOutHabits.length, 0);
   assert.equal(useTimoraStore.getState().habits.length, 1);
+
+  // Real Load Out Beta items advance live every 24h, support template selection, and stay isolated from Sandbox
+  store.setLoadOutBodyTemplate('athletic');
+  assert.equal(useTimoraStore.getState().loadOutBodyTemplate, 'athletic');
+  const realLo = store.addLoadOutHabit('pizza');
+  assert.equal(useTimoraStore.getState().loadOutHabits.length, 1);
+  assert.equal(getLoadOutDisplayDays(realLo, (realLo.startedAtMs ?? 0) + 5 * MS_PER_DAY, false), 5);
+  assert.equal(getLoadOutDisplayDays({ days: 21, startedAtMs: Date.now() }, Date.now(), true), 21);
+
+  // Entering/exiting Sandbox must not touch real loadOutHabits
+  store.setDemoMode(true);
+  assert.equal(useTimoraStore.getState().loadOutHabits.length, 1);
+  assert.equal(useTimoraStore.getState().demoLoadOutHabits.length, 4);
+  store.setDemoMode(false);
+  assert.equal(useTimoraStore.getState().loadOutHabits.length, 1);
+
+  store.resetLoadOutHabitFall(realLo.id);
+  const resetLo = useTimoraStore.getState().loadOutHabits.find((x) => x.id === realLo.id)!;
+  assert.equal(resetLo.days, 0);
+  assert.equal(resetLo.dropAnimNonce, 2);
+  store.removeLoadOutHabit(realLo.id);
+  assert.equal(useTimoraStore.getState().loadOutHabits.length, 0);
+});
+
+test('clearAllHabits resets real app to fresh onboarding while keeping Demo Sandbox isolated', () => {
+  const store = useTimoraStore.getState();
+  store.resetLocalAccountSession();
+  store.saveUserProfile({ name: 'Arjun', age: 21, biggestHabit: 'Sugar', gender: 'boy' });
+  store.completeOnboarding();
+  store.setActiveTab('settings');
+  store.setFilterMode('archived');
+  store.addLoadOutHabit('soda');
+
+  // Clearing inside Sandbox only wipes demoHabits and never resets real onboarding/profile/Load Out
+  store.setDemoMode(true);
+  store.clearAllHabits();
+  assert.equal(useTimoraStore.getState().demoHabits.length, 0);
+  assert.equal(useTimoraStore.getState().habits.length, 1);
+  assert.equal(useTimoraStore.getState().loadOutHabits.length, 1);
+  assert.equal(useTimoraStore.getState().hasSeenOnboarding, true);
+  assert.equal(useTimoraStore.getState().showOnboardingOverlay, false);
+  assert.equal(useTimoraStore.getState().userProfile?.name, 'Arjun');
+  store.setDemoMode(false);
+
+  // Clearing in real app wipes habits, loadOutHabits, profile, and restarts onboarding fresh
+  store.clearAllHabits();
+  const after = useTimoraStore.getState();
+  assert.equal(after.habits.length, 0);
+  assert.equal(after.loadOutHabits.length, 0);
+  assert.equal(after.userProfile, null);
+  assert.equal(after.hasSeenOnboarding, false);
+  assert.equal(after.showOnboardingOverlay, true);
+  assert.equal(after.activeTab, 'today');
+  assert.equal(after.filterMode, 'all');
+  assert.equal(after.lastSlipHabitTitle, null);
+  assert.deepEqual(after.prevBestBeforeToday, {});
 });
 
 test('Config bug fixes: icon word boundaries, scroll-breaker, active two-weeks, honest-log & sticky achievements', () => {
