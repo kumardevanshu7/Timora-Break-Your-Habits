@@ -1,11 +1,17 @@
 {
-    "versionCode":  35,
-    "versionName":  "2.0.34",
-    "apkUrl":  "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-    "sha256":  "0d10d5d49f6e019800735dc3ebff2cb862e0ca5e945c811b4a8407a727c1321b",
-    "notes":  "Smoother scrolling, polished transitions, and everyday stability improvements.",
-    "updatedAt":  "2026-12-27T09:26:42Z",
+    "versionCode":  36,
+    "versionName":  "2.0.35",
+    "apkUrl":  "Simplified welcome setup by removing the optional first habit box so you can jump straight into your journey./apk/Redesigned SSJ 2 lightning sparks to stay sharp along the card edges with a clean golden border and zero text overlap.",
+    "sha256":  "e78cc10c1c6372e63508aa997d96369f9c420222faaa72b093ef960dd4260d23",
+    "notes":  "Load Out Beta is now live, plus cleaner onboarding, fresh-start reset, and sharper SSJ 2 lightning sparks.",
+    "updatedAt":  "2027-01-01T08:11:29Z",
     "releases":  [
+                     {
+                         "versionCode":  36,
+                         "versionName":  "2.0.35",
+                         "updatedAt":  "2027-01-01T08:11:29Z",
+                         "points":  "Load Out (Beta) is now available right on the Today screen — drain a habit over 21 days, then refill with pure water for 21 days (saved on your device)."
+                     },
                      {
                          "versionCode":  35,
                          "versionName":  "2.0.34",
@@ -311,17 +317,6 @@
                                         "Split hours, minutes, and seconds into separate tracks so each scrolls smoothly on its own",
                                         "Picking a time later than right now automatically switches to Yesterday",
                                         "Switched live timers to a cleaner, easier-to-read number font"
-                                    ]
-                     },
-                     {
-                         "versionCode":  10,
-                         "versionName":  "2.0.9",
-                         "updatedAt":  "2026-12-22T18:39:00Z",
-                         "points":  [
-                                        "Limited developer demo testing mode strictly to the creator account",
-                                        "Added an easier clock picker with Today, Yesterday, custom date, and quick -5m / +5m / Now buttons",
-                                        "Updated the live habit preview card to match the new timer layout",
-                                        "Added support for choosing an earlier start time when creating a habit"
                                     ]
                      }
                  ]
