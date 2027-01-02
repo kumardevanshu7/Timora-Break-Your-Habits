@@ -1,11 +1,23 @@
 {
-    "versionCode":  36,
-    "versionName":  "2.0.35",
+    "versionCode":  37,
+    "versionName":  "2.0.36",
     "apkUrl":  "https://raw.githubusercontent.com/kumardevanshu7/Timora-Break-Your-Habits/main/public/apk/Timora.apk",
-    "sha256":  "e78cc10c1c6372e63508aa997d96369f9c420222faaa72b093ef960dd4260d23",
-    "notes":  "Load Out Beta is now live, plus cleaner onboarding, fresh-start reset, and sharper SSJ 2 lightning sparks.",
-    "updatedAt":  "2027-01-01T08:12:07Z",
+    "sha256":  "640f6364c3015b8813ead4e20aab5646fbc7386455010df5135be0c5ce917f32",
+    "notes":  "Smoother tab transitions, infinite scroll time wheels, hold-to-view timers \u0026 icon names, TikTok removed, and 23 curated Quick Ideas.",
+    "updatedAt":  "2027-01-02T06:57:04Z",
     "releases":  [
+                     {
+                         "versionCode":  37,
+                         "versionName":  "2.0.36",
+                         "updatedAt":  "2027-01-02T06:57:04Z",
+                         "points":  [
+                                        "Hold any Load Out card to see the exact live time elapsed since you started.",
+                                        "Hold any icon inside the habit picker to preview its name before selecting, and removed the TikTok icon.",
+                                        "Time picker wheels now loop smoothly past 59 straight to 00 (and 00 back to 59) for effortless setup.",
+                                        "Expanded Quick Ideas to 23 relatable habit templates in a clean 2-row swipeable shelf.",
+                                        "Added a smooth sliding bottom navigation pill and gentle directional transitions when switching tabs."
+                                    ]
+                     },
                      {
                          "versionCode":  36,
                          "versionName":  "2.0.35",
@@ -312,16 +324,6 @@
                                         "Fixed live timer progress syncing automatically to your cloud backup",
                                         "Archived habits now pause their timer so they do not gain extra days while paused",
                                         "Restored daily reminders properly after signing back in and improved overall smoothness"
-                                    ]
-                     },
-                     {
-                         "versionCode":  11,
-                         "versionName":  "2.0.10",
-                         "updatedAt":  "2026-12-22T18:49:00Z",
-                         "points":  [
-                                        "Split hours, minutes, and seconds into separate tracks so each scrolls smoothly on its own",
-                                        "Picking a time later than right now automatically switches to Yesterday",
-                                        "Switched live timers to a cleaner, easier-to-read number font"
                                     ]
                      }
                  ]
