@@ -14,10 +14,15 @@ interface WheelColumnProps {
   selectedIndex: number;
   onSelectIndex: (index: number) => void;
   widthClass?: string;
+  /** Infinite cyclic wrap-around drum (e.g. 59 -> 00 and 00 -> 59) */
+  loop?: boolean;
 }
 
+const LOOP_COPIES = 5;
+const LOOP_CENTER_COPY = 2;
+
 /**
- * Silky-smooth native GPU scroll-snap drum wheel.
+ * Silky-smooth native GPU scroll-snap drum wheel with optional seamless cyclic looping.
  * Avoids per-frame React re-renders so Android WebView scrolling stays locked at 60–120fps.
  */
 export const WheelColumn: React.FC<WheelColumnProps> = ({
@@ -26,32 +31,68 @@ export const WheelColumn: React.FC<WheelColumnProps> = ({
   selectedIndex,
   onSelectIndex,
   widthClass = 'flex-1',
+  loop = false,
 }) => {
+  const N = Math.max(1, items.length);
+  const safeSelected = ((selectedIndex % N) + N) % N;
+  const renderedItems = useMemo(() => {
+    if (!loop) return items;
+    const out: string[] = [];
+    for (let c = 0; c < LOOP_COPIES; c++) {
+      for (let i = 0; i < N; i++) {
+        out.push(items[i]);
+      }
+    }
+    return out;
+  }, [items, loop, N]);
+
+  const toCenterRawIdx = (logicalIdx: number) =>
+    loop ? LOOP_CENTER_COPY * N + (((logicalIdx % N) + N) % N) : Math.max(0, Math.min(N - 1, logicalIdx));
+
+  const toLogicalIdx = (rawIdx: number) =>
+    loop ? ((rawIdx % N) + N) % N : Math.max(0, Math.min(N - 1, rawIdx));
+
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const settleTimerRef = useRef<number | null>(null);
   const programmaticRef = useRef(false);
   const programmaticTimerRef = useRef<number | null>(null);
-  const lastHapticIdxRef = useRef(selectedIndex);
+  const lastHapticRawIdxRef = useRef(toCenterRawIdx(safeSelected));
   const onSelectIndexRef = useRef(onSelectIndex);
   onSelectIndexRef.current = onSelectIndex;
-  const [visualIndex, setVisualIndex] = useState(selectedIndex);
+  const [visualRawIndex, setVisualRawIndex] = useState(() => toCenterRawIdx(safeSelected));
 
-  // Sync scroll position when selectedIndex updates externally (e.g. "Reset Now", preset tap, edit open)
+  const silentJumpToRaw = (rawIdx: number) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    programmaticRef.current = true;
+    el.scrollTo({ top: rawIdx * ITEM_HEIGHT, behavior: 'auto' });
+    setVisualRawIndex(rawIdx);
+    lastHapticRawIdxRef.current = rawIdx;
+    if (programmaticTimerRef.current !== null) window.clearTimeout(programmaticTimerRef.current);
+    programmaticTimerRef.current = window.setTimeout(() => {
+      programmaticRef.current = false;
+    }, 90);
+  };
+
+  // Sync scroll position on mount & when selectedIndex updates externally (e.g. "Reset Now", preset tap, edit open)
   useEffect(() => {
     const el = scrollerRef.current;
-    setVisualIndex(selectedIndex);
-    lastHapticIdxRef.current = selectedIndex;
-    if (!el) return;
-    const targetTop = selectedIndex * ITEM_HEIGHT;
-    if (Math.abs(el.scrollTop - targetTop) > 2) {
-      programmaticRef.current = true;
-      el.scrollTo({ top: targetTop, behavior: 'auto' });
-      if (programmaticTimerRef.current !== null) window.clearTimeout(programmaticTimerRef.current);
-      programmaticTimerRef.current = window.setTimeout(() => {
-        programmaticRef.current = false;
-      }, 120);
+    const centerRaw = toCenterRawIdx(safeSelected);
+    if (!el) {
+      setVisualRawIndex(centerRaw);
+      lastHapticRawIdxRef.current = centerRaw;
+      return;
     }
-  }, [selectedIndex]);
+    const currentRaw = Math.max(0, Math.min(renderedItems.length - 1, Math.round(el.scrollTop / ITEM_HEIGHT)));
+    const currentLogical = toLogicalIdx(currentRaw);
+    // Avoid jumping an active loop copy if logical selection already matches
+    if (currentLogical !== safeSelected || Math.abs(el.scrollTop - currentRaw * ITEM_HEIGHT) > 2 && !loop) {
+      silentJumpToRaw(centerRaw);
+    } else if (loop && (currentRaw < N || currentRaw >= (LOOP_COPIES - 1) * N)) {
+      silentJumpToRaw(centerRaw);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [safeSelected, loop, N]);
 
   useEffect(() => {
     return () => {
@@ -60,14 +101,25 @@ export const WheelColumn: React.FC<WheelColumnProps> = ({
     };
   }, []);
 
+  const recenterIfNeeded = (rawIdx: number) => {
+    if (!loop) return;
+    if (rawIdx < N || rawIdx >= (LOOP_COPIES - 1) * N) {
+      const centerRaw = toCenterRawIdx(toLogicalIdx(rawIdx));
+      silentJumpToRaw(centerRaw);
+    }
+  };
+
   const handleScroll = () => {
     const el = scrollerRef.current;
     if (!el) return;
-    const idx = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / ITEM_HEIGHT)));
+    const rawIdx = Math.max(
+      0,
+      Math.min(renderedItems.length - 1, Math.round(el.scrollTop / ITEM_HEIGHT))
+    );
 
-    if (idx !== lastHapticIdxRef.current) {
-      lastHapticIdxRef.current = idx;
-      setVisualIndex(idx);
+    if (rawIdx !== lastHapticRawIdxRef.current) {
+      lastHapticRawIdxRef.current = rawIdx;
+      setVisualRawIndex(rawIdx);
       if (!programmaticRef.current) {
         hapticTap();
       }
@@ -77,28 +129,32 @@ export const WheelColumn: React.FC<WheelColumnProps> = ({
 
     if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
     settleTimerRef.current = window.setTimeout(() => {
-      const finalIdx = Math.max(
+      const finalRaw = Math.max(
         0,
-        Math.min(items.length - 1, Math.round(el.scrollTop / ITEM_HEIGHT))
+        Math.min(renderedItems.length - 1, Math.round(el.scrollTop / ITEM_HEIGHT))
       );
-      setVisualIndex(finalIdx);
-      onSelectIndexRef.current(finalIdx);
-    }, 90);
+      const finalLogical = toLogicalIdx(finalRaw);
+      setVisualRawIndex(finalRaw);
+      onSelectIndexRef.current(finalLogical);
+      recenterIfNeeded(finalRaw);
+    }, 110);
   };
 
-  const handleTapItem = (idx: number) => {
+  const handleTapItem = (rawIdx: number) => {
     const el = scrollerRef.current;
     if (!el) return;
+    const logical = toLogicalIdx(rawIdx);
     hapticTap();
     programmaticRef.current = true;
-    setVisualIndex(idx);
-    lastHapticIdxRef.current = idx;
-    el.scrollTo({ top: idx * ITEM_HEIGHT, behavior: 'smooth' });
-    onSelectIndex(idx);
+    setVisualRawIndex(rawIdx);
+    lastHapticRawIdxRef.current = rawIdx;
+    el.scrollTo({ top: rawIdx * ITEM_HEIGHT, behavior: 'smooth' });
+    onSelectIndex(logical);
     if (programmaticTimerRef.current !== null) window.clearTimeout(programmaticTimerRef.current);
     programmaticTimerRef.current = window.setTimeout(() => {
       programmaticRef.current = false;
-    }, 260);
+      recenterIfNeeded(rawIdx);
+    }, 280);
   };
 
   return (
@@ -115,16 +171,16 @@ export const WheelColumn: React.FC<WheelColumnProps> = ({
           paddingBottom: SPACER_PX,
         }}
       >
-        {items.map((label, idx) => {
-          const dist = Math.abs(idx - visualIndex);
+        {renderedItems.map((label, rawIdx) => {
+          const dist = Math.abs(rawIdx - visualRawIndex);
           const isSelected = dist === 0;
           return (
             <button
-              key={`${ariaLabel}-${idx}`}
+              key={`${ariaLabel}-${rawIdx}`}
               type="button"
               role="option"
               aria-selected={isSelected}
-              onClick={() => handleTapItem(idx)}
+              onClick={() => handleTapItem(rawIdx)}
               style={{ height: ITEM_HEIGHT }}
               className={`w-full snap-center flex items-center justify-center tabular-nums select-none transition-all duration-150 ${
                 isSelected
@@ -205,6 +261,7 @@ export const ModernWheelClock: React.FC<ModernWheelClockProps> = ({
           ariaLabel="Hour"
           items={HOURS_12}
           selectedIndex={h12Index}
+          loop
           onSelectIndex={(idx) => {
             const cur = latestRef.current;
             cur.onChange({ hour24: toHour24(idx, cur.isPm), minute: cur.minute, second: cur.second });
@@ -216,6 +273,7 @@ export const ModernWheelClock: React.FC<ModernWheelClockProps> = ({
           ariaLabel="Minute"
           items={MINUTES_60}
           selectedIndex={minute}
+          loop
           onSelectIndex={(idx) => {
             const cur = latestRef.current;
             cur.onChange({ hour24: cur.hour24, minute: idx, second: cur.second });
@@ -229,6 +287,7 @@ export const ModernWheelClock: React.FC<ModernWheelClockProps> = ({
               ariaLabel="Second"
               items={MINUTES_60}
               selectedIndex={second}
+              loop
               onSelectIndex={(idx) => {
                 const cur = latestRef.current;
                 cur.onChange({ hour24: cur.hour24, minute: cur.minute, second: idx });

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, X } from 'lucide-react';
 import { PASTEL_COLORS, getPastelColor } from '../config/colors';
 import { getLevelInfo } from '../config/levels';
@@ -45,9 +46,64 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
   const [colorId, setColorId] = useState<string>(PASTEL_COLORS[16].id);
   const [startedAtMs, setStartedAtMs] = useState<number>(() => Date.now());
   const [titleError, setTitleError] = useState<string | null>(null);
+  const [iconTooltip, setIconTooltip] = useState<{
+    label: string;
+    top: number;
+    left: number;
+    below: boolean;
+  } | null>(null);
+  const iconHoldTimerRef = useRef<number | null>(null);
+  const iconHideTimerRef = useRef<number | null>(null);
+  const iconStartPosRef = useRef<{ x: number; y: number } | null>(null);
+  const didHoldIconRef = useRef(false);
+
+  const clearIconHoldTimer = () => {
+    if (iconHoldTimerRef.current !== null) {
+      window.clearTimeout(iconHoldTimerRef.current);
+      iconHoldTimerRef.current = null;
+    }
+  };
+
+  const triggerIconTooltip = (label: string, el: HTMLElement | null) => {
+    didHoldIconRef.current = true;
+    hapticTap();
+    const rect = el?.getBoundingClientRect();
+    if (rect) {
+      const showBelow = rect.top < 110;
+      const centerX = rect.left + rect.width / 2;
+      const clampedX = Math.max(58, Math.min(window.innerWidth - 58, centerX));
+      setIconTooltip({
+        label,
+        top: showBelow ? Math.round(rect.bottom + 8) : Math.round(rect.top - 38),
+        left: Math.round(clampedX),
+        below: showBelow,
+      });
+    } else {
+      setIconTooltip({ label, top: 200, left: Math.round(window.innerWidth / 2), below: false });
+    }
+    if (iconHideTimerRef.current !== null) {
+      window.clearTimeout(iconHideTimerRef.current);
+    }
+    iconHideTimerRef.current = window.setTimeout(() => {
+      setIconTooltip(null);
+    }, 1700);
+  };
 
   useEffect(() => {
-    if (!open) return;
+    return () => {
+      clearIconHoldTimer();
+      if (iconHideTimerRef.current !== null) {
+        window.clearTimeout(iconHideTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      clearIconHoldTimer();
+      setIconTooltip(null);
+      return;
+    }
     setIconCategory('all');
     setTitleError(null);
     if (editingHabit) {
@@ -208,13 +264,18 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
           </div>
         </div>
 
-        {/* Quick presets (new habit only) */}
+        {/* Quick presets (new habit only) — 2-row swipeable strip */}
         {!editingHabit && (
           <div className="px-5 mb-4">
-            <p className="text-[11.5px] font-bold uppercase tracking-wider text-neutral-400 mb-2">
-              Quick ideas
-            </p>
-            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <p className="text-[11.5px] font-bold uppercase tracking-wider text-neutral-400">
+                Quick ideas
+              </p>
+              <span className="text-[10.5px] font-semibold text-neutral-400">
+                Swipe • {HABIT_PRESETS.length} templates
+              </span>
+            </div>
+            <div className="grid grid-rows-2 grid-flow-col auto-cols-max gap-2 overflow-x-auto no-scrollbar pb-1">
               {HABIT_PRESETS.map((preset) => (
                 <button
                   key={preset.title}
@@ -226,7 +287,7 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
                     setColorId(preset.colorId);
                     setNote(preset.note);
                   }}
-                  className="shrink-0 px-3 py-1.5 rounded-full bg-white border border-neutral-200/80 text-[12.5px] font-semibold text-neutral-700 active:scale-95 transition"
+                  className="shrink-0 px-3 py-1.5 rounded-full bg-white border border-neutral-200/80 text-[12px] font-semibold text-neutral-700 active:scale-95 transition whitespace-nowrap"
                 >
                   {preset.title}
                 </button>
@@ -337,30 +398,35 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
 
           <div className="bg-white rounded-3xl p-3 border border-neutral-200/75 space-y-2.5">
             {/* Category filter pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-              {HABIT_ICON_CATEGORIES.map((cat) => {
-                const selected = iconCategory === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => {
-                      hapticTap();
-                      setIconCategory(cat.id);
-                    }}
-                    className={`shrink-0 px-3 py-1 rounded-full text-[11.5px] font-bold transition active:scale-95 ${
-                      selected
-                        ? 'bg-[#171717] text-white shadow-sm'
-                        : 'bg-neutral-100/90 text-neutral-600 hover:bg-neutral-200/70'
-                    }`}
-                  >
-                    {cat.label}
-                  </button>
-                );
-              })}
+            <div className="flex items-center justify-between gap-2 pb-0.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0">
+                {HABIT_ICON_CATEGORIES.map((cat) => {
+                  const selected = iconCategory === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        hapticTap();
+                        setIconCategory(cat.id);
+                      }}
+                      className={`shrink-0 px-3 py-1 rounded-full text-[11.5px] font-bold transition active:scale-95 ${
+                        selected
+                          ? 'bg-[#171717] text-white shadow-sm'
+                          : 'bg-neutral-100/90 text-neutral-600 hover:bg-neutral-200/70'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="shrink-0 text-[10px] font-semibold text-neutral-400 whitespace-nowrap">
+                Hold: Name
+              </span>
             </div>
 
-            {/* Crisp uniform 6-column icon grid */}
+            {/* Crisp uniform 6-column icon grid (hold any icon to see its name) */}
             <div className="grid grid-cols-6 gap-2">
               {HABIT_ICONS.filter(
                 (opt) => iconCategory === 'all' || opt.category === iconCategory
@@ -373,11 +439,56 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
                     title={label}
                     aria-label={label}
                     aria-pressed={active}
+                    onTouchStart={(e) => {
+                      if (e.touches.length !== 1) return;
+                      const target = e.currentTarget;
+                      iconStartPosRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                      didHoldIconRef.current = false;
+                      clearIconHoldTimer();
+                      iconHoldTimerRef.current = window.setTimeout(() => {
+                        triggerIconTooltip(label, target);
+                      }, 360);
+                    }}
+                    onTouchMove={(e) => {
+                      if (!iconStartPosRef.current || e.touches.length !== 1) return;
+                      const dx = Math.abs(e.touches[0].clientX - iconStartPosRef.current.x);
+                      const dy = Math.abs(e.touches[0].clientY - iconStartPosRef.current.y);
+                      if (dx > 8 || dy > 8) {
+                        clearIconHoldTimer();
+                        iconStartPosRef.current = null;
+                      }
+                    }}
+                    onTouchEnd={() => {
+                      clearIconHoldTimer();
+                      iconStartPosRef.current = null;
+                    }}
+                    onTouchCancel={() => {
+                      clearIconHoldTimer();
+                      iconStartPosRef.current = null;
+                    }}
+                    onMouseDown={(e) => {
+                      const target = e.currentTarget;
+                      didHoldIconRef.current = false;
+                      clearIconHoldTimer();
+                      iconHoldTimerRef.current = window.setTimeout(() => {
+                        triggerIconTooltip(label, target);
+                      }, 360);
+                    }}
+                    onMouseUp={clearIconHoldTimer}
+                    onMouseLeave={clearIconHoldTimer}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      triggerIconTooltip(label, e.currentTarget);
+                    }}
                     onClick={() => {
+                      if (didHoldIconRef.current) {
+                        didHoldIconRef.current = false;
+                        return;
+                      }
                       hapticTap();
                       setIcon(id);
                     }}
-                    className={`h-11 w-full rounded-2xl flex items-center justify-center transition-all active:scale-90 ${
+                    className={`h-11 w-full rounded-2xl flex items-center justify-center transition-all active:scale-90 select-none ${
                       active
                         ? 'bg-[#171717] text-white shadow-[0_6px_14px_rgba(23,23,23,0.22)] scale-[1.03]'
                         : 'bg-[#F6F6F5] text-neutral-700 hover:bg-neutral-200/60 border border-black/[0.03]'
@@ -408,6 +519,33 @@ export const AddHabitSheet: React.FC<AddHabitSheetProps> = ({
         </div>
         </div>
       </form>
+
+      {/* Floating hold tooltip showing the icon's name (portaled so sheet never clips it) */}
+      {iconTooltip &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed z-[95] pointer-events-none animate-fade-pop flex flex-col items-center"
+            style={{
+              top: iconTooltip.top,
+              left: iconTooltip.left,
+              transform: 'translateX(-50%)',
+            }}
+          >
+            {iconTooltip.below && (
+              <div className="w-2.5 h-2.5 bg-[#171717] rotate-45 -mb-1.5 rounded-[2px]" />
+            )}
+            <div className="px-3 py-1 rounded-full bg-[#171717] text-white text-[12px] font-bold tracking-tight shadow-[0_8px_20px_rgba(0,0,0,0.28)] whitespace-nowrap">
+              {iconTooltip.label}
+            </div>
+            {!iconTooltip.below && (
+              <div className="w-2.5 h-2.5 bg-[#171717] rotate-45 -mt-1.5 rounded-[2px]" />
+            )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

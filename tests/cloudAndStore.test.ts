@@ -13,7 +13,7 @@ import { useTimoraStore } from '../src/store/useTimoraStore.ts';
 import { IS_PLAY_BUILD, isDemoAdminEmail } from '../src/config/legal.ts';
 import { OTA_CONFIG } from '../src/config/otaConfig.ts';
 import { HABIT_MILESTONES, MAX_FORM_DAY, getLevelInfo } from '../src/config/levels.ts';
-import { HABIT_PRESETS, getHabitIconOption, inferHabitIconFromTitle } from '../src/config/icons.ts';
+import { HABIT_ICONS, HABIT_PRESETS, getHabitIconOption, inferHabitIconFromTitle } from '../src/config/icons.ts';
 import { PASTEL_COLORS } from '../src/config/colors.ts';
 import { getEvolutionStageByNumber, getEvolutionStageForLevel } from '../src/config/evolution.ts';
 import {
@@ -707,10 +707,16 @@ test('Demo Sandbox Workspace stays completely isolated from real habits', () => 
 });
 
 test('Batch 5 config hardening: preset colors, neutral icon fallback, NaN guards & archive XP preservation', () => {
-  // BUG-39: every HABIT_PRESETS colorId must exist in PASTEL_COLORS
+  // BUG-39: every HABIT_PRESETS colorId & icon must exist in PASTEL_COLORS / HABIT_ICONS (no TikTok)
   const validColorIds = new Set(PASTEL_COLORS.map((c) => c.id));
+  const validIconIds = new Set(HABIT_ICONS.map((i) => i.id));
+  assert.equal(validIconIds.has('tiktok'), false);
+  assert.notEqual(inferHabitIconFromTitle('No TikTok'), 'tiktok');
+  assert.ok(HABIT_PRESETS.length >= 20);
+  assert.equal(new Set(HABIT_PRESETS.map((p) => p.title)).size, HABIT_PRESETS.length);
   for (const preset of HABIT_PRESETS) {
     assert.ok(validColorIds.has(preset.colorId), `Invalid preset colorId "${preset.colorId}" on "${preset.title}"`);
+    assert.ok(validIconIds.has(preset.icon), `Invalid preset icon "${preset.icon}" on "${preset.title}"`);
   }
 
   // BUG-43: unknown icon ID falls back to neutral 'flame' instead of 'insta'

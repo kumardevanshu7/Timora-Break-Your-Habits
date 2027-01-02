@@ -124,6 +124,8 @@ const FILTER_OPTIONS: Array<{ id: FilterMode; label: string }> = [
 
 type PendingConfirm = null | 'clearAll' | 'signOut' | 'deleteAccount';
 
+const TAB_ORDER: ActiveTab[] = ['today', 'streak', 'calendar', 'account', 'settings'];
+
 export function App() {
   const {
     habits,
@@ -1479,6 +1481,29 @@ export function App() {
     }
   })();
 
+  const [tabSlideDir, setTabSlideDir] = useState<'none' | 'left' | 'right'>('none');
+
+  const handleChangeTab = useCallback(
+    (nextTab: ActiveTab) => {
+      if (nextTab === activeTab) return;
+      const fromIdx = TAB_ORDER.indexOf(activeTab);
+      const toIdx = TAB_ORDER.indexOf(nextTab);
+      setTabSlideDir(toIdx >= fromIdx ? 'right' : 'left');
+      setActiveTab(nextTab);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    [activeTab, setActiveTab]
+  );
+
+  const tabViewKey = activeTab === 'today' && showingLoadOut ? 'today-loadout' : activeTab;
+
+  const tabAnimClass =
+    tabSlideDir === 'right'
+      ? 'animate-tab-right'
+      : tabSlideDir === 'left'
+        ? 'animate-tab-left'
+        : '';
+
   return (
     <div className="min-h-full w-full bg-[#FFFFFF] flex justify-center">
       <div className="relative w-full max-w-[460px] min-h-screen bg-[#FFFFFF] flex flex-col">
@@ -1571,7 +1596,10 @@ export function App() {
                     type="button"
                     onClick={() => {
                       hapticTap();
-                      setTodayMode(modeOpt.id);
+                      if (todayMode !== modeOpt.id) {
+                        setTabSlideDir(modeOpt.id === 'loadout' ? 'right' : 'left');
+                        setTodayMode(modeOpt.id);
+                      }
                     }}
                     className={`flex-1 h-8 rounded-full text-[12px] font-bold transition ${
                       active
@@ -1636,7 +1664,8 @@ export function App() {
           )}
         </header>
 
-        <main className="flex-1">
+        <main className="flex-1 overflow-x-clip">
+          <div key={tabViewKey} className={tabAnimClass}>
           {activeTab === 'today' && showingLoadOut ? (
             <LoadOutView
               items={displayLoadOutItems}
@@ -1644,6 +1673,7 @@ export function App() {
               bodyTemplate={loadOutBodyTemplate}
               isSandboxOnly={isLoadOutSandbox}
               isBeta={isLoadOutBeta}
+              nowMs={nowMs}
               onChangeGender={setLoadOutPreviewGender}
               onChangeBodyTemplate={setLoadOutBodyTemplate}
               onOpenAdd={() => setShowAddLoadOut(true)}
@@ -1833,6 +1863,7 @@ export function App() {
               }}
             />
           )}
+          </div>
         </main>
 
         <BottomNav
@@ -1840,7 +1871,7 @@ export function App() {
           hasUpdateDot={!IS_PLAY_BUILD && ota.hasAvailableUpdate}
           showFireTab={showFireTab}
           fireStreakDays={topFireStreakDays}
-          onChangeTab={setActiveTab}
+          onChangeTab={handleChangeTab}
           onAdd={() => {
             if (showingLoadOut) {
               setShowAddLoadOut(true);

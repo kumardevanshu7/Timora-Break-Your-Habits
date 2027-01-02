@@ -65,17 +65,36 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     { id: 'settings', label: isFiveTabs ? 'Set' : 'Settings', Icon: Settings },
   ];
 
+  const activeIndex = Math.max(
+    0,
+    items.findIndex((it) => it.id === activeTab)
+  );
+  const isActiveFire = activeTab === 'streak';
+
   return (
     <div
       className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-center px-3.5 pointer-events-none"
       style={{ paddingBottom: 'calc(var(--sab) + 14px)' }}
     >
       <div className={`w-full max-w-[426px] flex items-center ${isFiveTabs ? 'gap-2' : 'gap-2.5'} pointer-events-auto`}>
-        {/* Floating pill tabs */}
+        {/* Floating pill tabs with smooth sliding active indicator */}
         <nav
           aria-label="Primary Navigation"
-          className="flex-1 h-[62px] rounded-full bg-white/95 backdrop-blur-xl shadow-pill border border-neutral-200/70 p-1.5 flex items-center justify-between"
+          className="relative flex-1 h-[62px] rounded-full bg-white/95 backdrop-blur-xl shadow-pill border border-neutral-200/70 p-1.5 flex items-center justify-between"
         >
+          <span
+            aria-hidden="true"
+            className={`absolute top-1.5 bottom-1.5 left-1.5 rounded-full pointer-events-none will-change-transform transition-[transform,background-color,box-shadow] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isActiveFire
+                ? 'bg-gradient-to-br from-[#FFF1DB] to-[#FFE0CC] shadow-sm ring-1 ring-orange-300/70'
+                : 'bg-[#94F2AE] shadow-sm'
+            }`}
+            style={{
+              width: `calc((100% - 12px) / ${items.length})`,
+              transform: `translateX(${activeIndex * 100}%)`,
+            }}
+          />
+
           {items.map(({ id, label, Icon }) => {
             const active = activeTab === id;
             const isFire = id === 'streak';
@@ -97,17 +116,21 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                   hapticTap();
                   onChangeTab(id);
                 }}
-                className={`flex-1 min-w-0 h-full rounded-full flex flex-col items-center justify-center gap-0.5 transition-all duration-300 ${
+                className={`relative z-10 flex-1 min-w-0 h-full rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors duration-250 active:scale-95 ${
                   active
                     ? isFire
-                      ? 'bg-gradient-to-br from-[#FFF1DB] to-[#FFE0CC] text-[#C2410C] shadow-sm ring-1 ring-orange-300/70'
-                      : 'bg-[#94F2AE] text-[#11311A] shadow-sm'
+                      ? 'text-[#C2410C]'
+                      : 'text-[#11311A]'
                     : isFire
                       ? 'text-[#EA580C]'
                       : 'text-neutral-500 hover:text-neutral-800'
                 }`}
               >
-                <div className="relative">
+                <div
+                  className={`relative transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    active ? 'scale-105' : 'scale-100'
+                  }`}
+                >
                   {isFire ? (
                     <AnimatedFireballIcon active={active} compact={isFiveTabs} />
                   ) : (
@@ -126,7 +149,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 <span
                   className={`${
                     isFiveTabs ? 'text-[9.5px]' : 'text-[10px]'
-                  } font-bold leading-none tabular-nums truncate max-w-full px-0.5`}
+                  } font-bold leading-none tabular-nums truncate max-w-full px-0.5 transition-opacity duration-200 ${
+                    active ? 'opacity-100' : 'opacity-85'
+                  }`}
                 >
                   {label}
                 </span>

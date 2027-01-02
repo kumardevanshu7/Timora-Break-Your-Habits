@@ -25,16 +25,15 @@ export interface HabitIconOption {
 }
 
 /**
- * 48 uniform MIT-licensed Tabler vector icons (6×8 in All, 6×2 in each category tab).
- * Keeps all 28 legacy IDs for full backwards compatibility with saved habits & Firestore docs.
+ * 47 uniform MIT-licensed Tabler vector icons (from https://tabler.io/icons, bundled locally).
+ * Keeps legacy IDs (e.g. saved habits / Firestore docs) supported in `tablerIcons.tsx`.
  */
 export const HABIT_ICONS: HabitIconOption[] = [
-  // Social & Media (12 — 2 exact rows)
+  // Social & Media (11)
   { id: 'insta', label: 'Instagram', category: 'social' },
   { id: 'snapchat', label: 'Snapchat', category: 'social' },
   { id: 'fb', label: 'Facebook', category: 'social' },
   { id: 'youtube', label: 'YouTube', category: 'social' },
-  { id: 'tiktok', label: 'TikTok', category: 'social' },
   { id: 'x-twitter', label: 'X / Twitter', category: 'social' },
   { id: 'reddit', label: 'Reddit', category: 'social' },
   { id: 'whatsapp', label: 'WhatsApp', category: 'social' },
@@ -100,7 +99,6 @@ export function inferHabitIconFromTitle(title: string): HabitIconId {
   if (/instagram|\binsta\b|\breels\b/.test(s)) return 'insta';
   if (/facebook|\bfb\b/.test(s)) return 'fb';
   if (/youtube|\byt\b|shorts/.test(s)) return 'youtube';
-  if (/tiktok/.test(s)) return 'tiktok';
   if (/twitter|\bx\.com\b|\btweet/.test(s)) return 'x-twitter';
   if (/reddit/.test(s)) return 'reddit';
   if (/whatsapp/.test(s)) return 'whatsapp';
@@ -134,18 +132,7 @@ export const HABIT_PRESETS: Array<{
   colorId: string;
   note: string;
 }> = [
-  {
-    title: 'No Doomscrolling',
-    icon: 'smartphone-off',
-    colorId: 'sky-breeze',
-    note: 'Reclaim calm mornings without endless feeds.',
-  },
-  {
-    title: 'No Sugar',
-    icon: 'candy-off',
-    colorId: 'coral-blush',
-    note: 'Steady energy, clearer skin, better mood.',
-  },
+  // Digital & Attention (Indian Gen Z / student top traps)
   {
     title: 'No Instagram Reels',
     icon: 'insta',
@@ -153,22 +140,16 @@ export const HABIT_PRESETS: Array<{
     note: 'Spend time living, not endlessly scrolling.',
   },
   {
-    title: 'No Snapchat Streaks',
-    icon: 'snapchat',
-    colorId: 'butter-yellow',
-    note: 'Real friendships over artificial streaks.',
+    title: 'No Doomscrolling',
+    icon: 'smartphone-off',
+    colorId: 'sky-breeze',
+    note: 'Reclaim calm mornings without endless feeds.',
   },
   {
-    title: 'No Facebook',
-    icon: 'fb',
-    colorId: 'cloud-blue',
-    note: 'Protect attention and mental peace.',
-  },
-  {
-    title: 'No Junk Food',
-    icon: 'junk-food',
-    colorId: 'apricot-milk',
-    note: 'Fuel my body like I respect it.',
+    title: 'No Late-Night Phone',
+    icon: 'moon',
+    colorId: 'periwinkle',
+    note: 'Keep the phone away before bed and wake up sharp.',
   },
   {
     title: 'No YouTube Shorts',
@@ -177,21 +158,123 @@ export const HABIT_PRESETS: Array<{
     note: 'Watch intentionally, never on autopilot.',
   },
   {
+    title: 'No Snapchat Streaks',
+    icon: 'snapchat',
+    colorId: 'butter-yellow',
+    note: 'Real friendships over artificial streaks.',
+  },
+  {
+    title: 'No Gaming Binge',
+    icon: 'gamepad-2',
+    colorId: 'wisteria',
+    note: 'Play with limits; keep energy for real goals.',
+  },
+  {
     title: 'No Netflix Binge',
     icon: 'netflix',
-    colorId: 'soft-peach',
+    colorId: 'dusty-mauve',
     note: 'One episode at a time, sleep on schedule.',
+  },
+  {
+    title: 'No Facebook',
+    icon: 'fb',
+    colorId: 'cloud-blue',
+    note: 'Protect attention and mental peace.',
+  },
+
+  // Food, Caffeine & Health
+  {
+    title: 'No Sugar',
+    icon: 'candy-off',
+    colorId: 'strawberry-milk',
+    note: 'Steady energy, clearer skin, better mood.',
+  },
+  {
+    title: 'No Junk Food',
+    icon: 'junk-food',
+    colorId: 'apricot-milk',
+    note: 'Fuel my body like I respect it.',
+  },
+  {
+    title: 'No Late-Night Ordering',
+    icon: 'pizza',
+    colorId: 'soft-peach',
+    note: 'Skip late Swiggy/Zomato cravings; protect sleep & savings.',
+  },
+  {
+    title: 'No Cold Drinks',
+    icon: 'soda',
+    colorId: 'ice-drop',
+    note: 'Choose water over sugary sodas & energy drinks.',
+  },
+  {
+    title: 'No Excess Chai/Coffee',
+    icon: 'coffee',
+    colorId: 'honey-glow',
+    note: 'Cut back caffeine overload for calm focus & deeper sleep.',
+  },
+
+  // Vices, Money & Peer Pressure
+  {
+    title: 'No Smoking / Vaping',
+    icon: 'cigarette-off',
+    colorId: 'mint-pop',
+    note: 'Every clean breath heals my lungs and saves money.',
+  },
+  {
+    title: 'No Gutka / Tobacco',
+    icon: 'ban',
+    colorId: 'sage-mist',
+    note: 'Break free from tobacco — stay clean and strong.',
+  },
+  {
+    title: 'No Alcohol',
+    icon: 'wine-off',
+    colorId: 'lilac-milk',
+    note: 'Clear mornings, sharp mind, no regrets.',
+  },
+  {
+    title: 'No Betting / Fantasy',
+    icon: 'dice',
+    colorId: 'slate-sky',
+    note: 'Protect hard-earned money and peace of mind.',
+  },
+  {
+    title: 'No Impulse Shopping',
+    icon: 'shopping-bag',
+    colorId: 'rose-petal',
+    note: 'Use the 48-hour rule before hitting Buy Now.',
+  },
+  {
+    title: 'No Adult Content',
+    icon: 'eye-off',
+    colorId: 'pebble-gray',
+    note: 'Reset dopamine, rebuild focus and self-respect.',
+  },
+
+  // Mind, Study & Discipline
+  {
+    title: 'No Procrastination',
+    icon: 'clock',
+    colorId: 'vanilla-fog',
+    note: 'Start with 5 minutes now instead of "kal se pakka".',
+  },
+  {
+    title: 'No Overthinking',
+    icon: 'brain',
+    colorId: 'orchid-cloud',
+    note: 'Focus on what I can control right today.',
+  },
+  {
+    title: 'No Social Comparison',
+    icon: 'heart',
+    colorId: 'sakura',
+    note: 'Run my own race — ignore highlight reels.',
   },
   {
     title: 'No Snooze Button',
     icon: 'alarm-clock',
-    colorId: 'butter-yellow',
+    colorId: 'sunbeam',
     note: 'Feet on the floor on the first alarm.',
-  },
-  {
-    title: 'No Smoking',
-    icon: 'cigarette-off',
-    colorId: 'mint-pop',
-    note: 'Every clean breath heals my lungs.',
   },
 ];
